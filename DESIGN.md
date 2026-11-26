@@ -1255,3 +1255,76 @@ What was measured, on scratch trees of this machine with Node 24.22:
 - **The removability walk** went over about 5,360 folders (5,000 of them under `node_modules`) in 152 to 170 ms in three runs. It reads each folder once and changes only those its owner cannot read, write or search.
 - **The keep** of 7,612 files of 1 KiB took 1,064 to 1,176 ms against 778 to 804 ms for 0.9.3's plain `cp` in the same runs, on a busier machine than 27.4's. The keep now also makes the kept copy's folders writable after it copies.
 - **A real watcher at 100 ms ticks** closed a track whose notes held pipes and a temporary folder on its first passes, keeping the notes alone and writing no line, and closed one whose notes held a folder of mode 555, keeping every file.
+
+## 28. Who lands, an agent file that can read and write, a lock that waits, a repository's own summary lines, a close that leaves nothing waiting, and the first trim of the tool list (0.10.0, built 2026-11-26)
+
+Built from Parts C, D and E of the plan of 2026-11-26 (`docs/plans/2026-11-26-0941-idle-close-board-roles-trim-plan.md`), its second release. It answers the four items the second tracked repository's review of 0.9.3 left open, two of which kept that repository off the role addresses, and the count of calls 0.9.1 began: the most called tool was refused 19 times in 20, and twenty tools were never called. The tool list changes on purpose, in four ways only: seven tools leave it, `lock_acquire` gains `wait`, `track_close`'s description names `skipped` and `leftOut`, and no description names a removed tool. No stored record changes meaning; the config gains two optional keys, the count of calls one optional field, the service's state one file.
+
+### 28.1 The decisions
+
+1. **Who lands is a setting of the repository,** `roles.builder.lands`, true when absent: one repository's builders land, another's coordinator lands after a review.
+2. **The role is known only at a role's address.** A builder's `land_start` is refused only where `roles.builder.lands` is false and the call came in at a builder's address; at the whole-list address it works as before, which is how the coordinator lands.
+3. **An agent file's allow-list holds the client's own tools,** since the operator's client reads its `tools:` line as the whole list: a reviewer's holds none that writes a file.
+4. **`lock_acquire` may wait, as `land_wait` does,** for at most 30 seconds.
+5. **A repository's own summary lines are regular expressions in its config,** checked when the config is written and applied line by line.
+6. **The trim removes the seven tools that were never called and have another door,** and the limit of the whole list comes back from 80,000 to 77,000 characters where commands run. The thirteen others never called stay (28.5).
+7. **The version is 0.10.0.**
+
+### 28.2 The role addresses (Part C)
+
+- **Who lands (C.1).** The config takes `roles.builder.lands` (`buildersLand`, `core/src/schema/config.ts`). The work order answers `lands` and, when it is false, `landing`: "The coordinator lands this track after review, so the builder's work ends at its hand-off." Step 5 of the builder's protocol reads for both kinds of repository, since the service-wide builder address sends it before any repository is known: "Unless the work order says lands: false, land_start, then land_wait; with lands: false, go to step 6." At a builder's address, `land_start` in such a repository is refused before anything is queued, with that sentence and what to do (`handoff_write`, then `session_close`). `GET /api/r/<name>/roles/<role>` answers the role for that repository: its own address (`/r/<name>/mcp/<role>`), the protocol, `lands` for a builder, and an agent file and `allowedTools` that leave out `land_start`, `land_wait` and `land_cancel` where its builders do not land; `tools` stays the set the address serves. `GET /api/roles/<role>` stays the answer for no repository in particular.
+- **The agent file can read and write (C.2).** Its `tools:` line holds `Read, Write, Edit, Bash, Grep, Glob` for a builder and `Read, Grep, Glob, Bash` for a reviewer, before the role's tally tools, and the answer names them in `clientTools`, so a caller with another client knows what to replace.
+- **The builder's list gains `lock_acquire` and `lock_release` (C.3).** Track sessions called them 413 times in the count, at the whole-list address.
+
+### 28.3 Small items (Part D)
+
+- **A lock that waits (D.1, `core/src/state/locks.ts`).** `lock_acquire` takes `wait`, whole seconds from 0 to 30. A call for a lock another session holds tries again every 250 ms until the lock is free or the time is up, and then answers as before: the lock, or the refusal that names the holder. An unknown name is refused at once. Each try takes the locks file's lock for itself only, so a release is written meanwhile. The wait takes nothing for a session that ended while it waited, and nothing once its call's signal is aborted. **The stop ends it** as it ends a call on 2026-07-28: when the stop's grace is over, closing the SDK's handler aborts such a call's signal, and the handler now also closes the transport of each older-revision call still in flight (`mcp/src/endpoint.ts`), which aborts its signal too; without that, a waited call on 2025-11-25 went on in the process after the stop and took the lock once it was free. A hand-over aborts nothing, so a call in flight there is still answered. A tool that does not watch its signal (`land_wait` among them) runs on as before.
+- **The latest refusal (D.2).** Each tool's row in the count gains `lastRefused: { at, text }`, the first 200 characters of the latest refusal; `tally usage --json` and `GET /api/usage` carry it, the table and the Overview do not. The count keeps no argument and no session id all the same (23.4): before a refusal is kept, each string the call gave is replaced by its parameter's name in angle brackets and any session id by `<session>` (`mcp/src/refusal.ts`), so a held lock's refusal is kept as "'<name>' is held by a (session <session>, track data) since …: B2". A call the schema refused has its own count and sets nothing.
+- **A repository's own summary lines (D.3).** The config takes `commands.totals`, at most eight entries, each with `failed` and optionally `passed` and `ignored`: a regular expression of at most 200 characters with exactly one group, which captures the number. The schema refuses one that does not compile or has another number of groups. They are applied to each line of a run's output after the three built-in forms, a capture that is not a whole number is passed over, and what they count is added up: for `evidence_record`'s log, `evidence_run`, the runner's results and `tally import evidence`. A `red` whose output shows a failure such a pattern counts stays `red`; without the config it is filed `other`, as before.
+- **A close after a records commit (D.4, `core/src/records/log-after.ts`).** A session that called `records_commit`, `phase_close` or `cycle_close` with success is marked in the service's state (`committed.json`, pruned to open sessions when a mark is added). When it closes with nothing waiting but lines of the activity log, its close commits those lines alone, under the landing lock and outside a landing's turn, as `records: activity log, closed after a records commit`; where the close's answer had `recordsCommit: null` it names that commit, and `records` says so. With any other record waiting, the close commits nothing, as before.
+- **`track_close`'s description** names `skipped` and `leftOut`, which 0.9.4 put in its answer. Its other sentences say the same in fewer words, so that the ten descriptions that were longest in 0.6.1 stay under 5,700 characters together.
+
+### 28.4 The trim (Part E)
+
+- **Removed from the list:** `docs_list`, `docs_read` and `docs_search` (a session has the files in its own worktree; the board's Docs page and its API stay), `buildlog_render` (`tally buildlog render`, and the board), `checks_get` (`tally checks get`, and the record's file), `question_edit` (`tally question edit`), and `evidence_run` where the service runs no command, where it only repeated the runner line `session_open` already gives; it stays listed where commands run. One rule says what a place lists (`isListed`): `land_run` and `evidence_run` are listed only where commands run.
+- **What goes:** each tool's registration, its entry in the tool table, its parameters' texts and its MCP tests. **What stays:** the core functions (`listDocs`, `readDoc`, `searchDocs`, `renderBuildlog`, `readChecks`, `editQuestion`, `runnerInstead`), the command-line verbs and the board's routes, with their tests.
+- **A call to a removed tool** is the SDK's own error for an unknown tool, `-32602 Tool <name> not found`, on both revisions; tally adds no pointer to the other door.
+- **No sentence an agent reads names a removed tool:** the descriptions, the server's instructions, the role protocols and lists, the briefs and the work order, refusals, `GUIDE.md`, `README.md` and `RULES.md`. Two words were looked at and left: the README's line for Phase 3, which now says its document tools left the list in 0.10.0, and `question_edit` as the activity log's verb for `tally question edit`, a stored record's word.
+
+### 28.5 Never called and kept
+
+| Tools | Why they stay |
+|---|---|
+| `context_put`, `context_retire` | The only way to write what `context_pack`, the briefs and `covering` read. |
+| `phase_close` | It ends a phase and, where records wait for the phase, commits them. The phase open during the count had not ended. |
+| `milestone_remove`, `milestone_deliver` | Asked for by the fifth review; repairs to a plan, rare by nature. |
+| `evidence_manual`, `trial_start`, `trial_end` | The second repository's review of 2026-11-21 says its next cycle will use them. Judge them after that cycle. |
+| `covering` | Named in both role protocols, which nobody had run. Judge it once a role address is in use. |
+| `rulebook_get`, `rulebook_adopt`, `rule_tailor`, `project_set` | Used when a repository is set up or its rules change. They have no command-line verb, so removing them means writing four. The next candidates. |
+
+### 28.6 What was measured
+
+| The list | 0.9.5 | 0.10.0 | Its limit |
+|---|---|---|---|
+| Whole, where commands run | 81 tools, 79,623 characters | 75 tools, 76,437 characters | 77,000 (80,000 before) |
+| Whole, where none runs | 80 tools, 78,313 characters | 73 tools, 73,741 characters | |
+| The builder's | 25 tools, 25,647 characters | 27 tools, 26,867 characters | 30,000 |
+| The reviewer's | 15 tools, 18,094 characters | 15 tools, 18,094 characters | 22,000 |
+
+The builder's and the reviewer's lists are the same where no command runs. On the way: C.3 took the builder's list to 26,599; D.1 added 268 characters to the whole list and the builder's; the trim took 3,454 from the whole list where commands run and 4,840 where none runs. The plan expected about 76,400 and 73,600.
+
+### 28.7 The surface
+
+- **MCP tools:** 75 (73 where the service runs no command). Removed: the seven of 28.4. The fingerprints of `server/tests/surface.test.ts` moved with C.3 (the builder's two), D.1 (the whole list, the builder's and the list where no command runs), `track_close`'s description (the whole list in both places) and the trim (the whole list in both places).
+- **Parameters added:** `lock_acquire.wait`.
+- **Answers that gain a field:** the work order (`lands`, `landing`), the role answers (`clientTools`, and `lands` for one repository's builder), the count's rows (`lastRefused`); `session_close`'s `recordsCommit` may name the log's commit where it was null.
+- **Stored:** the config's `roles.builder.lands` and `commands.totals`; the count's `lastRefused`; the service's state gains `committed.json`. **Going back:** 0.9.5 reads a config that has the two keys and ignores them, so its builders land and a red its patterns count is filed `other`; its `repo_configure` writes the file it read with the change merged in, so it keeps them. It reads a count file with `lastRefused` and keeps the field when it writes, leaving it as it was. It ignores `committed.json`; a mark left there is pruned at the next mark and dropped at a close.
+- **HTTP:** `GET /api/r/<name>/roles/<role>`.
+- **What changes for a caller:** a call to one of the seven is `-32602`. A rule or script of a tracked repository that names one needs a look by that repository's own session. A client keeps the list it loaded and sees the new one at its next connection.
+
+### 28.8 Left out
+
+- A pointer from a removed tool's name to its other door, closing a track the config lists, a prompt to retire old decisions still in force, and a runner on the host that takes a landing's script: as the plan's section 9.
+- The other tools track sessions called outside the builder's list (`context_pack`, `task_land`, `buildlog_append`, `task_plan`, `note_list`): whether a builder plans, or records a landing by hand, is the operator's choice of what a builder is.
+- Merging near neighbours (`milestone_deliver` into `milestone_edit`, `context_retire` into `context_put`), which would change calls that work.
+- A role's own refusal for a tool outside its set: the SDK answers it (26.1).
