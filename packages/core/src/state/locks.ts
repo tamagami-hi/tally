@@ -40,22 +40,30 @@ export interface LockWait {
   pollMs?: number;
 }
 
+const openIds = async (repo: Repo): Promise<ReadonlySet<string>> => new Set((await listSessions(repo)).map((open) => open.id));
+
+const ofOpen = (locks: readonly HeldLock[], open: ReadonlySet<string>): HeldLock[] => locks.filter((lock) => open.has(lock.sessionId));
+
 export async function acquireLock(repo: Repo, session: Session, name: string, note: string, now = new Date()): Promise<HeldLock> {
   if (!repo.config.locks.includes(name)) throw new TallyError(`no lock '${name}'; known: ${repo.config.locks.join(", ")}`);
-  return locksFile(repo).update((state) => {
-    const held = state.locks.find((l) => l.name === name);
+  return locksFile(repo).update(async (state) => {
+    const open = await openIds(repo);
+    if (!open.has(session.id)) throw new TallyError(`session ${session.id} is not open, so it takes no lock`);
+    const live = ofOpen(state.locks, open);
+    const held = live.find((l) => l.name === name);
     if (held !== undefined && held.sessionId !== session.id) throw new LockHeld(name, held);
     const lock: HeldLock = { name, sessionId: session.id, agent: session.agent, track: session.track, note, since: held?.since ?? now.toISOString() };
-    return { value: { locks: [...state.locks.filter((l) => l.name !== name), lock] }, result: lock };
+    return { value: { locks: [...live.filter((l) => l.name !== name), lock] }, result: lock };
   });
 }
 
 export async function releaseLock(repo: Repo, session: Session, name: string): Promise<HeldLock> {
-  return locksFile(repo).update((state) => {
-    const held = state.locks.find((l) => l.name === name);
+  return locksFile(repo).update(async (state) => {
+    const live = ofOpen(state.locks, await openIds(repo));
+    const held = live.find((l) => l.name === name);
     if (held === undefined) throw new TallyError(`'${name}' is not held`);
     if (held.sessionId !== session.id) throw new TallyError(`'${name}' is held by session ${held.sessionId}, not this one`);
-    return { value: { locks: state.locks.filter((l) => l !== held) }, result: held };
+    return { value: { locks: live.filter((l) => l !== held) }, result: held };
   });
 }
 
@@ -67,7 +75,7 @@ export async function releaseLocksOf(repo: Repo, sessionId: string): Promise<Hel
 }
 
 export async function listLocks(repo: Repo): Promise<HeldLock[]> {
-  return (await locksFile(repo).read()).locks;
+  return ofOpen((await locksFile(repo).read()).locks, await openIds(repo));
 }
 
 const isAborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;

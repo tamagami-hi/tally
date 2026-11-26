@@ -31,8 +31,8 @@ export async function endSession(repo: Repo, sessionId: string, now = new Date()
   const quitting = (await listSessions(repo)).find((session) => session.id === sessionId);
   if (quitting !== undefined) await stampRest(repo, quitting.track, now);
   const releasedClaims = await releaseClaimsOf(repo, sessionId);
-  const releasedLocks = await releaseLocksOf(repo, sessionId);
   const session = await closeSession(repo, sessionId);
+  const releasedLocks = await releaseLocksOf(repo, sessionId);
   const othersOpen = (await listSessions(repo)).length > 0;
   const recordsCommit = recordsMode(repo.config) === "rest" && !othersOpen ? await flushWhenFree(repo) : null;
   return { session, releasedClaims, releasedLocks, recordsCommit, records: await recordsSaid(repo, recordsCommit, othersOpen) };
