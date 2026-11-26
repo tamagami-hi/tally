@@ -119,7 +119,7 @@ const NEWEST_VERSIONS = 2;
 
 const versionKey = (version: string): number[] => version.split(".").map(Number);
 
-const compareVersions = (a: string, b: string): number => {
+export const compareVersions = (a: string, b: string): number => {
   const [left, right] = [versionKey(a), versionKey(b)];
   const at = left.findIndex((part, index) => part !== right[index]);
   return at === -1 ? 0 : (left[at] ?? 0) - (right[at] ?? 0);

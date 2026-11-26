@@ -1,6 +1,6 @@
 {
   "name": "@tally/server",
-  "version": "0.9.5",
+  "version": "0.10.0",
   "type": "module",
   "exports": {
     ".": {
@@ -10,8 +10,8 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.19.0",
-    "@tally/core": "0.9.5",
-    "@tally/mcp": "0.9.5",
+    "@tally/core": "0.10.0",
+    "@tally/mcp": "0.10.0",
     "hono": "^4.10.0",
     "zod": "^4.2.0"
   },
