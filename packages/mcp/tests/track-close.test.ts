@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { HAS_NO_MKFIFO, pipe } from "../../core/tests/support/special.ts";
 import { makeTracked } from "../../core/tests/support/tracked.ts";
 import { connect } from "./support/connect.ts";
 
@@ -26,6 +27,16 @@ describe("track_close", () => {
     expect(closed.structured["cleaned"]).toEqual({ names: ["node_modules"], total: 1, what: expect.stringContaining("were deleted with the worktree") });
     expect(closed.structured["kept"]).toBe(join(root, ".temp", "closed", "helper"));
     expect(closed.structured["name"]).toBe("helper");
+  });
+
+  test.skipIf(HAS_NO_MKFIFO)("answers what it skipped, by path inside the worktree (skipped where mkfifo is missing)", async () => {
+    const { call, operator, tree } = await serving();
+    await writeFile(join(tree, ".temp", "helper", "notes.md"), "kept\n");
+    await pipe(join(tree, ".temp", "helper", "tmp", "pipe"));
+
+    const closed = await call("track_close", { sessionId: operator, name: "helper" });
+
+    expect(closed.structured["skipped"]).toEqual({ total: 1, paths: [".temp/helper/tmp/pipe"] });
   });
 
   test("answers no `kept` when no notes were left", async () => {

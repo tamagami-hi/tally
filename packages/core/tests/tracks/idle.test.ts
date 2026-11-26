@@ -13,6 +13,7 @@ import { openTrack } from "../../src/tracks/open.ts";
 import { commitOn } from "../support/landing.ts";
 import { helped, isThere, type Helped } from "../support/helped.ts";
 import { sh } from "../support/repo.ts";
+import { HAS_NO_MKFIFO, pipe } from "../support/special.ts";
 
 const OPENED = new Date("2026-11-12T09:00:00.000Z");
 const after = (minutes: number): Date => new Date(OPENED.getTime() + minutes * 60_000);
@@ -53,6 +54,17 @@ describe("closing landed tracks that sit idle", () => {
     await closeIdleTracks(await made.fresh(), after(120));
 
     expect(await notesTo(made, "data")).toEqual(["track helper was closed: its work is on main and it sat idle for 61 minutes. Its notes are in .temp/closed/helper."]);
+  });
+
+  test.skipIf(HAS_NO_MKFIFO)("says in its note what it did not keep, with the first five paths and how many more (skipped where mkfifo is missing)", async () => {
+    const made = await landed();
+    await writeFile(join(made.tree, ".temp", "helper", "notes.md"), "kept\n");
+    for (const name of ["p1", "p2", "p3", "p4", "p5", "p6"]) await pipe(join(made.tree, ".temp", "helper", "tmp", name));
+
+    await closeIdleTracks(await made.fresh(), after(61));
+
+    const skipped = ["p1", "p2", "p3", "p4", "p5"].map((name) => `.temp/helper/tmp/${name}`).join(", ");
+    expect(await notesTo(made, "data")).toEqual([`track helper was closed: its work is on main and it sat idle for 61 minutes. Its notes are in .temp/closed/helper. 6 entries were not kept, as tally keeps only files, folders and links: ${skipped} and 1 more.`]);
   });
 
   test("tells main when the track has no parent, and leaves out the notes sentence when it kept none", async () => {

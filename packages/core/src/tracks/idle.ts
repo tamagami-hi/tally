@@ -9,8 +9,9 @@ import { listClaims } from "../state/claims.ts";
 import { markTold, readRest } from "../state/rest.ts";
 import { listSessions } from "../state/sessions.ts";
 import { Records, type Repo } from "../store/records.ts";
-import { closeOpened, type CloseBy } from "./close.ts";
+import { closeOpened, type CloseBy, type TrackClosed } from "./close.ts";
 import { isOpen, isPresent, readTracks } from "./file.ts";
+import type { Skipped } from "./keep.ts";
 
 export interface IdleResult {
   closed: string[];
@@ -51,6 +52,17 @@ async function tell(repo: Repo, track: OpenedTrack, text: string, now: Date): Pr
   await noteFrom(repo, { track: repo.config.mainBranch, agent: TALLY }, { to: [reader], kind: "heads-up", text }, now);
 }
 
+function skippedSaid(skipped: Skipped | undefined): string {
+  if (skipped === undefined) return "";
+  const more = skipped.total > skipped.paths.length ? ` and ${skipped.total - skipped.paths.length} more` : "";
+  return ` ${skipped.total} ${skipped.total === 1 ? "entry was" : "entries were"} not kept, as tally keeps only files, folders and links: ${skipped.paths.join(", ")}${more}.`;
+}
+
+function keptSaid(closed: TrackClosed, name: string): string {
+  const notes = closed.kept === undefined ? "" : ` Its notes are in ${CLOSED_FOLDER_NOTE}/${closed.kept.split("/").at(-1) ?? name}.`;
+  return `${notes}${skippedSaid(closed.skipped)}`;
+}
+
 async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date): Promise<boolean> {
   const { name } = track;
   if (!(await isLanded(repo, name)) || (await isBusy(repo, tracks, name))) return false;
@@ -71,8 +83,7 @@ async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: Opene
   }
   const by: CloseBy = { track: repo.config.mainBranch, agent: TALLY };
   const closed = await closeOpened(repo, name, { by, now, why: `landed, and idle since ${new Date(since).toISOString()}` });
-  const notes = closed.kept === undefined ? "" : ` Its notes are in ${CLOSED_FOLDER_NOTE}/${closed.kept.split("/").at(-1) ?? name}.`;
-  await tell(repo, track, `track ${name} was closed: its work is on main and it sat idle for ${idleFor} minutes.${notes}`, now);
+  await tell(repo, track, `track ${name} was closed: its work is on main and it sat idle for ${idleFor} minutes.${keptSaid(closed, name)}`, now);
   return true;
 }
 

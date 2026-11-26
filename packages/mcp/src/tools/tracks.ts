@@ -32,8 +32,8 @@ export function registerTrackTools(server: ToolHost, source: RepoSource): void {
       inputSchema: { sessionId: z.string(), name: z.string().describe("the track's name, as track_list shows it"), endSessions: z.boolean().optional() },
     },
     ({ sessionId, name, endSessions }) => inSession(source, sessionId, async (repo, session) => {
-      const { track, commit, cleaned, kept, ended } = await closeTrack(repo, session, name, new Date(), { endSessions: endSessions === true });
-      return ok({ ...track, cleaned, ...(kept === undefined ? {} : { kept }), ...(ended === undefined ? {} : { ended }), commit });
+      const { track, commit, cleaned, kept, skipped, ended } = await closeTrack(repo, session, name, new Date(), { endSessions: endSessions === true });
+      return ok({ ...track, cleaned, ...(kept === undefined ? {} : { kept }), ...(skipped === undefined ? {} : { skipped }), ...(ended === undefined ? {} : { ended }), commit });
     }),
   );
   server.registerTool(
