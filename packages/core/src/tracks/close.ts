@@ -14,7 +14,8 @@ import { CONFIG_FILE, type Repo } from "../store/records.ts";
 import { changeTracks, isOpen, isPresent, readTracks } from "./file.ts";
 import { endSession } from "../state/end.ts";
 import { clearRest } from "../state/rest.ts";
-import { discardKept, keepScratch, type Kept, type Skipped } from "./keep.ts";
+import { freeSpaceAt, type FreeSpace } from "./floor.ts";
+import { discardKept, keepScratch, type KeepOptions, type Kept, type Skipped } from "./keep.ts";
 
 export interface Cleaned {
   names: string[];
@@ -44,6 +45,7 @@ export interface CloseOptions {
   why?: string;
   check?: (track: OpenedTrack) => void;
   commit?: boolean;
+  freeSpace?: FreeSpace;
 }
 
 const IGNORED = "!!";
@@ -105,11 +107,11 @@ async function assertLanded(repo: Repo, branch: string): Promise<void> {
   if (unseen > 0) throw new TallyError(`the checkout at ${repo.root} is not on ${main} and lacks ${commits(unseen)} of ${branch}, so git would keep the branch; check out ${main} there first`);
 }
 
-async function removed(repo: Repo, track: OpenedTrack, tree: string, now: Date): Promise<Kept> {
+async function removed(repo: Repo, track: OpenedTrack, tree: string, keeping: KeepOptions): Promise<Kept> {
   const checkout = landingCheckoutPath(tree, track.name);
-  if (await isPresent(checkout)) await gitMust(repo.root, ["worktree", "remove", "--force", checkout]);
-  const kept = (await isPresent(tree)) ? await keepScratch(repo, tree, track.name, now) : {};
+  const kept = (await isPresent(tree)) ? await keepScratch(repo, tree, track.name, keeping) : {};
   try {
+    if (await isPresent(checkout)) await gitMust(repo.root, ["worktree", "remove", "--force", checkout]);
     if (await isPresent(tree)) await gitMust(repo.root, ["worktree", "remove", tree]);
   } catch (error: unknown) {
     if (kept.folder !== undefined) await discardKept(kept.folder);
@@ -147,7 +149,7 @@ export async function closedIn(repo: Repo, file: TracksFile, name: string, optio
   await assertIdle(repo, file, name);
   await assertLanded(repo, open.branch);
   const cleaned = (await isPresent(tree)) ? await assertNothingToLose(repo, open, tree) : { names: [], total: 0 };
-  const kept = await removed(repo, open, tree, now);
+  const kept = await removed(repo, open, tree, { now, freeSpace: options.freeSpace ?? freeSpaceAt });
   const closed: OpenedTrack = { ...open, closedAt: now.toISOString(), closedBy: options.by, ...(options.why === undefined ? {} : { closedWhy: options.why }), keptFolders: kept.folder === undefined ? [] : [relative(repo.root, kept.folder)] };
   return { file: { ...file, tracks: file.tracks.map((one) => (one === open ? closed : one)) }, result: { track: closed, cleaned, kept } };
 }
@@ -181,8 +183,8 @@ async function endClaimless(repo: Repo, session: Session, name: string, now: Dat
   return open;
 }
 
-export async function closeTrack(repo: Repo, session: Session, name: string, now = new Date(), options: { endSessions?: boolean } = {}): Promise<TrackClosed & { ended?: Session[] }> {
+export async function closeTrack(repo: Repo, session: Session, name: string, now = new Date(), options: { endSessions?: boolean; freeSpace?: FreeSpace } = {}): Promise<TrackClosed & { ended?: Session[] }> {
   const ended = options.endSessions === true ? await endClaimless(repo, session, name, now) : undefined;
-  const closed = await closeOpened(repo, name, { by: { track: session.track, agent: session.agent }, now, check: (track) => assertMayClose(repo, session, track) });
+  const closed = await closeOpened(repo, name, { by: { track: session.track, agent: session.agent }, now, check: (track) => assertMayClose(repo, session, track), ...(options.freeSpace === undefined ? {} : { freeSpace: options.freeSpace }) });
   return ended === undefined ? closed : { ...closed, ended };
 }

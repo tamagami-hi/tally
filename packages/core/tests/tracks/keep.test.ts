@@ -1,13 +1,17 @@
 import { lstat, mkdir, readFile, readdir, readlink, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { landingCheckoutPath, openLandingCheckout } from "../../src/land/checkout.ts";
 import type { Repo } from "../../src/store/records.ts";
 import { closeTrack } from "../../src/tracks/close.ts";
+import { freeSpaceAt } from "../../src/tracks/floor.ts";
+import { openTrack } from "../../src/tracks/open.ts";
 import { helped, isThere } from "../support/helped.ts";
 import { sh } from "../support/repo.ts";
 import { HAS_NO_MKFIFO, IS_ROOT, pipe, unreadable } from "../support/special.ts";
 
 const NOW = new Date("2026-11-12T12:00:00.000Z");
+const PLENTY = { freeSpace: async (): Promise<number> => 1024 ** 4 };
 
 describe("keeping only what can be copied", () => {
   test.skipIf(HAS_NO_MKFIFO)("a named pipe three folders deep is skipped and named, and every regular file is kept (skipped where mkfifo is missing)", async () => {
@@ -17,7 +21,7 @@ describe("keeping only what can be copied", () => {
     await pipe(join(own, "a", "b", "c", "pipe"));
     await writeFile(join(own, "a", "b", "c", "data.txt"), "data\n");
 
-    const closed = await closeTrack(repo, operator, "helper", NOW);
+    const closed = await closeTrack(repo, operator, "helper", NOW, PLENTY);
 
     const kept = join(root, ".temp", "closed", "helper");
     expect(closed.kept).toBe(kept);
@@ -32,7 +36,7 @@ describe("keeping only what can be copied", () => {
     const { repo, root, tree, operator } = await helped();
     await symlink("nowhere", join(tree, ".temp", "helper", "dangling"));
 
-    const closed = await closeTrack(repo, operator, "helper", NOW);
+    const closed = await closeTrack(repo, operator, "helper", NOW, PLENTY);
 
     const link = join(root, ".temp", "closed", "helper", "dangling");
     expect((await lstat(link)).isSymbolicLink()).toBe(true);
@@ -45,7 +49,7 @@ describe("keeping only what can be copied", () => {
     await pipe(join(tree, ".temp", "helper", "one"));
     await pipe(join(tree, ".temp", "helper", "tmp", "two"));
 
-    const closed = await closeTrack(repo, operator, "helper", NOW);
+    const closed = await closeTrack(repo, operator, "helper", NOW, PLENTY);
 
     expect(closed.kept).toBeUndefined();
     expect(await isThere(join(root, ".temp", "closed"))).toBe(false);
@@ -57,7 +61,7 @@ describe("keeping only what can be copied", () => {
     await writeFile(join(tree, ".temp", "helper", "notes.md"), "mine\n");
     for (const name of ["p1", "p2", "p3", "p4", "p5", "p6", "p7"]) await pipe(join(tree, ".temp", "helper", "pipes", name));
 
-    const closed = await closeTrack(repo, operator, "helper", NOW);
+    const closed = await closeTrack(repo, operator, "helper", NOW, PLENTY);
 
     expect(closed.skipped).toEqual({ total: 7, paths: ["p1", "p2", "p3", "p4", "p5"].map((name) => `.temp/helper/pipes/${name}`) });
   });
@@ -70,7 +74,7 @@ describe("a keep that fails", () => {
     await mkdir(join(tree, ".temp", "helper", "deep"), { recursive: true });
     await unreadable(join(tree, ".temp", "helper", "deep", "locked.md"));
 
-    await expect(closeTrack(repo, operator, "helper", NOW)).rejects.toThrow(/EACCES|permission denied/);
+    await expect(closeTrack(repo, operator, "helper", NOW, PLENTY)).rejects.toThrow(/EACCES|permission denied/);
 
     expect(await readdir(join(root, ".temp", "closed"))).toEqual([]);
     expect(await isThere(join(tree, ".temp", "helper", "notes.md"))).toBe(true);
@@ -87,7 +91,7 @@ describe("the configured temporary folder", () => {
     await writeFile(join(tree, ".temp", "helper", "tmp", "pytest-0", "run.log"), "scratch\n");
     await writeFile(join(tree, ".temp", "helper", "notes.md"), "mine\n");
 
-    const closed = await closeTrack(withTmpdir(repo, ".temp/{track}/tmp"), operator, "helper", NOW);
+    const closed = await closeTrack(withTmpdir(repo, ".temp/{track}/tmp"), operator, "helper", NOW, PLENTY);
 
     const kept = join(root, ".temp", "closed", "helper");
     expect(await readdir(kept)).toEqual(["notes.md"]);
@@ -100,7 +104,7 @@ describe("the configured temporary folder", () => {
     await writeFile(join(tree, ".temp", "runs", "tmp", "t.txt"), "scratch\n");
     await writeFile(join(tree, ".temp", "runs", "plan.md"), "plan\n");
 
-    const closed = await closeTrack(withTmpdir(repo, ".temp/runs/tmp"), operator, "helper", NOW);
+    const closed = await closeTrack(withTmpdir(repo, ".temp/runs/tmp"), operator, "helper", NOW, PLENTY);
 
     expect(await readdir(join(root, ".temp", "closed", "helper", "runs"))).toEqual(["plan.md"]);
     expect(closed.leftOut).toBe(".temp/runs/tmp");
@@ -112,10 +116,57 @@ describe("the configured temporary folder", () => {
       await mkdir(join(tree, ".temp", "helper", "tmp"), { recursive: true });
       await writeFile(join(tree, ".temp", "helper", "tmp", "t.txt"), "scratch\n");
 
-      const closed = await closeTrack(withTmpdir(repo, tmpdir), operator, "helper", NOW);
+      const closed = await closeTrack(withTmpdir(repo, tmpdir), operator, "helper", NOW, PLENTY);
 
       expect(await readFile(join(root, ".temp", "closed", "helper", "tmp", "t.txt"), "utf8")).toBe("scratch\n");
       expect(closed.leftOut).toBeUndefined();
     }
+  });
+});
+
+describe("the disk's floor", () => {
+  const MIB = 1024 * 1024;
+
+  test("refuses a keep that would leave under 1 GiB free, naming both numbers in MB and what to do, and writes nothing", async () => {
+    const { repo, root, tree, operator } = await helped();
+    await writeFile(join(tree, ".temp", "helper", "notes.md"), "x".repeat(3 * MIB));
+    await openLandingCheckout(tree, "helper");
+    const asked: string[] = [];
+    const freeSpace = async (path: string): Promise<number> => {
+      asked.push(path);
+      return 1000 * MIB;
+    };
+
+    const refused = closeTrack(repo, operator, "helper", NOW, { freeSpace });
+
+    await expect(refused).rejects.toThrow(`keeping the notes of track helper would copy 3 MB where 1000 MB are free, and tally leaves at least 1024 MB free on that disk; free space there, or delete from ${join(tree, ".temp")}/ what need not be kept, then close the track again`);
+    expect(asked).toEqual([join(root, ".temp", "closed")]);
+    expect(await isThere(join(root, ".temp", "closed"))).toBe(false);
+    expect(await isThere(landingCheckoutPath(tree, "helper"))).toBe(true);
+    expect(await sh(root, ["branch", "--list", "track/helper"])).toContain("track/helper");
+  });
+
+  test("goes on when the free space cannot be read, and is not asked when there is nothing to keep", async () => {
+    const { repo, root, tree, operator, fresh, data } = await helped();
+    await writeFile(join(tree, ".temp", "helper", "notes.md"), "mine\n");
+    const unreadable = async (): Promise<number> => {
+      throw new Error("statfs is not there");
+    };
+
+    const closed = await closeTrack(repo, operator, "helper", NOW, { freeSpace: unreadable });
+    const again = await openTrack(await fresh(), data, { name: "other", purpose: "nothing kept" });
+    const empty = await closeTrack(await fresh(), operator, "other", NOW, { freeSpace: async () => 0 });
+
+    expect(closed.kept).toBe(join(root, ".temp", "closed", "helper"));
+    expect(empty.kept).toBeUndefined();
+    expect(again.track.name).toBe("other");
+  });
+
+  test("reads the free space of the nearest folder that is there", async () => {
+    const { root } = await helped();
+
+    const free = await freeSpaceAt(join(root, ".temp", "closed", "not", "yet"));
+
+    expect(typeof free).toBe("number");
   });
 });

@@ -1,10 +1,12 @@
 import type { Stats } from "node:fs";
 import { cp, lstat, mkdir, readdir, rm } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
+import { landingCheckoutPath } from "../land/checkout.ts";
 import { safeName } from "../records/handoffs.ts";
 import { SCRATCH_ROOT } from "../state/scratch.ts";
 import type { Repo } from "../store/records.ts";
 import { isPresent } from "./file.ts";
+import { assertRoomToKeep, type FreeSpace } from "./floor.ts";
 
 export const CLOSED_FOLDER = "closed";
 
@@ -25,6 +27,7 @@ export interface Kept {
 interface Found {
   path: string;
   isWorth: boolean;
+  bytes: number;
   skipped: readonly string[];
 }
 
@@ -39,15 +42,15 @@ async function listing(folder: string): Promise<string[]> {
 
 const isCopied = (info: Stats): boolean => info.isFile() || info.isDirectory() || info.isSymbolicLink();
 
-const isWithin = (path: string, folder: string | undefined): boolean => folder !== undefined && (path === folder || path.startsWith(`${folder}${sep}`));
+const isWithin = (path: string, folders: readonly string[]): boolean => folders.some((folder) => path === folder || path.startsWith(`${folder}${sep}`));
 
-async function found(path: string, leftOut: string | undefined): Promise<Found> {
-  if (isWithin(path, leftOut)) return { path, isWorth: false, skipped: [] };
+async function found(path: string, leftOut: readonly string[]): Promise<Found> {
+  if (isWithin(path, leftOut)) return { path, isWorth: false, bytes: 0, skipped: [] };
   const info = await lstat(path);
-  if (!info.isDirectory()) return isCopied(info) ? { path, isWorth: true, skipped: [] } : { path, isWorth: false, skipped: [path] };
+  if (!info.isDirectory()) return isCopied(info) ? { path, isWorth: true, bytes: info.size, skipped: [] } : { path, isWorth: false, bytes: 0, skipped: [path] };
   const inside: Found[] = [];
   for (const name of await listing(path)) inside.push(await found(join(path, name), leftOut));
-  return { path, isWorth: inside.some((one) => one.isWorth), skipped: inside.flatMap((one) => one.skipped) };
+  return { path, isWorth: inside.some((one) => one.isWorth), bytes: inside.reduce((sum, one) => sum + one.bytes, 0), skipped: inside.flatMap((one) => one.skipped) };
 }
 
 function temporaryFolder(repo: Repo, tree: string, track: string): string | undefined {
@@ -73,9 +76,9 @@ async function topLevel(scratch: string, own: string): Promise<string[]> {
   return paths;
 }
 
-const copiedOnly = (leftOut: string | undefined) => async (from: string): Promise<boolean> => !isWithin(from, leftOut) && isCopied(await lstat(from));
+const copiedOnly = (leftOut: readonly string[]) => async (from: string): Promise<boolean> => !isWithin(from, leftOut) && isCopied(await lstat(from));
 
-const copied = (from: string, to: string, leftOut: string | undefined): Promise<void> => cp(from, to, { recursive: true, verbatimSymlinks: true, filter: copiedOnly(leftOut) });
+const copied = (from: string, to: string, leftOut: readonly string[]): Promise<void> => cp(from, to, { recursive: true, verbatimSymlinks: true, filter: copiedOnly(leftOut) });
 
 export const discardKept = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true });
 
@@ -102,7 +105,7 @@ function skippedIn(tree: string, all: readonly Found[]): Pick<Kept, "skipped"> {
   return paths.length === 0 ? {} : { skipped: { total: paths.length, paths: paths.slice(0, MOST_NAMED_SKIPPED) } };
 }
 
-async function copiedInto(folder: string, worth: readonly string[], leftOut: string | undefined): Promise<void> {
+async function copiedInto(folder: string, worth: readonly string[], leftOut: readonly string[]): Promise<void> {
   await mkdir(folder, { recursive: true });
   try {
     for (const path of worth) await copied(path, await freeName(folder, basename(path)), leftOut);
@@ -112,15 +115,24 @@ async function copiedInto(folder: string, worth: readonly string[], leftOut: str
   }
 }
 
-export async function keepScratch(repo: Repo, tree: string, track: string, now: Date): Promise<Kept> {
+export interface KeepOptions {
+  now: Date;
+  freeSpace: FreeSpace;
+}
+
+export async function keepScratch(repo: Repo, tree: string, track: string, options: KeepOptions): Promise<Kept> {
   const own = safeName(track);
   const temporary = temporaryFolder(repo, tree, track);
+  const leftOut = [landingCheckoutPath(tree, track), ...(temporary === undefined ? [] : [temporary])];
   const all: Found[] = [];
-  for (const path of await topLevel(join(tree, SCRATCH_ROOT), own)) all.push(await found(path, temporary));
+  for (const path of await topLevel(join(tree, SCRATCH_ROOT), own)) all.push(await found(path, leftOut));
   const worth = all.filter((one) => one.isWorth).map((one) => one.path);
   const said = { ...skippedIn(tree, all), ...(await leftOutIn(tree, temporary)) };
   if (worth.length === 0) return said;
-  const folder = await freeFolder(join(repo.root, SCRATCH_ROOT, CLOSED_FOLDER, own), now);
-  await copiedInto(folder, worth, temporary);
+  const closed = join(repo.root, SCRATCH_ROOT, CLOSED_FOLDER);
+  const bytes = all.reduce((sum, one) => sum + one.bytes, 0);
+  await assertRoomToKeep({ track, scratch: join(tree, SCRATCH_ROOT), closed, bytes }, options.freeSpace);
+  const folder = await freeFolder(join(closed, own), options.now);
+  await copiedInto(folder, worth, leftOut);
   return { folder, ...said };
 }
