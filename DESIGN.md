@@ -1313,6 +1313,8 @@ Built from Parts C, D and E of the plan of 2026-11-26 (`docs/plans/2026-11-26-09
 
 The builder's and the reviewer's lists are the same where no command runs. On the way: C.3 took the builder's list to 26,599; D.1 added 268 characters to the whole list and the builder's; the trim took 3,454 from the whole list where commands run and 4,840 where none runs. The plan expected about 76,400 and 73,600.
 
+**The suite:** 2,392 tests passed and one gated check in 346 files (2,349 in 330 before). Each part's tests were seen failing on their assertions first, or against a control that put back the behaviour they guard.
+
 ### 28.7 The surface
 
 - **MCP tools:** 75 (73 where the service runs no command). Removed: the seven of 28.4. The fingerprints of `server/tests/surface.test.ts` moved with C.3 (the builder's two), D.1 (the whole list, the builder's and the list where no command runs), `track_close`'s description (the whole list in both places) and the trim (the whole list in both places).
