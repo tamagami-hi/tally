@@ -8,9 +8,9 @@ import type { Ledger } from "../schema/ledger.ts";
 import type { Repo } from "../store/records.ts";
 import type { Session } from "../state/sessions.ts";
 import { runnerLine } from "../land/runner.ts";
-import { isUnstarted, keepRun, storedKind, writableTrack, type Kept } from "./evidence.ts";
+import { isUnstarted, keepRun, noticeOf, storedKind, withSummary, writableTrack, type Kept } from "./evidence.ts";
 import { safeName } from "./handoffs.ts";
-import { summarize } from "./totals.ts";
+import { totalsOf } from "./totals.ts";
 import { treeState } from "./tree-state.ts";
 
 export interface RunInput {
@@ -69,8 +69,8 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     child.on("error", (error) => fail(startFailure(session, input, program, error)));
     child.on("close", (code) => file.end(() => done({ exit: code ?? 1, text: chunks.join("") })));
   });
-  const summary = summarize(text, repo.config.commands.totals);
-  const kept = await keepRun(repo, session, track, {
+  const counted = totalsOf(text, repo.config.commands.totals);
+  const kept = await keepRun(repo, session, track, withSummary({
     milestone: input.milestone,
     task: input.task,
     ...stored,
@@ -80,11 +80,11 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     seconds: (Date.now() - started) / 1000,
     exit,
     logPath,
-    ...(summary === undefined ? {} : { summary }),
     ...(input.note === undefined ? {} : { note: input.note }),
     ...ranOn,
-  });
-  return { ...told(session, input, kept, text), logPath };
+  }, counted));
+  const notice = noticeOf(counted.stopped, kept.notice);
+  return { ...told(session, input, { ...kept, ...(notice === undefined ? {} : { notice }) }, text), logPath };
 }
 
 export interface NotRun {

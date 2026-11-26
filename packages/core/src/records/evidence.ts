@@ -13,7 +13,7 @@ import { commitRecords } from "./commit.ts";
 import { keptFile, missingFile } from "./kept-file.ts";
 import { safeName } from "./handoffs.ts";
 import { assertStillPlanned } from "./still-planned.ts";
-import { summarize } from "./totals.ts";
+import { totalsOf } from "./totals.ts";
 import type { Exact } from "../schema/kept.ts";
 
 export const evidenceKinds = ["red", "green", "clippy", "fmt", "sweep", "coverage", "land", "evidence", "other"] as const;
@@ -128,6 +128,23 @@ export function judgeRun(run: Pick<EvidenceInput, "kind" | "exit"> & Partial<Pic
   return { kind: "other", note: note === undefined ? notice : `${notice}; ${note}`, notice };
 }
 
+const joined = (parts: readonly (string | undefined)[]): string | undefined => {
+  const said = parts.filter((part): part is string => part !== undefined && part !== "");
+  return said.length === 0 ? undefined : said.join("; ");
+};
+
+export interface Counted {
+  summary?: EvidenceInput["summary"];
+  stopped?: string;
+}
+
+export function withSummary<T extends Pick<EvidenceInput, "note" | "summary">>(input: T, counted: Counted): T {
+  const note = counted.stopped === undefined ? input.note : joined([counted.stopped, input.note]);
+  return { ...input, ...(counted.summary === undefined ? {} : { summary: counted.summary }), ...(note === undefined ? {} : { note }) };
+}
+
+export const noticeOf = (stopped: string | undefined, notice: string | undefined): string | undefined => joined([notice, stopped]);
+
 const UNSTARTED: Readonly<Record<number, string>> = {
   126: "the shell found a program it could not run",
   127: "the shell did not find a program",
@@ -192,13 +209,14 @@ export async function recordEvidence(repo: Repo, session: Session, ledger: Ledge
   assertStarted(input.exit);
   assertScope(input.scope);
   const read = input.logPath === undefined ? undefined : await hashLog(repo, session, input.logPath);
-  const summary = input.summary ?? (read === undefined ? undefined : summarize(read.text, repo.config.commands.totals));
-  const measured = summary === undefined ? input : { ...input, summary };
+  const counted: Counted = input.summary !== undefined ? { summary: input.summary } : read === undefined ? {} : totalsOf(read.text, repo.config.commands.totals);
+  const measured = withSummary(input, counted);
   const { notice, ...verdict } = judgeRun(measured);
   const record = composeRecord(session, track, { ...measured, ...verdict }, read?.log);
   await appendRecord(repo, input.milestone, record);
   const commit = await commitRecords(repo, commitLine(input.milestone, record));
-  return { record, commit, ...(notice === undefined ? {} : { notice }) };
+  const told = noticeOf(counted.stopped, notice);
+  return { record, commit, ...(told === undefined ? {} : { notice: told }) };
 }
 
 export interface Kept {

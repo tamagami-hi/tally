@@ -9,7 +9,7 @@ import { withLock } from "../store/lock.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { commitRecords } from "./commit.ts";
 import { evidencePath, judgeRun, readEvidence, type EvidenceKind, type RunRecord } from "./evidence.ts";
-import { summarize } from "./totals.ts";
+import { totalsOf } from "./totals.ts";
 import { assertStillPlanned } from "./still-planned.ts";
 
 const runShape = z
@@ -86,8 +86,10 @@ async function toRecord(repo: Repo, jsonPath: string, options: ImportOptions, tr
   const started = typeof run.started === "number" ? new Date(run.started * 1000).toISOString() : typeof run.started === "string" ? run.started : (await stat(jsonPath)).mtime.toISOString();
   const { log, text } = await hashedLog(jsonPath);
   const heads = Object.fromEntries(Object.entries({ head: run.head, head_before: run.head_before, head_after: run.head_after }).filter(([, value]) => value !== undefined)) as Record<string, string>;
-  const summary = { ...(summarize(text, repo.config.commands.totals) ?? {}), ...heads };
-  const { kind, note } = judgeRun({ kind: options.kind ?? kindOf(jsonPath), exit: run.exit, summary, note: `indexed from ${rel}${fromMtime ? "; started from the record file's mtime" : ""}` });
+  const counted = totalsOf(text, repo.config.commands.totals);
+  const summary = { ...(counted.summary ?? {}), ...heads };
+  const indexed = `indexed from ${rel}${fromMtime ? "; started from the record file's mtime" : ""}`;
+  const { kind, note } = judgeRun({ kind: options.kind ?? kindOf(jsonPath), exit: run.exit, summary, note: counted.stopped === undefined ? indexed : `${counted.stopped}; ${indexed}` });
   return {
     id: sha256(Buffer.from(`${options.milestone}\u0000${options.task}\u0000${rel}`)).slice(0, 32),
     task: options.task,

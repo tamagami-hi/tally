@@ -1,16 +1,27 @@
 import { stripVTControlCharacters } from "node:util";
+import { runInNewContext } from "node:vm";
 import type { OwnTotals } from "../schema/config.ts";
 
 type Totals = Record<"passed" | "failed" | "ignored", number>;
 
 type Compiled = readonly (readonly [keyof Totals, RegExp])[];
 
+export interface Summarized {
+  summary?: Record<string, number>;
+  stopped?: string;
+}
+
+export const MOST_OWN_LINE = 2_000;
+export const OWN_TOTALS_MS = 500;
+export const OWN_TOTALS_STOPPED = `the config's commands.totals patterns were stopped after ${OWN_TOTALS_MS} ms on this output and counted nothing`;
+
+const TIMED_OUT = "ERR_SCRIPT_EXECUTION_TIMEOUT";
 const COUNTED: readonly (keyof Totals)[] = ["passed", "failed", "ignored"];
 const WHOLE_NUMBER = /^\d+$/;
 const NOTHING: Totals = { passed: 0, failed: 0, ignored: 0 };
 
 const RUNNERS: readonly { lines: RegExp; ignored: readonly string[] }[] = [
-  { lines: /\d+ passed; \d+ failed; \d+ ignored/g, ignored: ["ignored"] },
+  { lines: /\b\d+ passed; \d+ failed; \d+ ignored/g, ignored: ["ignored"] },
   { lines: /^[ \t]*Tests[ \t]+\d.*$/gm, ignored: ["skipped", "todo"] },
   { lines: /^=* *(?:\d+ [a-z]+(?:, )?)+ in \d[\d.]*s\b/gm, ignored: ["skipped", "xfailed"] },
 ];
@@ -35,11 +46,27 @@ function ownLine(line: string, patterns: Compiled): Totals[] {
   });
 }
 
-export function summarize(output: string, own: readonly OwnTotals[] = []): Record<string, number> | undefined {
+const ownLines = (text: string, patterns: Compiled): Totals[] => text.split(/\r?\n/).filter((line) => line.length <= MOST_OWN_LINE).flatMap((line) => ownLine(line, patterns));
+
+const isTimedOut = (error: unknown): boolean => typeof error === "object" && error !== null && (error as { code?: unknown }).code === TIMED_OUT;
+
+function bounded(text: string, patterns: Compiled): Totals[] | undefined {
+  try {
+    return runInNewContext("count()", { count: () => ownLines(text, patterns) }, { timeout: OWN_TOTALS_MS }) as Totals[];
+  } catch (error: unknown) {
+    if (isTimedOut(error)) return undefined;
+    throw error;
+  }
+}
+
+export function totalsOf(output: string, own: readonly OwnTotals[] = []): Summarized {
   const text = stripVTControlCharacters(output);
   const builtIn = RUNNERS.flatMap(({ lines, ignored }) => [...text.matchAll(lines)].map(([line]) => tallied(line, ignored)));
   const patterns = compiled(own);
-  const theirs = patterns.length === 0 ? [] : text.split(/\r?\n/).flatMap((line) => ownLine(line, patterns));
-  const found = [...builtIn, ...theirs];
-  return found.length === 0 ? undefined : found.reduce(added, NOTHING);
+  const theirs = patterns.length === 0 ? [] : bounded(text, patterns);
+  const found = [...builtIn, ...(theirs ?? [])];
+  const stopped = theirs === undefined ? { stopped: OWN_TOTALS_STOPPED } : {};
+  return { ...(found.length === 0 ? {} : { summary: found.reduce(added, NOTHING) }), ...stopped };
 }
+
+export const summarize = (output: string, own: readonly OwnTotals[] = []): Record<string, number> | undefined => totalsOf(output, own).summary;
