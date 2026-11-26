@@ -48,6 +48,8 @@ export interface CloseOptions {
   freeSpace?: FreeSpace;
 }
 
+const RETIRING = "to retire it, an operator session takes it out of the config's tracks with repo_configure, moves what it wants kept from the worktree's .temp/ to the repository's .temp/closed/, and removes the worktree and the merged branch with git";
+
 const IGNORED = "!!";
 const MOST_NAMED_CLEANED = 20;
 
@@ -62,7 +64,7 @@ const isScratch = (path: string): boolean => path === SCRATCH_ROOT || path.start
 function openTrackNamed(repo: Repo, file: TracksFile, name: string): OpenedTrack {
   const track = file.tracks.find((one) => one.name === name && isOpen(one));
   if (track !== undefined) return track;
-  if (repo.config.tracks.some((one) => one.name === name)) throw new TallyError(`track ${name} is listed in ${CONFIG_FILE}, and tally closes only the tracks it opened`);
+  if (repo.config.tracks.some((one) => one.name === name)) throw new TallyError(`track ${name} is listed in ${CONFIG_FILE}, and tally closes only the tracks it opened; ${RETIRING}`);
   const opened = file.tracks.filter(isOpen).map((one) => one.name).join(", ");
   throw new TallyError(`no open track '${name}'; the tracks tally opened: ${opened === "" ? "none" : opened}`);
 }

@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { TallyError } from "../../src/errors.ts";
 import { openLandingCheckout } from "../../src/land/checkout.ts";
 import { joinQueue } from "../../src/land/queue.ts";
 import { RESULTS } from "../../src/land/runner.ts";
@@ -99,7 +100,7 @@ describe("a track that cannot be closed", () => {
   test("is one of the config's, or is not a track at all", async () => {
     const { repo, operator } = await helped();
 
-    await expect(closeTrack(repo, operator, "engine")).rejects.toThrow("track engine is listed in config.json, and tally closes only the tracks it opened");
+    await expect(closeTrack(repo, operator, "engine")).rejects.toThrow(new TallyError("track engine is listed in config.json, and tally closes only the tracks it opened; to retire it, an operator session takes it out of the config's tracks with repo_configure, moves what it wants kept from the worktree's .temp/ to the repository's .temp/closed/, and removes the worktree and the merged branch with git"));
     await expect(closeTrack(repo, operator, "nobody")).rejects.toThrow("no open track 'nobody'; the tracks tally opened: helper");
   });
 
