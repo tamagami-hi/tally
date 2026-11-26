@@ -2,6 +2,7 @@ import type { CallToolResult } from "../respond.ts";
 import { flushWhenFree, keepsContextAsRecords, listSessions, logActivity, messageOf, sessionSchema, type Repo, type Session } from "@tally/core";
 import type { Called, Decorator } from "../decorate.ts";
 import { writesNothing } from "../meta.ts";
+import { SESSION_CLOSE, closedAfterCommit, commitsTheRecords, markCommitted } from "./closing.ts";
 import { sessionOf } from "./session-of.ts";
 
 interface Actor {
@@ -67,17 +68,30 @@ function withProblem(result: CallToolResult, problem: string): CallToolResult {
   };
 }
 
+async function marked(called: Called, sessionId: string): Promise<string | undefined> {
+  try {
+    await markCommitted(called, sessionId);
+    return undefined;
+  } catch (error: unknown) {
+    return messageOf(error);
+  }
+}
+
 export const activity: Decorator = async (called) => {
   const { tool, args, result, place } = called;
   const sessionId = sessionOf(tool, args, result);
-  if (sessionId === undefined || result.isError === true || isUnlogged(tool) || writesNothing(tool, place)) return result;
+  if (sessionId === undefined || result.isError === true) return result;
+  const unmarked = commitsTheRecords(tool) ? await marked(called, sessionId) : undefined;
+  if (unmarked !== undefined) return withProblem(result, unmarked);
+  if (isUnlogged(tool) || writesNothing(tool, place)) return result;
   const actor = await actorOf(called, sessionId).catch(withoutActor);
   if (actor === undefined) return result;
   const logged = loggedAs(tool, args, result);
   try {
     await logActivity(actor.repo, { session: actor.session.id, track: actor.session.track, agent: actor.session.agent, ...logged });
+    const closed = tool === SESSION_CLOSE ? await closedAfterCommit(actor.repo, actor.session.id, result) : result;
     if ((await listSessions(actor.repo)).length === 0) await flushWhenFree(actor.repo);
-    return result;
+    return closed;
   } catch (error: unknown) {
     return withProblem(result, messageOf(error));
   }

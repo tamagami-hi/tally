@@ -74,18 +74,18 @@ export async function commitStaged(repo: Repo, subject: Subject, body?: string):
   }, LANDING_RETRIES);
 }
 
-export async function commitHeld(repo: Repo, subject: Subject, body?: string): Promise<Staged> {
+export async function commitHeld(repo: Repo, subject: Subject, body?: string, dir = repo.config.records.dir): Promise<Staged> {
   assertCurrent(repo);
   const { config, root } = repo;
-  const added = await untilIndexFree(root, ["add", ...recordsOnly(config.records.dir)]);
-  if (added.code !== 0) throw new TallyError(`git add -- ${config.records.dir} failed in ${root}:\n${added.stderr.trim()}`);
-  const staged = await git(root, ["diff", "--cached", "--name-only", "--", config.records.dir]);
+  const added = await untilIndexFree(root, ["add", ...recordsOnly(dir)]);
+  if (added.code !== 0) throw new TallyError(`git add -- ${dir} failed in ${root}:\n${added.stderr.trim()}`);
+  const staged = await git(root, ["diff", "--cached", "--name-only", "--", dir]);
   const files = staged.stdout.split("\n").filter((line) => line !== "").length;
   if (files === 0) return NOTHING;
   const head = await gitMust(root, ["rev-parse", "--short=7", "HEAD"]);
   const fitted = fittedSubject(config.records.commitPrefix, subject(files, head));
   const message = ["-m", fitted.subject, ...[fitted.moved, body].flatMap((part) => (part === undefined ? [] : ["-m", part]))];
-  const committed = await untilIndexFree(root, [...asIdentity(config.identity), "commit", "-q", ...message, ...recordsOnly(config.records.dir)]);
+  const committed = await untilIndexFree(root, [...asIdentity(config.identity), "commit", "-q", ...message, ...recordsOnly(dir)]);
   if (committed.code !== 0) throw new TallyError(`git commit failed in ${root}:\n${committed.stderr.trim()}`);
   return { commit: await gitMust(root, ["rev-parse", "--short=7", "HEAD"]), files };
 }

@@ -117,6 +117,7 @@ export { STATE_DIR, fingerprint, statePath, trackOf, worktreeOf } from "./land/p
 export { commitRecords, commitStaged, commitWhenFree, flushPendingPhase, flushRecords, flushWhenFree, phaseSubject, recordsMode } from "./records/commit.ts";
 export type { RecordsMode, Staged } from "./records/commit.ts";
 export { commitWaitingRecords, recordsWaiting } from "./records/waiting.ts";
+export { commitLogAfterRecords, markRecordsCommitted } from "./records/log-after.ts";
 export type { Waiting } from "./records/waiting.ts";
 export { PHASES_FILE, phaseSchema, phasesFileSchema } from "./schema/phases.ts";
 export type { PhaseRecord, PhasesFile } from "./schema/phases.ts";
