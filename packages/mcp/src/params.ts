@@ -108,6 +108,7 @@ const OWN: Readonly<Record<string, string>> = {
   "lock_acquire.name": "the lock's name, one of the config's `locks`",
   "lock_release.name": "the lock's name, one of the config's `locks`",
   "lock_acquire.note": "why you hold it, shown to whoever waits",
+  "lock_acquire.wait": "whole seconds, 0 to 30, to wait for a lock another session holds; 0 when left out",
   "docs_read.path": "the document's path from the repository's root, as docs_list shows it",
   "docs_search.query": "the words to find, in any case",
   "question_add.question": "the question, as the operator should read it",
