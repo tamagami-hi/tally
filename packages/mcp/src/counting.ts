@@ -2,6 +2,7 @@ import type { CallToolResult } from "./respond.ts";
 import { getSession, isOperator, sessionSchema, type Outcome, type Scope, type Usage } from "@tally/core";
 import { sessionOf } from "./decorators/session-of.ts";
 import { wasCut } from "./decorators/sized.ts";
+import { refusalText } from "./refusal.ts";
 import type { RepoSource } from "./source.ts";
 
 export interface CallSeen {
@@ -44,7 +45,9 @@ export async function countCall(usage: Usage | undefined, call: CallSeen): Promi
   if (usage === undefined) return;
   try {
     const placed = await placeOf(call);
-    usage.count({ tool: call.tool, outcome: outcomeOf(call), ...placed, ...(call.via === undefined ? {} : { via: call.via }) });
+    const outcome = outcomeOf(call);
+    const refusal = outcome === "refused" ? { refusal: refusalText(call.result, call.args) } : {};
+    usage.count({ tool: call.tool, outcome, ...placed, ...(call.via === undefined ? {} : { via: call.via }), ...refusal });
   } catch {
     return;
   }

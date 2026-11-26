@@ -7,6 +7,7 @@ import type { Exact } from "../schema/kept.ts";
 
 export const USAGE_FILE = "usage.json";
 export const FLUSH_MS = 30_000;
+export const MOST_REFUSAL = 200;
 
 const DAY_LENGTH = 10;
 const SCOPES = ["operator", "track", "none"] as const;
@@ -20,6 +21,7 @@ export interface Counted {
   by: Scope;
   via?: string;
   repo?: string;
+  refusal?: string;
 }
 
 const tally = z.record(z.string(), z.number().int().nonnegative());
@@ -36,6 +38,7 @@ const toolCountSchema = z.looseObject({
   by: tally,
   via: tally,
   repos: tally,
+  lastRefused: z.looseObject({ at: z.string(), text: z.string() }).optional(),
 });
 
 export const usageFileSchema = z.looseObject({
@@ -86,8 +89,10 @@ export function countedIn(count: ToolCount | undefined, called: Counted, now: Da
   const held = count ?? emptyCount(at);
   const dated = { ...held, last: at, days: held.lastDay === day ? held.days : held.days + 1, lastDay: day };
   if (called.outcome === "invalid") return { ...dated, invalid: held.invalid + 1 };
+  const refusal = called.outcome === "refused" && called.refusal !== undefined ? { lastRefused: { at, text: called.refusal.slice(0, MOST_REFUSAL) } } : {};
   return {
     ...dated,
+    ...refusal,
     calls: held.calls + 1,
     refused: held.refused + (called.outcome === "refused" ? 1 : 0),
     cut: held.cut + (called.outcome === "cut" ? 1 : 0),
