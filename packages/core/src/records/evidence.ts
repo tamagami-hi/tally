@@ -192,7 +192,7 @@ export async function recordEvidence(repo: Repo, session: Session, ledger: Ledge
   assertStarted(input.exit);
   assertScope(input.scope);
   const read = input.logPath === undefined ? undefined : await hashLog(repo, session, input.logPath);
-  const summary = input.summary ?? (read === undefined ? undefined : summarize(read.text));
+  const summary = input.summary ?? (read === undefined ? undefined : summarize(read.text, repo.config.commands.totals));
   const measured = summary === undefined ? input : { ...input, summary };
   const { notice, ...verdict } = judgeRun(measured);
   const record = composeRecord(session, track, { ...measured, ...verdict }, read?.log);

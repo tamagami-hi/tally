@@ -31,6 +31,28 @@ export const landingSchema = z.object({
   stop: z.array(z.string().min(1)).min(1).optional(),
 });
 
+export const MOST_TOTALS = 8;
+export const MOST_TOTALS_PATTERN = 200;
+
+const compiles = (source: string): boolean => {
+  try {
+    return new RegExp(source) instanceof RegExp;
+  } catch {
+    return false;
+  }
+};
+
+const groupsIn = (source: string): number => (new RegExp(`(?:${source})|`).exec("")?.length ?? 1) - 1;
+
+const totalsPattern = z
+  .string()
+  .min(1)
+  .max(MOST_TOTALS_PATTERN, `a totals pattern holds at most ${MOST_TOTALS_PATTERN} characters`)
+  .refine(compiles, "a totals pattern does not compile as a regular expression")
+  .refine((source) => !compiles(source) || groupsIn(source) === 1, "a totals pattern has exactly one group, which captures the number");
+
+export const totalsSchema = z.object({ failed: totalsPattern, passed: totalsPattern.optional(), ignored: totalsPattern.optional() });
+
 export const stageSchema = z.object({
   id: z.string().min(1),
   name: z.string(),
@@ -61,6 +83,7 @@ export const configSchema = z.object({
     tmpdir: z.string().optional(),
     landing: landingSchema.optional(),
     checks: z.array(checkSchema).optional(),
+    totals: z.array(totalsSchema).min(1).max(MOST_TOTALS, `commands.totals holds at most ${MOST_TOTALS} entries`).optional(),
   }),
   fingerprint: z.object({
     paths: z.array(z.string()).min(1),
@@ -95,3 +118,4 @@ export type Track = z.infer<typeof trackSchema>;
 export type Check = z.infer<typeof checkSchema>;
 export type Landing = z.infer<typeof landingSchema>;
 export type Stage = z.infer<typeof stageSchema>;
+export type OwnTotals = z.infer<typeof totalsSchema>;

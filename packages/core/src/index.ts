@@ -1,6 +1,6 @@
 export { TallyError, messageOf } from "./errors.ts";
-export { CONTEXT_AS_RECORDS, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, trackSchema } from "./schema/config.ts";
-export type { Check, Config, Stage, Track } from "./schema/config.ts";
+export { CONTEXT_AS_RECORDS, MOST_TOTALS, MOST_TOTALS_PATTERN, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, totalsSchema, trackSchema } from "./schema/config.ts";
+export type { Check, Config, OwnTotals, Stage, Track } from "./schema/config.ts";
 export { DEFAULT_WORKTREE_ROOT, TRACKS_FILE, TRACK_BRANCH_PREFIX, openedTrackSchema, tracksFileSchema } from "./schema/tracks.ts";
 export type { OpenedTrack, TracksFile } from "./schema/tracks.ts";
 export type { Known } from "./schema/kept.ts";

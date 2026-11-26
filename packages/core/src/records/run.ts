@@ -69,7 +69,7 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     child.on("error", (error) => fail(startFailure(session, input, program, error)));
     child.on("close", (code) => file.end(() => done({ exit: code ?? 1, text: chunks.join("") })));
   });
-  const summary = summarize(text);
+  const summary = summarize(text, repo.config.commands.totals);
   const kept = await keepRun(repo, session, track, {
     milestone: input.milestone,
     task: input.task,

@@ -86,7 +86,7 @@ async function toRecord(repo: Repo, jsonPath: string, options: ImportOptions, tr
   const started = typeof run.started === "number" ? new Date(run.started * 1000).toISOString() : typeof run.started === "string" ? run.started : (await stat(jsonPath)).mtime.toISOString();
   const { log, text } = await hashedLog(jsonPath);
   const heads = Object.fromEntries(Object.entries({ head: run.head, head_before: run.head_before, head_after: run.head_after }).filter(([, value]) => value !== undefined)) as Record<string, string>;
-  const summary = { ...(summarize(text) ?? {}), ...heads };
+  const summary = { ...(summarize(text, repo.config.commands.totals) ?? {}), ...heads };
   const { kind, note } = judgeRun({ kind: options.kind ?? kindOf(jsonPath), exit: run.exit, summary, note: `indexed from ${rel}${fromMtime ? "; started from the record file's mtime" : ""}` });
   return {
     id: sha256(Buffer.from(`${options.milestone}\u0000${options.task}\u0000${rel}`)).slice(0, 32),
