@@ -46,7 +46,7 @@ export async function countCall(usage: Usage | undefined, call: CallSeen): Promi
   try {
     const placed = await placeOf(call);
     const outcome = outcomeOf(call);
-    const refusal = outcome === "refused" ? { refusal: refusalText(call.result, call.args) } : {};
+    const refusal = outcome === "refused" ? { refusal: refusalText(call.result) } : {};
     usage.count({ tool: call.tool, outcome, ...placed, ...(call.via === undefined ? {} : { via: call.via }), ...refusal });
   } catch {
     return;

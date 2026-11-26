@@ -51,7 +51,7 @@ describe("what tally counts of each call", () => {
     expect(usage.snapshot().tools["board_get"]).toMatchObject({ calls: 1, cut: 1 });
   });
 
-  test("keeps no argument, no answer and no session id in its file", async () => {
+  test("keeps no argument and no answer of a call and no session id in its file, but for the latest refusal, which may quote a name the call gave", async () => {
     const { usage, call, trees } = await counting();
     const data = await opened(async (name, args) => {
       const result = await call(name, args);
@@ -62,8 +62,12 @@ describe("what tally counts of each call", () => {
     await call("task_claim", { sessionId: data, milestone: SECRET, task: SECRET });
     await usage.flush();
     const written = await readFile(usage.path, "utf8");
+    const file = JSON.parse(written) as { tools: Record<string, { lastRefused?: { text: string } }> };
+    const besideRefusals = JSON.stringify(Object.values(file.tools).map(({ lastRefused: _kept, ...count }) => count));
 
-    expect(written).not.toContain(SECRET);
+    expect(besideRefusals).not.toContain(SECRET);
+    expect(file.tools["note_post"]?.lastRefused).toBeUndefined();
+    expect(file.tools["task_claim"]?.lastRefused?.text).toContain(SECRET);
     expect(written).not.toContain(data);
   });
 });
