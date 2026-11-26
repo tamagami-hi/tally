@@ -87,8 +87,8 @@ describe("the configured temporary folder", () => {
 
   test("is left out of the copy when it lies under the worktree's .temp/, and the answer names it", async () => {
     const { repo, root, tree, operator } = await helped();
-    await mkdir(join(tree, ".temp", "helper", "tmp", "pytest-0"), { recursive: true });
-    await writeFile(join(tree, ".temp", "helper", "tmp", "pytest-0", "run.log"), "scratch\n");
+    await mkdir(join(tree, ".temp", "helper", "tmp", "run-0"), { recursive: true });
+    await writeFile(join(tree, ".temp", "helper", "tmp", "run-0", "run.log"), "scratch\n");
     await writeFile(join(tree, ".temp", "helper", "notes.md"), "mine\n");
 
     const closed = await closeTrack(withTmpdir(repo, ".temp/{track}/tmp"), operator, "helper", NOW, PLENTY);
