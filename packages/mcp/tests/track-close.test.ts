@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { configureRepo } from "../../core/src/repos/configure.ts";
 import { HAS_NO_MKFIFO, pipe } from "../../core/tests/support/special.ts";
 import { makeTracked } from "../../core/tests/support/tracked.ts";
 import { connect } from "./support/connect.ts";
@@ -37,6 +38,18 @@ describe("track_close", () => {
     const closed = await call("track_close", { sessionId: operator, name: "helper" });
 
     expect(closed.structured["skipped"]).toEqual({ total: 1, paths: [".temp/helper/tmp/pipe"] });
+  });
+
+  test("answers the temporary folder it left out", async () => {
+    const { call, operator, tree, repo } = await serving();
+    await configureRepo(repo, { track: "main", agent: "operator" }, { commands: { tmpdir: ".temp/{track}/tmp" } });
+    await (await import("node:fs/promises")).mkdir(join(tree, ".temp", "helper", "tmp"), { recursive: true });
+    await writeFile(join(tree, ".temp", "helper", "tmp", "run.log"), "scratch\n");
+
+    const closed = await call("track_close", { sessionId: operator, name: "helper" });
+
+    expect(closed.structured["leftOut"]).toBe(".temp/helper/tmp");
+    expect(closed.structured).not.toHaveProperty("kept");
   });
 
   test("answers no `kept` when no notes were left", async () => {

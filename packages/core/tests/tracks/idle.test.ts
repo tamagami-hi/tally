@@ -67,6 +67,17 @@ describe("closing landed tracks that sit idle", () => {
     expect(await notesTo(made, "data")).toEqual([`track helper was closed: its work is on main and it sat idle for 61 minutes. Its notes are in .temp/closed/helper. 6 entries were not kept, as tally keeps only files, folders and links: ${skipped} and 1 more.`]);
   });
 
+  test("says in its note that it left out the configured temporary folder", async () => {
+    const made = await landed();
+    await configureRepo(made.repo, { track: "main", agent: "operator" }, { commands: { tmpdir: ".temp/{track}/tmp" } });
+    await writeFile(join(made.tree, ".temp", "helper", "notes.md"), "kept\n");
+    await (await import("node:fs/promises")).mkdir(join(made.tree, ".temp", "helper", "tmp"), { recursive: true });
+
+    await closeIdleTracks(await made.fresh(), after(61));
+
+    expect(await notesTo(made, "data")).toEqual(["track helper was closed: its work is on main and it sat idle for 61 minutes. Its notes are in .temp/closed/helper. The temporary folder .temp/helper/tmp (commands.tmpdir) was left out."]);
+  });
+
   test("tells main when the track has no parent, and leaves out the notes sentence when it kept none", async () => {
     const made = await helped({}, OPENED);
     await addTask(made, "helper", "landed");

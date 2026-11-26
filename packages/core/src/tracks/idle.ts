@@ -60,7 +60,8 @@ function skippedSaid(skipped: Skipped | undefined): string {
 
 function keptSaid(closed: TrackClosed, name: string): string {
   const notes = closed.kept === undefined ? "" : ` Its notes are in ${CLOSED_FOLDER_NOTE}/${closed.kept.split("/").at(-1) ?? name}.`;
-  return `${notes}${skippedSaid(closed.skipped)}`;
+  const leftOut = closed.leftOut === undefined ? "" : ` The temporary folder ${closed.leftOut} (commands.tmpdir) was left out.`;
+  return `${notes}${skippedSaid(closed.skipped)}${leftOut}`;
 }
 
 async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date): Promise<boolean> {

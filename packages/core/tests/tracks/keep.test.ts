@@ -1,6 +1,7 @@
 import { lstat, mkdir, readFile, readdir, readlink, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import type { Repo } from "../../src/store/records.ts";
 import { closeTrack } from "../../src/tracks/close.ts";
 import { helped, isThere } from "../support/helped.ts";
 import { sh } from "../support/repo.ts";
@@ -74,5 +75,47 @@ describe("a keep that fails", () => {
     expect(await readdir(join(root, ".temp", "closed"))).toEqual([]);
     expect(await isThere(join(tree, ".temp", "helper", "notes.md"))).toBe(true);
     expect(await sh(root, ["branch", "--list", "track/helper"])).toContain("track/helper");
+  });
+});
+
+describe("the configured temporary folder", () => {
+  const withTmpdir = (repo: Repo, tmpdir: string): Repo => ({ ...repo, config: { ...repo.config, commands: { ...repo.config.commands, tmpdir } } });
+
+  test("is left out of the copy when it lies under the worktree's .temp/, and the answer names it", async () => {
+    const { repo, root, tree, operator } = await helped();
+    await mkdir(join(tree, ".temp", "helper", "tmp", "pytest-0"), { recursive: true });
+    await writeFile(join(tree, ".temp", "helper", "tmp", "pytest-0", "run.log"), "scratch\n");
+    await writeFile(join(tree, ".temp", "helper", "notes.md"), "mine\n");
+
+    const closed = await closeTrack(withTmpdir(repo, ".temp/{track}/tmp"), operator, "helper", NOW);
+
+    const kept = join(root, ".temp", "closed", "helper");
+    expect(await readdir(kept)).toEqual(["notes.md"]);
+    expect(closed.leftOut).toBe(".temp/helper/tmp");
+  });
+
+  test("is left out where it lies deeper, and a file beside it is kept", async () => {
+    const { repo, root, tree, operator } = await helped();
+    await mkdir(join(tree, ".temp", "runs", "tmp"), { recursive: true });
+    await writeFile(join(tree, ".temp", "runs", "tmp", "t.txt"), "scratch\n");
+    await writeFile(join(tree, ".temp", "runs", "plan.md"), "plan\n");
+
+    const closed = await closeTrack(withTmpdir(repo, ".temp/runs/tmp"), operator, "helper", NOW);
+
+    expect(await readdir(join(root, ".temp", "closed", "helper", "runs"))).toEqual(["plan.md"]);
+    expect(closed.leftOut).toBe(".temp/runs/tmp");
+  });
+
+  test("changes nothing when it lies elsewhere, or names the track's own notes folder itself", async () => {
+    for (const tmpdir of ["build/tmp", ".temp/{track}"]) {
+      const { repo, root, tree, operator } = await helped();
+      await mkdir(join(tree, ".temp", "helper", "tmp"), { recursive: true });
+      await writeFile(join(tree, ".temp", "helper", "tmp", "t.txt"), "scratch\n");
+
+      const closed = await closeTrack(withTmpdir(repo, tmpdir), operator, "helper", NOW);
+
+      expect(await readFile(join(root, ".temp", "closed", "helper", "tmp", "t.txt"), "utf8")).toBe("scratch\n");
+      expect(closed.leftOut).toBeUndefined();
+    }
   });
 });

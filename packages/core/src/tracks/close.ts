@@ -30,6 +30,7 @@ export interface TrackClosed {
   cleaned: Cleaned;
   kept?: string;
   skipped?: Skipped;
+  leftOut?: string;
 }
 
 export interface CloseBy {
@@ -155,8 +156,8 @@ export async function closeOpened(repo: Repo, name: string, options: CloseOption
   const done = await changeTracks(repo.recordsDir, (file) => closedIn(repo, file, name, options));
   await clearRest(repo, name);
   const commit = options.commit === false ? null : await commitRecords(repo, `track ${name} closed by ${options.by.agent}`);
-  const { folder, skipped } = done.kept;
-  return { track: done.track, commit, cleaned: done.cleaned, ...(folder === undefined ? {} : { kept: folder }), ...(skipped === undefined ? {} : { skipped }) };
+  const { folder, ...said } = done.kept;
+  return { track: done.track, commit, cleaned: done.cleaned, ...(folder === undefined ? {} : { kept: folder }), ...said };
 }
 
 async function assertClosableBesidesSessions(repo: Repo, file: TracksFile, track: OpenedTrack): Promise<void> {
