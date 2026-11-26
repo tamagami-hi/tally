@@ -2,7 +2,17 @@
 
 **Written:** 2026-11-26 09:41 IST (2026-11-26 04:11 UTC)
 **Base:** `main` at `7ecfbbe`, version 0.9.3 (2,301 tests and one gated check in 323 files, 81 MCP tools, `tools/list` 79,623 characters and 78,313 where no command runs; the builder's list 25,647 and the reviewer's 18,094).
-**Status:** not built.
+**Status:** the first release is built, on 2026-11-26, as version 0.9.4 with its fix round, 0.9.5, in the 21 commits from `3507ed0` to `e16f86f` (2,349 tests and one gated check in 330 files; the tool list the same byte for byte as 0.9.3). The second release, 0.10.0 (Parts C, D and E), is not built. The text below is the plan as it was written before the build. Where the first release differs:
+- **The version is 0.9.5.** Parts A and B were built as 0.9.4 and reviewed; a fix round followed, and by the operator's counting that round is the next number. 0.9.4 was not released by itself.
+- **A read-only folder in a track's notes** was a way to lose notes that this plan did not know, and 0.9.3 had it too: git failed on the folder after deleting the rest of the worktree, and the discard of the kept copy then deleted the same notes there. Now a close makes the worktree's folders writable by their owner before it copies anything, refuses first when a folder cannot be made so or the worktree is locked, keeps a copy whose folders are writable, and never discards the kept copy once the worktree's removal has started.
+- **A.3:** a `commands.tmpdir` that names the track's own notes folder itself is not left out, since that would take every note.
+- **A.4:** the keep runs before tally removes its landing checkout, so that a refusal changes nothing; the owner's mode bits on the worktree's folders may be added before a refusal by the floor.
+- **A.5:** the two notes go to the reader the idle close already tells, the parent track when the config lists it and main otherwise.
+- **A cycle's close refused at a track** by the floor says which track stopped it and closes when called again; the keep's refusals are not among `cycle_list`'s blockers.
+- **B.1:** the stamps of the records folder's files replace those of `ledger.json` and `phases.json`, which are among them.
+- **B.2:** a row already marked not yours offers only Confirm, and an answer that changed nothing leaves a row's buttons as they were.
+
+`DESIGN.md` section 27 has each of these, with what was measured.
 **Builds as:** two releases by one builder, one after the other. **0.9.4** holds Parts A and B and changes no tool. **0.10.0** holds Parts C, D and E and changes the tool list.
 **Checked:** every finding below was read against the code at `7ecfbbe` on 2026-11-26, and the count of calls was read from the running service the same morning.
 **This repository is public.** This file names no private project, track, lock or path. Keep it that way when you edit it.
