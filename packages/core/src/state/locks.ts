@@ -70,7 +70,6 @@ export async function listLocks(repo: Repo): Promise<HeldLock[]> {
   return (await locksFile(repo).read()).locks;
 }
 
-
 const isAborted = (signal: AbortSignal | undefined): boolean => signal?.aborted === true;
 
 const pause = (ms: number, signal: AbortSignal | undefined): Promise<void> => delay(ms, undefined, signal === undefined ? {} : { signal }).catch(() => undefined);
