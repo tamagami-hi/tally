@@ -60,39 +60,53 @@ async function actorOf({ result, source }: Called, sessionId: string): Promise<A
 
 const withoutActor = (): undefined => undefined;
 
-function withProblem(result: CallToolResult, problem: string): CallToolResult {
+const NOT_WRITTEN = "the activity log was not written";
+const NOT_MARKED = "this session's records commit was not marked, so its close may leave the activity log's lines waiting";
+const LINES_NOT_COMMITTED = "the activity log's lines were not committed";
+const RECORDS_NOT_COMMITTED = "the waiting records were not committed";
+
+function withProblem(result: CallToolResult, said: string, problem: string): CallToolResult {
   return {
     ...result,
-    content: [...result.content, { type: "text", text: `the activity log was not written: ${problem}` }],
+    content: [...result.content, { type: "text", text: `${said}: ${problem}` }],
     structuredContent: { ...result.structuredContent, activityProblem: problem },
   };
 }
 
-async function marked(called: Called, sessionId: string): Promise<string | undefined> {
+const noted = (result: CallToolResult, said: string, problem: string | undefined): CallToolResult => (problem === undefined ? result : withProblem(result, said, problem));
+
+async function attempted(step: () => Promise<unknown>): Promise<string | undefined> {
   try {
-    await markCommitted(called, sessionId);
+    await step();
     return undefined;
   } catch (error: unknown) {
     return messageOf(error);
   }
 }
 
+async function committedOnClose(actor: Actor, result: CallToolResult): Promise<CallToolResult> {
+  try {
+    return await closedAfterCommit(actor.repo, actor.session.id, result);
+  } catch (error: unknown) {
+    return withProblem(result, LINES_NOT_COMMITTED, messageOf(error));
+  }
+}
+
+async function flushedWhenLast(repo: Repo): Promise<void> {
+  if ((await listSessions(repo)).length === 0) await flushWhenFree(repo);
+}
+
 export const activity: Decorator = async (called) => {
   const { tool, args, result } = called;
   const sessionId = sessionOf(tool, args, result);
   if (sessionId === undefined || result.isError === true) return result;
-  const unmarked = commitsTheRecords(tool) ? await marked(called, sessionId) : undefined;
-  if (unmarked !== undefined) return withProblem(result, unmarked);
-  if (isUnlogged(tool)) return result;
+  const marking = commitsTheRecords(tool) ? noted(result, NOT_MARKED, await attempted(() => markCommitted(called, sessionId))) : result;
+  if (isUnlogged(tool)) return marking;
   const actor = await actorOf(called, sessionId).catch(withoutActor);
-  if (actor === undefined) return result;
+  if (actor === undefined) return marking;
   const logged = loggedAs(tool, args, result);
-  try {
-    await logActivity(actor.repo, { session: actor.session.id, track: actor.session.track, agent: actor.session.agent, ...logged });
-    const closed = tool === SESSION_CLOSE ? await closedAfterCommit(actor.repo, actor.session.id, result) : result;
-    if ((await listSessions(actor.repo)).length === 0) await flushWhenFree(actor.repo);
-    return closed;
-  } catch (error: unknown) {
-    return withProblem(result, messageOf(error));
-  }
+  const unwritten = await attempted(() => logActivity(actor.repo, { session: actor.session.id, track: actor.session.track, agent: actor.session.agent, ...logged }));
+  if (unwritten !== undefined) return withProblem(marking, NOT_WRITTEN, unwritten);
+  const closed = tool === SESSION_CLOSE ? await committedOnClose(actor, marking) : marking;
+  return noted(closed, RECORDS_NOT_COMMITTED, await attempted(() => flushedWhenLast(actor.repo)));
 };
