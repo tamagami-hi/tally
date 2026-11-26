@@ -37,6 +37,8 @@ A tracked repository gets `docs/records/config.json` and `docs/records/ledger.js
 
 **0.9.4** (2026-11-26, [DESIGN.md](DESIGN.md) §27): a track's close keeps only files, folders and links, says what it skipped (`skipped`), leaves out the configured temporary folder (`leftOut`), refuses a copy that would leave under 1 GiB free, and leaves nothing behind when it fails; the service's idle close remembers a failure, tries again after 5, 10, 20, 40 and 60 minutes and then stops, and a repository's new problem is written once to the service's output. The board redraws after a confirm while records wait uncommitted, a row says at once what its button did, and a second confirm changes nothing. The tool list is the same byte for byte: 81 tools, 80 where the service runs no command.
 
+**0.9.5** (2026-11-26, [DESIGN.md](DESIGN.md) §27.7): the fix round after the review of 0.9.4. A close of a track whose notes hold a read-only folder loses no note: the worktree's folders are made writable before anything is copied, the kept copy's folders are writable, and a failed removal of the worktree never discards the kept copy; a folder that cannot be made writable, or a locked worktree, refuses the close before anything is copied. A cycle's close refused at a track says which track and closes when called again. On the board, a row already marked not yours offers only Confirm, and two marks on their way at once both hold. The tool list is the same byte for byte: 81 tools, 80 where the service runs no command.
+
 ```bash
 cp .env.example .env        # your uid and gid, the workspace folder, your git config
 docker compose up -d --build
