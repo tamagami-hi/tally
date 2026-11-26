@@ -6,10 +6,13 @@ import { isActive, queueFile } from "../land/queue.ts";
 import { noteFrom } from "../records/notes.ts";
 import type { OpenedTrack } from "../schema/tracks.ts";
 import { listClaims } from "../state/claims.ts";
-import { markTold, readRest } from "../state/rest.ts";
+import { markFailed, markTold, readRest } from "../state/rest.ts";
 import { listSessions } from "../state/sessions.ts";
 import { Records, type Repo } from "../store/records.ts";
-import { closeOpened, type CloseBy, type TrackClosed } from "./close.ts";
+import { CloseBusy } from "../cycles/finish.ts";
+import { closeOpened, type CloseOptions, type TrackClosed } from "./close.ts";
+import type { FreeSpace } from "./floor.ts";
+import { failedNote, failedProblem, isDue } from "./idle-failed.ts";
 import { isOpen, isPresent, readTracks } from "./file.ts";
 import type { Skipped } from "./keep.ts";
 
@@ -64,7 +67,7 @@ function keptSaid(closed: TrackClosed, name: string): string {
   return `${notes}${skippedSaid(closed.skipped)}${leftOut}`;
 }
 
-async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date): Promise<boolean> {
+async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date, options: IdleOptions): Promise<boolean> {
   const { name } = track;
   if (!(await isLanded(repo, name)) || (await isBusy(repo, tracks, name))) return false;
   const ahead = Number(await gitMust(repo.root, ["rev-list", "--count", `${repo.config.mainBranch}..${track.branch}`]));
@@ -82,22 +85,49 @@ async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: Opene
     }
     return false;
   }
-  const by: CloseBy = { track: repo.config.mainBranch, agent: TALLY };
-  const closed = await closeOpened(repo, name, { by, now, why: `landed, and idle since ${new Date(since).toISOString()}` });
+  if (!isDue((await readRest(repo, name)).failed, now)) return false;
+  const closed = await attempted(repo, track, { by: { track: repo.config.mainBranch, agent: TALLY }, now, why: `landed, and idle since ${new Date(since).toISOString()}`, ...options });
+  if (closed === undefined) return false;
   await tell(repo, track, `track ${name} was closed: its work is on main and it sat idle for ${idleFor} minutes.${keptSaid(closed, name)}`, now);
   return true;
 }
 
-export async function closeIdleTracks(repo: Repo, now = new Date()): Promise<IdleResult> {
-  const result: IdleResult = { closed: [], problems: [] };
-  if (repo.config.worktrees?.keep === true) return result;
-  const tracks = (await readTracks(repo.recordsDir)).tracks.filter(isOpen);
-  for (const track of tracks) {
-    try {
-      if (await closeOne(repo, tracks, track, now)) result.closed.push(track.name);
-    } catch (error: unknown) {
-      result.problems.push(`${track.name}: ${messageOf(error)}`);
-    }
+const isStillOpen = async (repo: Repo, name: string): Promise<boolean> => (await readTracks(repo.recordsDir)).tracks.some((one) => one.name === name && isOpen(one));
+
+async function attempted(repo: Repo, track: OpenedTrack, options: CloseOptions & { now: Date }): Promise<TrackClosed | undefined> {
+  try {
+    return await closeOpened(repo, track.name, options);
+  } catch (error: unknown) {
+    if (error instanceof CloseBusy || !(await isStillOpen(repo, track.name))) throw error;
+    const failed = await markFailed(repo, track.name, messageOf(error), options.now);
+    const note = failedNote(track.name, failed);
+    if (note !== undefined) await tell(repo, track, note, options.now);
+    return undefined;
   }
-  return result;
+}
+
+async function standing(repo: Repo, name: string): Promise<string[]> {
+  const { failed } = await readRest(repo, name);
+  return failed === undefined ? [] : [failedProblem(name, failed)];
+}
+
+export interface IdleOptions {
+  freeSpace?: FreeSpace;
+}
+
+async function passOver(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date, options: IdleOptions): Promise<IdleResult> {
+  const problem = (error: unknown): string => `${track.name}: ${messageOf(error)}`;
+  const outcome = await closeOne(repo, tracks, track, now, options).catch(problem);
+  if (outcome === true) return { closed: [track.name], problems: [] };
+  const before = typeof outcome === "string" ? [outcome] : [];
+  const failed = await standing(repo, track.name).catch((error: unknown) => [problem(error)]);
+  return { closed: [], problems: [...before, ...failed] };
+}
+
+export async function closeIdleTracks(repo: Repo, now = new Date(), options: IdleOptions = {}): Promise<IdleResult> {
+  if (repo.config.worktrees?.keep === true) return { closed: [], problems: [] };
+  const tracks = (await readTracks(repo.recordsDir)).tracks.filter(isOpen);
+  const passes: IdleResult[] = [];
+  for (const track of tracks) passes.push(await passOver(repo, tracks, track, now, options));
+  return { closed: passes.flatMap((pass) => pass.closed), problems: [...new Set(passes.flatMap((pass) => pass.problems))] };
 }
