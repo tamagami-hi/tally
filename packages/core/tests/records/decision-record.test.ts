@@ -1,7 +1,10 @@
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { markDecision, recordDecision, isUnconfirmed } from "../../src/records/decision-record.ts";
 import { addDecision, readDecisions } from "../../src/records/decisions.ts";
 import { opening } from "../support/opening.ts";
+import { sh } from "../support/repo.ts";
 
 const NOW = new Date("2026-11-21T09:00:00.000Z");
 const SAID = "yes, keep the reader to JSON";
@@ -87,5 +90,37 @@ describe("confirming a decision", () => {
     expect(isUnconfirmed(decision)).toBe(false);
     await expect(markDecision(repo, { group: "core", id: "DEC-1" }, "confirm", NOW)).rejects.toThrow("decision DEC-1 (core) was not recorded through decision_record, so it needs no confirming");
     await expect(markDecision(repo, { group: "core", id: "DEC-2" }, "dispute", NOW)).rejects.toThrow("core has no decision DEC-2; its decisions are DEC-1");
+  });
+});
+
+describe("a mark given again", () => {
+  const ref = { group: "core", id: "DEC-1" };
+  const LATER = new Date("2026-11-21T10:00:00.000Z");
+
+  test.each(["confirm", "dispute"] as const)("a second %s answers the decision as it stands, with already, writes no file and makes no commit", async (mark) => {
+    const { repo, root, operator } = await opening({ commit: true });
+    await recordDecision(repo, operator, plain, NOW);
+    const first = await markDecision(repo, ref, mark, NOW);
+    const path = join(repo.recordsDir, "decisions.json");
+    const before = { text: await readFile(path, "utf8"), changed: (await stat(path)).mtimeMs, head: await sh(root, ["rev-parse", "HEAD"]) };
+
+    const again = await markDecision(repo, ref, mark, LATER);
+
+    expect(again).toEqual({ decision: first.decision, commit: null, already: true });
+    expect({ text: await readFile(path, "utf8"), changed: (await stat(path)).mtimeMs, head: await sh(root, ["rev-parse", "HEAD"]) }).toEqual(before);
+    expect(first).not.toHaveProperty("already");
+  });
+
+  test("a confirm after a dispute, and a dispute after a confirm, still change it", async () => {
+    const { repo, operator } = await opening();
+    await recordDecision(repo, operator, plain, NOW);
+    await markDecision(repo, ref, "dispute", NOW);
+
+    const confirmed = await markDecision(repo, ref, "confirm", LATER);
+    const disputed = await markDecision(repo, ref, "dispute", new Date("2026-11-21T11:00:00.000Z"));
+
+    expect(confirmed).not.toHaveProperty("already");
+    expect(confirmed.decision.confirmed).toEqual({ at: LATER.toISOString() });
+    expect(disputed.decision.disputed).toEqual({ at: "2026-11-21T11:00:00.000Z" });
   });
 });

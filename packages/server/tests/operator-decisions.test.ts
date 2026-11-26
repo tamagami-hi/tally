@@ -53,6 +53,18 @@ describe("confirming a decision from the board", () => {
     expect((await readDecisions(repo)).decisions[0]?.disputed).toBeUndefined();
   });
 
+  test("a second confirm answers the decision as it stands, with already, and keeps the first time", async () => {
+    const { repo, root } = await makeTracked();
+    const { app } = await serving(repo, root);
+
+    const first = (await (await post(app, "/api/r/alpha/operator/decisions/core/DEC-1/confirm")).json()) as { decision: { confirmed: { at: string } } };
+    const second = await post(app, "/api/r/alpha/operator/decisions/core/DEC-1/confirm");
+
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({ decision: first.decision, commit: null, already: true });
+    expect((await readDecisions(repo)).decisions[0]?.confirmed).toEqual(first.decision.confirmed);
+  });
+
   test("are served for the default repository too, as the board at / calls them", async () => {
     const { repo, root } = await makeTracked();
     const { app } = await serving(repo, root);

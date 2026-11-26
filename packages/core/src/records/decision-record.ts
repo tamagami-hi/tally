@@ -126,15 +126,25 @@ export async function recordDecision(repo: Repo, session: Session, input: Record
   return { ...result, commit };
 }
 
-export async function markDecision(repo: Repo, ref: { group: string; id: string }, mark: Mark, now = new Date()): Promise<{ decision: Decision; commit: string | null }> {
-  const decision = await changeDecisions(repo, (file) => {
+export interface Marked {
+  decision: Decision;
+  commit: string | null;
+  already?: true;
+}
+
+const hasMark = (decision: Decision, mark: Mark): boolean => (mark === "confirm" ? decision.confirmed : decision.disputed) !== undefined;
+
+export async function markDecision(repo: Repo, ref: { group: string; id: string }, mark: Mark, now = new Date()): Promise<Marked> {
+  const { decision, already } = await changeDecisions(repo, (file) => {
     const old = file.decisions.find((one) => one.group === ref.group && one.id === ref.id);
     if (old === undefined) throw new TallyError(`${ref.group} has no decision ${ref.id}; its decisions are ${knownIn(file, ref.group)}`);
     if (old.via === undefined) throw new TallyError(`decision ${ref.id} (${ref.group}) was not recorded through decision_record, so it needs no confirming`);
+    if (hasMark(old, mark)) return { file, result: { decision: old, already: true } };
     const { confirmed: _confirmed, disputed: _disputed, ...rest } = old;
     const next: Decision = mark === "confirm" ? { ...rest, confirmed: { at: now.toISOString() } } : { ...rest, disputed: { at: now.toISOString() } };
-    return { file: { ...file, decisions: file.decisions.map((one) => (one === old ? next : one)) }, result: next };
+    return { file: { ...file, decisions: file.decisions.map((one) => (one === old ? next : one)) }, result: { decision: next, already: false } };
   });
+  if (already) return { decision, commit: null, already: true };
   const commit = await commitRecords(repo, `decision ${ref.id} (${ref.group}) ${mark === "confirm" ? "confirmed" : "disputed"} by the operator`);
   return { decision, commit };
 }

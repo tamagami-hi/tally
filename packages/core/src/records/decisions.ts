@@ -143,8 +143,9 @@ export async function changeDecisions<R>(repo: Repo, change: (file: DecisionsFil
   assertCurrent(repo);
   const path = decisionsPath(repo);
   return withLock(path, async () => {
-    const { file, result } = change(await readDecisions(repo));
-    await writeJsonAtomic(path, decisionsFileSchema.parse(file));
+    const current = await readDecisions(repo);
+    const { file, result } = change(current);
+    if (file !== current) await writeJsonAtomic(path, decisionsFileSchema.parse(file));
     return result;
   });
 }
