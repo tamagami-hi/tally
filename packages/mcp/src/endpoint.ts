@@ -109,11 +109,17 @@ export function endpointFor(build: (revision: Revision) => McpServer): McpEndpoi
     request.signal.addEventListener("abort", () => letGo(transport), { once: true });
     return new Response(watched(answer.body, () => letGo(transport)), { status: answer.status, statusText: answer.statusText, headers: answer.headers });
   };
+  let answering: ReadonlySet<Older> = new Set();
   const older = async (request: Request): Promise<Response> => {
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: MOST_BODY_BYTES });
     await build("legacy").connect(transport);
-    const answer = await transport.handleRequest(request);
-    return request.method === "GET" ? holding(transport, request, answer) : answer;
+    answering = new Set([...answering, transport]);
+    try {
+      const answer = await transport.handleRequest(request);
+      return request.method === "GET" ? holding(transport, request, answer) : answer;
+    } finally {
+      answering = new Set([...answering].filter((one) => one !== transport));
+    }
   };
   let state: State = "open";
   let inFlight: ReadonlySet<InFlight> = new Set();
@@ -142,6 +148,8 @@ export function endpointFor(build: (revision: Revision) => McpServer): McpEndpoi
       await Promise.all(held.map((transport) => transport.close()));
       const finished = await settledWithin([...inFlight].map((flight) => flight.done), graceMs);
       const left = finished ? [] : [...inFlight].map((flight) => flight.described());
+      const abandoned = handOver ? [] : [...answering];
+      await Promise.all(abandoned.map((transport) => transport.close()));
       await newer.close();
       state = "closed";
       return left;
