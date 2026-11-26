@@ -23,7 +23,7 @@ export function Frame({ index, current, layout, children }: FrameProps) {
   const [refused, setRefused] = useState<string | null>(null);
   const folders = useFolders(dir, adding);
 
-  const act = async (work: () => Promise<void>, after: () => void): Promise<void> => {
+  const act = async (work: () => Promise<unknown>, after: () => void): Promise<void> => {
     setBusy(true);
     setRefused(null);
     try {

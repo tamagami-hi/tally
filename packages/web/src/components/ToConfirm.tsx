@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { here } from "../place.ts";
 import { operate } from "../repos.ts";
 import type { ToConfirmRow } from "../types.ts";
@@ -22,10 +22,16 @@ const keyOf = (row: ToConfirmRow): string => `${row.group}/${row.id}`;
 
 const without = (keys: ReadonlySet<string>, key: string): ReadonlySet<string> => new Set([...keys].filter((one) => one !== key));
 
+const isAlready = (answer: unknown): boolean => typeof answer === "object" && answer !== null && (answer as { already?: unknown }).already === true;
+
 export function ToConfirm({ decisions }: { decisions: ToConfirmRow[] }) {
   const [failed, setFailed] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [marked, setMarked] = useState<Marked>({ list: decisions, rows: {} });
+  const shown = useRef<readonly ToConfirmRow[]>(decisions);
+  useEffect(() => {
+    shown.current = decisions;
+  }, [decisions]);
   if (decisions.length === 0) return null;
   const done = marked.list === decisions ? marked.rows : {};
   const act = (row: ToConfirmRow, mark: Mark): void => {
@@ -33,9 +39,11 @@ export function ToConfirm({ decisions }: { decisions: ToConfirmRow[] }) {
     setBusy((was) => new Set([...was, key]));
     setFailed(undefined);
     operate("POST", markPath(row, mark), {}).then(
-      () => {
+      (answer) => {
         setBusy((was) => without(was, key));
-        setMarked((was) => ({ list: decisions, rows: { ...(was.list === decisions ? was.rows : {}), [key]: mark } }));
+        if (isAlready(answer)) return;
+        const list = shown.current;
+        setMarked((was) => ({ list, rows: { ...(was.list === list ? was.rows : {}), [key]: mark } }));
       },
       (error: unknown) => {
         setBusy((was) => without(was, key));
@@ -60,7 +68,7 @@ export function ToConfirm({ decisions }: { decisions: ToConfirmRow[] }) {
               <p className="faint small">{`recorded by ${row.via.agent} on ${row.via.track}${row.on === undefined ? "" : `, ${when(row.on)}`}`}</p>
               <div className="to-confirm-actions">
                 <button type="button" className="button" disabled={isOff} onClick={() => act(row, "confirm")}>Confirm</button>
-                <button type="button" className="button" disabled={isOff} onClick={() => act(row, "dispute")}>Not mine</button>
+                {row.disputed === true ? null : <button type="button" className="button" disabled={isOff} onClick={() => act(row, "dispute")}>Not mine</button>}
                 {mark === undefined ? null : <span role="status" className="small">{DONE[mark]}</span>}
               </div>
             </li>

@@ -38,9 +38,10 @@ export function useFolders(dir: string | null, enabled: boolean): { listing: Fol
   return { listing: query.data, error: query.error };
 }
 
-export async function operate(method: "POST" | "DELETE", path: string, body?: unknown): Promise<void> {
+export async function operate(method: "POST" | "DELETE", path: string, body?: unknown): Promise<unknown> {
   const response = await fetch(path, { method, headers: OPERATOR, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!response.ok) throw await refusal(response);
+  return response.json().catch(() => undefined);
 }
 
 function stored(): boolean | undefined {
