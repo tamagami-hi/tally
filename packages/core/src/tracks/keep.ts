@@ -1,5 +1,5 @@
 import type { Stats } from "node:fs";
-import { cp, lstat, mkdir, readdir, rm } from "node:fs/promises";
+import { cp, lstat, mkdir, readdir, rm, stat } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { TallyError, messageOf } from "../errors.ts";
 import { landingCheckoutPath } from "../land/checkout.ts";
@@ -68,11 +68,13 @@ async function leftOutIn(tree: string, folder: string | undefined): Promise<Pick
   return { leftOut: relative(tree, folder) };
 }
 
+const isFolderThrough = (path: string): Promise<boolean> => stat(path).then((info) => info.isDirectory(), () => false);
+
 async function topLevel(scratch: string, own: string): Promise<string[]> {
   const paths: string[] = [];
   for (const name of (await listing(scratch)).filter((one) => one !== RUNNER_FOLDER)) {
     const path = join(scratch, name);
-    const isOwnFolder = name === own && (await lstat(path)).isDirectory();
+    const isOwnFolder = name === own && (await isFolderThrough(path));
     paths.push(...(isOwnFolder ? (await listing(path)).map((child) => join(path, child)) : [path]));
   }
   return paths.sort();

@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, readdir, readlink, symlink, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, readdir, readlink, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { landingCheckoutPath, openLandingCheckout } from "../../src/land/checkout.ts";
@@ -42,6 +42,22 @@ describe("keeping only what can be copied", () => {
     expect((await lstat(link)).isSymbolicLink()).toBe(true);
     expect(await readlink(link)).toBe("nowhere");
     expect(closed.skipped).toBeUndefined();
+  });
+
+  test("the track's own notes folder behind a link is read through it, and its files are kept, while other links stay links", async () => {
+    const { repo, root, tree, operator } = await helped();
+    await rm(join(tree, ".temp", "helper"), { recursive: true });
+    await mkdir(join(tree, ".temp", "real-notes"), { recursive: true });
+    await writeFile(join(tree, ".temp", "real-notes", "notes.md"), "mine\n");
+    await symlink("real-notes", join(tree, ".temp", "helper"));
+    await symlink("real-notes", join(tree, ".temp", "other-link"));
+
+    await closeTrack(repo, operator, "helper", NOW, PLENTY);
+
+    const kept = join(root, ".temp", "closed", "helper");
+    expect(await lstat(join(kept, "notes.md")).then((info) => info.isFile(), () => false)).toBe(true);
+    expect(await readFile(join(kept, "notes.md"), "utf8")).toBe("mine\n");
+    expect((await lstat(join(kept, "other-link"))).isSymbolicLink()).toBe(true);
   });
 
   test.skipIf(HAS_NO_MKFIFO)("a scratch tree of pipes and folders alone keeps nothing and makes no folder, and says what it skipped (skipped where mkfifo is missing)", async () => {
