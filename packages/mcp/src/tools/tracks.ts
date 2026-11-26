@@ -28,7 +28,7 @@ export function registerTrackTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "track_close",
     {
-      description: "Close a track that track_open made (an operator session, or one of its parent): tally removes its landing checkout, worktree and branch and marks it closed. Build output in the worktree goes with it (`cleaned`); what the agent kept under .temp/ moves to the repository's .temp/closed/<track>/ (`kept`). `endSessions: true` first ends its sessions that hold no claim. Refused, removing nothing, while the track has an open session, an open child, a claimed task, a queued landing, uncommitted work or commits not on main; the refusal names them. Run logs are kept.",
+      description: "Close a track track_open made (an operator's session or its parent's): tally removes its landing checkout, worktree and branch and marks it closed. Build output goes (`cleaned`); the agent's .temp/ moves to the repo's .temp/closed/<track>/ (`kept`), but for pipes, sockets, devices (`skipped`) and the tmpdir (`leftOut`). `endSessions: true` first ends its sessions holding no claim. Refused, removing nothing, while it has an open session, open child, claimed task, queued landing, uncommitted work or commits not on main, which the refusal names. Run logs stay.",
       inputSchema: { sessionId: z.string(), name: z.string().describe("the track's name, as track_list shows it"), endSessions: z.boolean().optional() },
     },
     ({ sessionId, name, endSessions }) => inSession(source, sessionId, async (repo, session) => {
