@@ -1,5 +1,5 @@
 export { TallyError, messageOf } from "./errors.ts";
-export { CONTEXT_AS_RECORDS, checkSchema, configSchema, keepsContextAsRecords, stageSchema, trackSchema } from "./schema/config.ts";
+export { CONTEXT_AS_RECORDS, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, trackSchema } from "./schema/config.ts";
 export type { Check, Config, Stage, Track } from "./schema/config.ts";
 export { DEFAULT_WORKTREE_ROOT, TRACKS_FILE, TRACK_BRANCH_PREFIX, openedTrackSchema, tracksFileSchema } from "./schema/tracks.ts";
 export type { OpenedTrack, TracksFile } from "./schema/tracks.ts";
@@ -197,7 +197,7 @@ export type { EntryFilter, EntryTitle, Found } from "./context/find.ts";
 export { applies, overlaps as pathsOverlap } from "./context/match.ts";
 export { missingFrom, sessionBrief, unlandedTasks } from "./context/brief.ts";
 export type { Brief, BriefLevel, BriefRule, BriefTask, Tailoring, Working } from "./context/brief.ts";
-export { ORDER_ROOM, citedRecords, orderBrief } from "./context/order.ts";
+export { COORDINATOR_LANDS, ORDER_ROOM, citedRecords, orderBrief } from "./context/order.ts";
 export { MOST_FILES, covering } from "./context/covering.ts";
 export type { Covering, CoveringInput } from "./context/covering.ts";
 export type { OrderBrief, OrderCited, OrderOptions, OrderTask } from "./context/order.ts";

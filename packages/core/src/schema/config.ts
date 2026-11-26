@@ -82,12 +82,15 @@ export const configSchema = z.object({
   context: z.literal(CONTEXT_AS_RECORDS).optional(),
   reviews: z.object({ required: z.boolean(), from: z.iso.datetime({ offset: true }).optional() }).optional(),
   questions: z.object({ nudgeDays: z.number().int().positive() }).optional(),
+  roles: z.object({ builder: z.object({ lands: z.boolean().optional() }).optional() }).optional(),
   releases: z.object({ notes: z.string().min(1).refine((path) => staysInWorktree(path) && path.includes("{version}"), "releases.notes is a path from the root with {version} in it, such as docs/releases/{version}.md") }).optional(),
 });
 
 export type Config = z.infer<typeof configSchema>;
 
 export const keepsContextAsRecords = (config: Pick<Config, "context">): boolean => config.context === CONTEXT_AS_RECORDS;
+
+export const buildersLand = (config: Pick<Config, "roles">): boolean => config.roles?.builder?.lands !== false;
 export type Track = z.infer<typeof trackSchema>;
 export type Check = z.infer<typeof checkSchema>;
 export type Landing = z.infer<typeof landingSchema>;

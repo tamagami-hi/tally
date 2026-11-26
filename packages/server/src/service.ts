@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import type { StartDefaults, Usage } from "@tally/core";
 import { ASK_ADDRESS, SERVER_VERSION, askEndpoint, boundRepo, manyRepos, mcpEndpoint, usageNow } from "@tally/mcp";
 import { Endpoints, addressOf } from "./endpoints.ts";
-import { roleRoutes, serving, servingRoles, type EndpointAt } from "./roles.ts";
+import { repoRoleRoutes, roleRoutes, serving, servingRoles, type EndpointAt } from "./roles.ts";
 import { cliRoutes, type CliRunner } from "./cli-api.ts";
 import { listFolders } from "./folders.ts";
 import { guarded } from "./guard.ts";
@@ -31,6 +31,7 @@ export function createServiceApp({ hub, webDir, workspace, defaults, cli, usage,
     return c.json({ workspace, repos, ...(problem === undefined ? {} : { problem }) });
   });
   app.get("/api/fs", async (c) => c.json(await listFolders(workspace, hub.repos, c.req.query("dir"))));
+  app.route("/api/r/:name", repoRoleRoutes(async (c) => (await hub.get(c.req.param("name") ?? "")).repo));
   app.route("/api/r/:name", repoRoutes((c) => hub.get(c.req.param("name") ?? "")));
   app.route("/api", roleRoutes());
   app.route("/api", operatorRoutes({ hub, workspace, ...(defaults === undefined ? {} : { defaults }) }));

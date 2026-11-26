@@ -10,6 +10,7 @@ import { listSessions, type Session } from "../state/sessions.ts";
 import { branches } from "../status/tracks.ts";
 import { tolerated } from "../store/json.ts";
 import { Records, type Repo } from "../store/records.ts";
+import { buildersLand } from "../schema/config.ts";
 import { rulebookOf, type BriefRule, type BriefTask, type Rulebook, type Working } from "./brief-level.ts";
 import { readEntries, type Entry, type EntryKind } from "./entries.ts";
 import { isInForce } from "./find.ts";
@@ -18,6 +19,8 @@ import { inRulebookOrder } from "./rulebook.ts";
 import { isWithdrawn, marksOf } from "../records/decision-record.ts";
 
 export const ORDER_ROOM = 20_000;
+
+export const COORDINATOR_LANDS = "The coordinator lands this track after review, so the builder's work ends at its hand-off.";
 
 export interface OrderOptions {
   room?: number;
@@ -38,6 +41,8 @@ export interface OrderTask extends BriefTask {
 
 export interface OrderBrief {
   level: "order";
+  lands: boolean;
+  landing?: string;
   track: { name: string; handoff: HandoffNote | null; tasks: OrderTask[] };
   cited: OrderCited[];
   citedLeftOut?: { ids: string[]; read: string };
@@ -160,8 +165,11 @@ export async function orderBrief(repo: Repo, session: Session, options: OrderOpt
   const fit = fitted(await citedRecords(repo, ids), rules, options.room ?? ORDER_ROOM);
   const handoff = await readHandoff(repo, session.track);
   const near = await overlapping(repo, session, claims);
+  const lands = buildersLand(repo.config);
   return {
     level: "order",
+    lands,
+    ...(lands ? {} : { landing: COORDINATOR_LANDS }),
     track: { name: session.track, handoff: handoff.current ?? null, tasks },
     cited: fit.cited,
     ...(fit.leftOut.length === 0 ? {} : { citedLeftOut: { ids: fit.leftOut, read: READ_WHOLE } }),

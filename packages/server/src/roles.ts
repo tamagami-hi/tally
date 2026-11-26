@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { buildersLand, type Repo } from "@tally/core";
 import { EndpointClosed, ROLES, isRole, roleAnswer, type McpEndpoint, type Role } from "@tally/mcp";
 import { Stopping, unavailable } from "./endpoints.ts";
 
@@ -12,6 +13,17 @@ export function roleRoutes(): Hono {
     const role = c.req.param("role");
     if (!isRole(role)) return c.json({ error: `no role ${role}; the roles are ${NAMED}` }, 404);
     return c.json(roleAnswer(role));
+  });
+  return api;
+}
+
+export function repoRoleRoutes(repoOf: (c: Context) => Promise<Repo>): Hono {
+  const api = new Hono();
+  api.get("/roles/:role", async (c) => {
+    const role = c.req.param("role");
+    if (!isRole(role)) return c.json({ error: `no role ${role}; the roles are ${NAMED}` }, 404);
+    const repo = await repoOf(c);
+    return c.json(roleAnswer(role, `/r/${repo.name}`, { lands: buildersLand(repo.config) }));
   });
   return api;
 }

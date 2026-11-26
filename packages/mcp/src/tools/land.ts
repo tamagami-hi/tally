@@ -1,13 +1,20 @@
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { z } from "zod";
-import { TallyError, advance, cancelLanding, joinQueue, landingTarget, ticketStates, ticketView, underOf, waitForTicket, type LandingTarget, type Repo } from "@tally/core";
+import { COORDINATOR_LANDS, TallyError, advance, buildersLand, cancelLanding, joinQueue, landingTarget, ticketStates, ticketView, underOf, waitForTicket, type LandingTarget, type Repo } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
 import { ok } from "../respond.ts";
 import { inSession, type RepoSource } from "../source.ts";
 import type { ToolHost } from "../decorate.ts";
+import type { Role } from "../roles.ts";
 
 const MAX_WAIT_SECONDS = 30;
+
+const BUILDER_DOES_NOT_LAND = `a builder does not land in this repository (roles.builder.lands is false): ${COORDINATOR_LANDS} Write it with handoff_write, then session_close.`;
+
+function refusedToBuilder(repo: Repo, role: Role | undefined): void {
+  if (role === "builder" && !buildersLand(repo.config)) throw new TallyError(BUILDER_DOES_NOT_LAND);
+}
 
 async function underTarget(repo: Repo, target: LandingTarget | undefined, under: readonly string[] | undefined): Promise<{ milestone: string; task: string; under?: string[] } | undefined> {
   if (under === undefined) return target === undefined ? undefined : { milestone: target.milestone, task: target.task };
@@ -25,7 +32,7 @@ async function messageOfLanding(worktree: string, message: string | undefined, m
   return readFile(real, "utf8");
 }
 
-export function registerLandTools(server: ToolHost, source: RepoSource): void {
+export function registerLandTools(server: ToolHost, source: RepoSource, role?: Role): void {
   server.registerTool(
     "land_start",
     {
@@ -33,6 +40,7 @@ export function registerLandTools(server: ToolHost, source: RepoSource): void {
       inputSchema: { sessionId: z.string(), files: z.array(z.string()).default([]), message: z.string().optional().describe("the commit message"), messageFile: z.string().optional().describe("a file in the worktree that holds the commit message"), milestone: z.string().optional(), task: z.string().optional(), deferred: z.array(deferredInput).optional().describe("the parts this landing leaves undone"), check: z.enum(["each", "tip"]).optional(), under: z.array(z.string()).optional() },
     },
     ({ sessionId, files, message, messageFile, milestone, task, deferred, check, under }) => inSession(source, sessionId, async (repo, session) => {
+      refusedToBuilder(repo, role);
       const target = await underTarget(repo, landingTarget(milestone, task), under);
       const text = await messageOfLanding(session.worktree, message, messageFile);
       const ticket = await joinQueue(repo, session, { files, deferred, check, ...(text === undefined ? {} : { message: text }), ...(target === undefined ? {} : { target }) });

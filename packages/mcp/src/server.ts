@@ -54,7 +54,7 @@ function registerAll(tools: Decorated, source: RepoSource, place: CommandPlace, 
   registerReviewTools(tools, source);
   registerRecordTools(tools, source);
   registerCommandTools(tools, source, place);
-  registerLandTools(tools, source);
+  registerLandTools(tools, source, role);
   registerNoteTools(tools, source);
   registerDocTools(tools, source);
   registerQuestionTools(tools, source);
