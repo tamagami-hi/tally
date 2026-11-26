@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { readBuildlog, renderBuildlog } from "../../core/src/records/buildlog.ts";
 import { makeTracked } from "../../core/tests/support/tracked.ts";
 import { connect, opened } from "./support/connect.ts";
 
@@ -7,19 +8,19 @@ const section = { group: "data", milestone: "B2", title: "The replay store", dat
 async function serving() {
   const { repo, trees } = await makeTracked();
   const { call } = await connect(repo);
-  return { call, sessionId: await opened(call, trees["data"]!) };
+  return { repo, call, sessionId: await opened(call, trees["data"]!) };
 }
 
 describe("the build log through the tools", () => {
-  test("buildlog_append takes fields in place of Markdown, and buildlog_render shows them as a section", async () => {
-    const { call, sessionId } = await serving();
+  test("buildlog_append takes fields in place of Markdown, and the rendered log shows them as a section", async () => {
+    const { repo, call, sessionId } = await serving();
 
     const appended = await call("buildlog_append", { sessionId, ...section, built: "the store", verified: [{ what: "the unit suite", check: "npm test", totals: { passed: 101, failed: 0 } }], open: ["the persisted store"] });
-    const rendered = await call("buildlog_render", { group: "data" });
+    const rendered = renderBuildlog(await readBuildlog(repo), "data");
 
     expect(appended.isError).toBe(false);
     expect(appended.structured["entry"]).toEqual({ ...section, markdown: "", commits: [], built: "the store", verified: [{ what: "the unit suite", check: "npm test", totals: { passed: 101, failed: 0 } }], open: ["the persisted store"] });
-    expect(rendered.text).toBe("# data: build log\n\n## B2. The replay store, 2026-11-05\n\n**Built:** the store\n\n**Verified:**\n- the unit suite: `npm test` (passed 101, failed 0)\n\n**Open:**\n- the persisted store\n");
+    expect(rendered).toBe("# data: build log\n\n## B2. The replay store, 2026-11-05\n\n**Built:** the store\n\n**Verified:**\n- the unit suite: `npm test` (passed 101, failed 0)\n\n**Open:**\n- the persisted store\n");
   });
 
   test("buildlog_append with Markdown alone answers as it did, and with neither it is refused", async () => {

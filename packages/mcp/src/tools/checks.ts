@@ -1,20 +1,11 @@
 import { z } from "zod";
-import { TallyError, appendBuildlog, checksFileSchema, checksFingerprint, readBuildlog, readChecks, renderBuildlog, setChecks, verifiedSchema } from "@tally/core";
+import { appendBuildlog, checksFileSchema, checksFingerprint, setChecks, verifiedSchema } from "@tally/core";
 import { defined } from "../defined.ts";
 import { ok } from "../respond.ts";
 import { WHERE, inSession, reading, type RepoSource } from "../source.ts";
 import type { ToolHost } from "../decorate.ts";
 
 export function registerCheckTools(server: ToolHost, source: RepoSource): void {
-  server.registerTool(
-    "checks_get",
-    { description: "The code-check record: the fingerprint it was verified at, every check's result, the suites and each module's files, tests, entry points and gaps.", inputSchema: { ...WHERE } },
-    ({ sessionId, repo: name }) => reading(source, { sessionId, repo: name }, async (repo) => {
-      const record = await readChecks(repo);
-      if (record === null) throw new TallyError("no checks.json yet; import one with tally import checks");
-      return ok(record);
-    }),
-  );
   server.registerTool(
     "checks_fingerprint",
     { description: "Whether the code-check record stands: its fingerprint against what git log prints for the config's code paths at main.", inputSchema: { ...WHERE } },
@@ -47,13 +38,5 @@ export function registerCheckTools(server: ToolHost, source: RepoSource): void {
       },
     },
     ({ sessionId, ...input }) => inSession(source, sessionId, async (repo) => ok(await appendBuildlog(repo, defined(input)))),
-  );
-  server.registerTool(
-    "buildlog_render",
-    { description: "A group's build log as the Markdown a reader would have read in build-log.md; a section that was given as fields is rendered from them.", inputSchema: { group: z.string(), ...WHERE } },
-    ({ group, sessionId, repo: name }) => reading(source, { sessionId, repo: name }, async (repo) => {
-      const text = renderBuildlog(await readBuildlog(repo), group);
-      return ok({ group, markdown: text }, text);
-    }),
   );
 }

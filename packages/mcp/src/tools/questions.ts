@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MOST_EDIT_WHY, MOST_QUESTION_TEXT, addQuestion, builtUnder, editQuestion, isOperator, questionId, readQuestions, rowOf, type Question, type Repo } from "@tally/core";
+import { MOST_QUESTION_TEXT, addQuestion, builtUnder, isOperator, questionId, readQuestions, rowOf, type Question, type Repo } from "@tally/core";
 import { LIMIT, latest } from "../filters.ts";
 import { limitedText } from "../limited.ts";
 import { ok } from "../respond.ts";
@@ -41,13 +41,5 @@ export function registerQuestionTools(server: ToolHost, source: RepoSource): voi
       const openRows = await Promise.all(keep(open).map((row) => provisional(repo, row)));
       return ok({ ...rest, open: openRows, answeredCount: done.length, ...(answered ? { answered: keep(done) } : {}) });
     }),
-  );
-  server.registerTool(
-    "question_edit",
-    {
-      description: "Edit an open question or its meanwhile (an operator session, or the agent that asked it), saying why. The question keeps what it said before in `edits`, oldest first. An answered question is refused: ask a new one that names it.",
-      inputSchema: { sessionId: z.string(), id: z.union([z.string(), z.number().int().positive()]), question: text.optional(), meanwhile: text.optional(), why: limitedText(MOST_EDIT_WHY, 1) },
-    },
-    ({ sessionId, id, question, meanwhile, why }) => inSession(source, sessionId, async (repo, session) => ok(await editQuestion(repo, { agent: session.agent, track: session.track, operator: isOperator(repo, session) }, { id, question, meanwhile, why }))),
   );
 }

@@ -8,7 +8,7 @@ import { mcpCommand } from "../src/commands/mcp.ts";
 import type { IO } from "../src/io.ts";
 
 const MOST_WAIT_MS = 3_000;
-const LISTED = 81;
+const LISTED = 75;
 
 async function withOnly<T>(signal: "SIGINT" | "SIGTERM", body: () => Promise<T>): Promise<T> {
   const others = process.listeners(signal);

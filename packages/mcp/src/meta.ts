@@ -55,12 +55,8 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   lock_acquire: add("Hold a named lock"),
   lock_release: add("Release a named lock"),
   lock_list: read("List held locks"),
-  docs_list: read("List documents"),
-  docs_read: read("Read a document"),
-  docs_search: read("Search the documents"),
   question_add: add("Ask the operator a question"),
   question_list: read("List questions"),
-  question_edit: { ...add("Edit a question"), since: "0.3.0" },
   decision_list: read("List decisions"),
   decision_record: { ...add("Record a decision on the operator's word"), since: "0.8.0" },
   decision_status: { ...replace("Set a decision's status"), since: "0.8.0" },
@@ -68,11 +64,9 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   covering: { ...read("List what covers some files"), since: "0.8.0" },
   context_pack: read("Read a context pack"),
   views_claude: replace("Show or write CLAUDE.md's standing block"),
-  checks_get: read("Read the code-check record"),
   checks_set: replace("Replace the code-check record"),
   checks_fingerprint: read("Compare the code checks with main"),
   buildlog_append: add("Add a build-log section"),
-  buildlog_render: read("Render a build log"),
   note_post: add("Leave a note for other tracks"),
   note_reply: add("Reply to a note"),
   note_done: addAgain("Mark a note done"),
@@ -103,17 +97,13 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   review_list: { title: "List reviews", effect: "read", newestFirst: true, since: "0.3.0" },
 };
 
-const AGENT_META: Readonly<Record<string, ToolMeta>> = {
-  evidence_run: read("Give the line that runs and records a command"),
-};
-
-const SERVICE_ONLY: ReadonlySet<string> = new Set(["land_run"]);
+const SERVICE_ONLY: ReadonlySet<string> = new Set(["land_run", "evidence_run"]);
 
 export const isListed = (tool: string, place: CommandPlace): boolean => place !== "agent" || !SERVICE_ONLY.has(tool);
 
 export const listedTools = (place: CommandPlace): string[] => Object.keys(TOOL_META).filter((tool) => isListed(tool, place));
 
-export const metaOf = (tool: string, place: CommandPlace): ToolMeta | undefined => (place === "agent" ? (AGENT_META[tool] ?? TOOL_META[tool]) : TOOL_META[tool]);
+export const metaOf = (tool: string): ToolMeta | undefined => TOOL_META[tool];
 
 export function annotationsOf(meta: ToolMeta): ToolAnnotations {
   const reads = meta.effect === "read";
@@ -146,7 +136,7 @@ export const wholePaths = (tool: string): readonly string[] => TOOL_META[tool]?.
 
 export const changesNothing = (meta: ToolMeta): boolean => meta.effect === "read" || meta.effect === "wait";
 
-export const writesNothing = (tool: string, place: CommandPlace = "service"): boolean => {
-  const meta = metaOf(tool, place);
+export const writesNothing = (tool: string): boolean => {
+  const meta = metaOf(tool);
   return meta !== undefined && changesNothing(meta);
 };

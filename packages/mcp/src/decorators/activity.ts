@@ -78,12 +78,12 @@ async function marked(called: Called, sessionId: string): Promise<string | undef
 }
 
 export const activity: Decorator = async (called) => {
-  const { tool, args, result, place } = called;
+  const { tool, args, result } = called;
   const sessionId = sessionOf(tool, args, result);
   if (sessionId === undefined || result.isError === true) return result;
   const unmarked = commitsTheRecords(tool) ? await marked(called, sessionId) : undefined;
   if (unmarked !== undefined) return withProblem(result, unmarked);
-  if (isUnlogged(tool) || writesNothing(tool, place)) return result;
+  if (isUnlogged(tool)) return result;
   const actor = await actorOf(called, sessionId).catch(withoutActor);
   if (actor === undefined) return result;
   const logged = loggedAs(tool, args, result);

@@ -64,7 +64,7 @@ describe("what a tool's entry in the list holds", () => {
     const { tools } = await entries();
 
     const differing = tools.filter((tool) => {
-      const meta = annotationsOf(metaOf(tool.name, "service")!);
+      const meta = annotationsOf(metaOf(tool.name)!);
       if (meta.readOnlyHint === true) return !effective(tool, "readOnlyHint") || effective(tool, "openWorldHint") !== meta.openWorldHint;
       return HINTS.some((hint) => effective(tool, hint) !== (meta as Record<string, boolean>)[hint]);
     });

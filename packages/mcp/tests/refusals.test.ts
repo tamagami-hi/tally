@@ -30,10 +30,8 @@ describe("a text longer than its limit", () => {
   test("is refused the same way by another tool, nested in a list", async () => {
     const { call, data } = await serving();
 
-    const why = await call("question_edit", { sessionId: data, id: "Q-1", why: "y".repeat(201) });
     const parked = await call("task_land", { sessionId: data, milestone: "B2", task: "4 manifest", commit: "HEAD", deferred: [{ what: "the rest", parked: { why: "w".repeat(201) } }] });
 
-    expect(why.text).toContain("why holds at most 200 characters; this one has 201");
     expect(parked.text).toContain("why holds at most 200 characters; this one has 201");
   });
 

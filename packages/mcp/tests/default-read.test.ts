@@ -109,7 +109,7 @@ describe("a read that answers as before", () => {
   test("when it is refused", async () => {
     const { call } = await listing(2);
 
-    const refused = await call("docs_read", { path: "nowhere.md" });
+    const refused = await call("evidence_list", { milestone: "nowhere" });
 
     expect(refused.isError).toBe(true);
     expect(refused.text).not.toContain("default repository");

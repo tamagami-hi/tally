@@ -85,7 +85,7 @@ describe("an answer too large to read", () => {
   });
 
   test("says where the whole of it is when the tool takes nothing that narrows it", async () => {
-    const { texts } = await cut("checks_get", ["sessionId", "repo"], { record: { tables: rows(300) } });
+    const { texts } = await cut("lock_list", ["sessionId", "repo"], { record: { tables: rows(300) } });
 
     expect(texts.at(-1)).toContain("record.tables shows the last");
     expect(texts.at(-1)).toContain("Nothing narrows this tool: the whole of it is in the repository's docs/records.");

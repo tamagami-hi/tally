@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { z } from "zod";
-import { KINDS_AND_WORDS, Records, landingLog, landingTarget, landTrack, loggedTests, recordLanding, runEvidence, runnerInstead, trackOf, type CommandPlace } from "@tally/core";
+import { KINDS_AND_WORDS, Records, landingLog, landingTarget, landTrack, loggedTests, recordLanding, runEvidence, trackOf, type CommandPlace } from "@tally/core";
 import { defined } from "../defined.ts";
 import { ok } from "../respond.ts";
 import { inSession, type RepoSource } from "../source.ts";
@@ -9,10 +9,7 @@ import type { ToolHost } from "../decorate.ts";
 
 const LAND_RUN = "Land the session's track here: rebase, the configured tests (logged in the worktree), a commit as the operator from messageFile and the named files, a fast-forward. With commands.landing the commit comes first and each commit ahead of main is tested in a clean checkout; a failure names the commit and log, undoes the commit and leaves its files staged. With milestone and task it records the task and frees its claim (`recording`); else use task_land. Refused at once if the operator checkout is off main or holds uncommitted changes to a file the landing changes.";
 
-const EVIDENCE_RUN: Readonly<Record<CommandPlace, string>> = {
-  service: "Run a command in the session's worktree with the landing environment, log it under .temp/<track>/tally/ and record it (cargo, vitest and pytest totals are read). A `red` that exited 0 or shows no failed test, or a `green` that did not exit 0, is kept as `other`; `notice` says why. A task it cannot record for is refused before the run; after it, `recorded: false` and `problem` say when no record was written. A program not found, or an exit of 126 or 127, is never recorded: the answer gives the runner line.",
-  agent: "This service runs no command: its container lacks the project's tools. The call checks that the session may record for the task, then answers `ran: false`, `run` (the runner line for the command) and `why`. Run that line in your own shell: the runner keeps the log and records the run, which evidence_list shows a few seconds later. A `red` that exited 0 or shows no failed test, or a `green` that did not exit 0, is recorded as `other`; an exit of 126 or 127 is not recorded.",
-};
+const EVIDENCE_RUN = "Run a command in the session's worktree with the landing environment, log it under .temp/<track>/tally/ and record it (cargo, vitest and pytest totals are read). A `red` that exited 0 or shows no failed test, or a `green` that did not exit 0, is kept as `other`; `notice` says why. A task it cannot record for is refused before the run; after it, `recorded: false` and `problem` say when no record was written. A program not found, or an exit of 126 or 127, is never recorded: the answer gives the runner line.";
 
 const landInput = { sessionId: z.string(), files: z.array(z.string()).default([]), messageFile: z.string().optional(), verifiedCode: z.string().optional(), milestone: z.string().optional(), task: z.string().optional() };
 
@@ -34,14 +31,15 @@ function registerLandRun(server: ToolHost, source: RepoSource): void {
   );
 }
 
-export function registerCommandTools(server: ToolHost, source: RepoSource, place: CommandPlace): void {
-  if (isListed("land_run", place)) registerLandRun(server, source);
+function registerEvidenceRun(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "evidence_run",
-    { description: EVIDENCE_RUN[place], inputSchema: runInput },
-    ({ sessionId, ...input }) => inSession(source, sessionId, async (repo, session) => {
-      const ledger = await new Records(repo).readLedger();
-      return ok(place === "agent" ? runnerInstead(repo, session, ledger, defined(input)) : await runEvidence(repo, session, ledger, defined(input)));
-    }),
+    { description: EVIDENCE_RUN, inputSchema: runInput },
+    ({ sessionId, ...input }) => inSession(source, sessionId, async (repo, session) => ok(await runEvidence(repo, session, await new Records(repo).readLedger(), defined(input)))),
   );
+}
+
+export function registerCommandTools(server: ToolHost, source: RepoSource, place: CommandPlace): void {
+  if (isListed("land_run", place)) registerLandRun(server, source);
+  if (isListed("evidence_run", place)) registerEvidenceRun(server, source);
 }
