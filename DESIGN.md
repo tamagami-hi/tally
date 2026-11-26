@@ -1354,3 +1354,5 @@ What was measured, on this machine with Node 24.22, before (the planner's, on a 
 
 A run whose patterns are stopped holds the event loop for about half a second, once. Three ordinary patterns over 200,000 short lines took 91 ms. The cargo form alone, before its word boundary, took 114 ms on 20,000 digits, 1,020 ms on 60,000 and 11,555 ms on 200,000.
 
+In the built image, through the private end-to-end driver: with the runaway pattern configured, a run whose log holds 45 a's and `!` was recorded in 0.5 s with the notice, and the server's next call answered in 0.07 s. **The suite:** 2,412 tests passed and one gated check in 350 files (2,392 in 346 at 0.10.0). The four fingerprints of the tool lists hold.
+
