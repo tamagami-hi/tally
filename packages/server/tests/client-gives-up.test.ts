@@ -14,6 +14,7 @@ import { newerInit } from "../../mcp/tests/support/newer.ts";
 
 const GIVES_UP_MS = 500;
 const AFTER_MS = 1_000;
+const LAND_WAIT_SECONDS = 2;
 
 const running: Running[] = [];
 
@@ -76,8 +77,8 @@ describe.each(REVISIONS)("a waited lock_acquire whose client gives up, on %s", (
     await commitOn(tracked.trees["data"]!, "src/a.rs", "feat(data): a");
     const ticket = (((await (await call("land_start", { sessionId: data })).json()) as { result: { structuredContent: { ticket: string; state: string } } }).result.structuredContent);
 
-    await call("land_wait", { sessionId: data, ticket: ticket.ticket, after: "turn", seconds: 30 }, AbortSignal.timeout(GIVES_UP_MS)).catch((error: unknown) => error);
-    await delay(AFTER_MS);
+    await call("land_wait", { sessionId: data, ticket: ticket.ticket, after: "turn", seconds: LAND_WAIT_SECONDS }, AbortSignal.timeout(GIVES_UP_MS)).catch((error: unknown) => error);
+    await delay(LAND_WAIT_SECONDS * 1_000 + AFTER_MS);
     const after = (((await (await call("land_wait", { sessionId: data, ticket: ticket.ticket, after: "turn", seconds: 1 })).json()) as { result: { structuredContent: { ticket: string; state: string } } }).result.structuredContent);
 
     expect(ticket.state).toBe("turn");
