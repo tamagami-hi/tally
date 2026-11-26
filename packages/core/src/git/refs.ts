@@ -56,6 +56,11 @@ export async function worktrees(cwd: string): Promise<Map<string, string>> {
   return found;
 }
 
+export async function isLockedWorktree(cwd: string, tree: string): Promise<boolean> {
+  const blocks = (await gitMust(cwd, ["worktree", "list", "--porcelain"])).split("\n\n").map((block) => block.split("\n"));
+  return blocks.some((lines) => lines.includes(`worktree ${tree}`) && lines.some((line) => line === "locked" || line.startsWith("locked ")));
+}
+
 export async function revCount(cwd: string, range: string): Promise<number> {
   const out = await gitOut(cwd, ["rev-list", "--count", "--end-of-options", range]);
   return out === null ? 0 : Number(out);

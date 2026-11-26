@@ -1,12 +1,14 @@
 import type { Stats } from "node:fs";
 import { cp, lstat, mkdir, readdir, rm } from "node:fs/promises";
 import { basename, join, relative, resolve, sep } from "node:path";
+import { TallyError, messageOf } from "../errors.ts";
 import { landingCheckoutPath } from "../land/checkout.ts";
 import { safeName } from "../records/handoffs.ts";
 import { SCRATCH_ROOT } from "../state/scratch.ts";
 import type { Repo } from "../store/records.ts";
 import { isPresent } from "./file.ts";
 import { assertRoomToKeep, type FreeSpace } from "./floor.ts";
+import { writableFolders } from "./removable.ts";
 
 export const CLOSED_FOLDER = "closed";
 
@@ -73,14 +75,24 @@ async function topLevel(scratch: string, own: string): Promise<string[]> {
     const isOwnFolder = name === own && (await lstat(path)).isDirectory();
     paths.push(...(isOwnFolder ? (await listing(path)).map((child) => join(path, child)) : [path]));
   }
-  return paths;
+  return paths.sort();
 }
 
 const copiedOnly = (leftOut: readonly string[]) => async (from: string): Promise<boolean> => !isWithin(from, leftOut) && isCopied(await lstat(from));
 
 const copied = (from: string, to: string, leftOut: readonly string[]): Promise<void> => cp(from, to, { recursive: true, verbatimSymlinks: true, filter: copiedOnly(leftOut) });
 
-export const discardKept = (folder: string): Promise<void> => rm(folder, { recursive: true, force: true });
+export async function discardKept(folder: string): Promise<void> {
+  if (!(await isPresent(folder))) return;
+  await writableFolders(folder);
+  await rm(folder, { recursive: true, force: true });
+}
+
+export async function discardedAfter(error: unknown, folder: string): Promise<never> {
+  const isLeft = await discardKept(folder).then(() => false, () => true);
+  if (!isLeft) throw error;
+  throw new TallyError(`${messageOf(error)}; what was copied could not be removed and is left in ${folder}`);
+}
 
 const stampOf = (now: Date): string => `${now.toISOString().slice(0, 19).replaceAll(":", "-")}Z`;
 
@@ -109,9 +121,9 @@ async function copiedInto(folder: string, worth: readonly string[], leftOut: rea
   await mkdir(folder, { recursive: true });
   try {
     for (const path of worth) await copied(path, await freeName(folder, basename(path)), leftOut);
+    await writableFolders(folder);
   } catch (error: unknown) {
-    await discardKept(folder);
-    throw error;
+    await discardedAfter(error, folder);
   }
 }
 

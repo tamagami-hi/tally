@@ -140,10 +140,10 @@ describe("keeping notes safely", () => {
     await writeFile(join(tree, ".temp", "helper", "notes.md"), "mine\n");
     await sh(root, ["worktree", "lock", tree]);
 
-    await expect(closeTrack(repo, operator, "helper", NOW)).rejects.toThrow();
+    await expect(closeTrack(repo, operator, "helper", NOW)).rejects.toThrow(`track helper's worktree ${tree} is locked (git worktree lock), so git would not remove it; unlock it with git worktree unlock, then close the track again`);
 
     expect(await readFile(join(tree, ".temp", "helper", "notes.md"), "utf8")).toBe("mine\n");
-    expect(await readdir(join(root, ".temp", "closed"))).toEqual([]);
+    expect(await isThere(join(root, ".temp", "closed"))).toBe(false);
     expect(await sh(root, ["branch", "--list", "track/helper"])).toContain("track/helper");
   });
 

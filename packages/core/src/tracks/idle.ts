@@ -10,8 +10,7 @@ import { markFailed, markTold, readRest } from "../state/rest.ts";
 import { listSessions } from "../state/sessions.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { CloseBusy } from "../cycles/finish.ts";
-import { closeOpened, type CloseOptions, type TrackClosed } from "./close.ts";
-import type { FreeSpace } from "./floor.ts";
+import { closeOpened, diskOf, type CloseOptions, type DiskOptions, type TrackClosed } from "./close.ts";
 import { failedNote, failedProblem, isDue } from "./idle-failed.ts";
 import { isOpen, isPresent, readTracks } from "./file.ts";
 import type { Skipped } from "./keep.ts";
@@ -86,7 +85,7 @@ async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: Opene
     return false;
   }
   if (!isDue((await readRest(repo, name)).failed, now)) return false;
-  const closed = await attempted(repo, track, { by: { track: repo.config.mainBranch, agent: TALLY }, now, why: `landed, and idle since ${new Date(since).toISOString()}`, ...options });
+  const closed = await attempted(repo, track, { by: { track: repo.config.mainBranch, agent: TALLY }, now, why: `landed, and idle since ${new Date(since).toISOString()}`, ...diskOf(options) });
   if (closed === undefined) return false;
   await tell(repo, track, `track ${name} was closed: its work is on main and it sat idle for ${idleFor} minutes.${keptSaid(closed, name)}`, now);
   return true;
@@ -111,9 +110,7 @@ async function standing(repo: Repo, name: string): Promise<string[]> {
   return failed === undefined ? [] : [failedProblem(name, failed)];
 }
 
-export interface IdleOptions {
-  freeSpace?: FreeSpace;
-}
+export type IdleOptions = DiskOptions;
 
 async function passOver(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date, options: IdleOptions): Promise<IdleResult> {
   const problem = (error: unknown): string => `${track.name}: ${messageOf(error)}`;
