@@ -1256,9 +1256,9 @@ What was measured, on scratch trees of this machine with Node 24.22:
 - **The keep** of 7,612 files of 1 KiB took 1,064 to 1,176 ms against 778 to 804 ms for 0.9.3's plain `cp` in the same runs, on a busier machine than 27.4's. The keep now also makes the kept copy's folders writable after it copies.
 - **A real watcher at 100 ms ticks** closed a track whose notes held pipes and a temporary folder on its first passes, keeping the notes alone and writing no line, and closed one whose notes held a folder of mode 555, keeping every file.
 
-## 28. Who lands, an agent file that can read and write, a lock that waits, a repository's own summary lines, a close that leaves nothing waiting, and the first trim of the tool list (0.10.0, built 2026-11-26)
+## 28. Who lands, an agent file that can read and write, a lock that waits, a repository's own summary lines, a close that leaves nothing waiting, and the first trim of the tool list (0.10.0), with its fix round (0.10.1, built 2026-11-26)
 
-Built from Parts C, D and E of the plan of 2026-11-26 (`docs/plans/2026-11-26-0941-idle-close-board-roles-trim-plan.md`), its second release. It answers the four items the second tracked repository's review of 0.9.3 left open, two of which kept that repository off the role addresses, and the count of calls 0.9.1 began: the most called tool was refused 19 times in 20, and twenty tools were never called. The tool list changes on purpose, in four ways only: seven tools leave it, `lock_acquire` gains `wait`, `track_close`'s description names `skipped` and `leftOut`, and no description names a removed tool. No stored record changes meaning; the config gains two optional keys, the count of calls one optional field, the service's state one file.
+Built from Parts C, D and E of the plan of 2026-11-26 (`docs/plans/2026-11-26-0941-idle-close-board-roles-trim-plan.md`), its second release, and then from the fix round that followed the planner's review (28.9). 0.10.0 was not released by itself: the parts and the fix round ship together as 0.10.1. It answers the four items the second tracked repository's review of 0.9.3 left open, two of which kept that repository off the role addresses, and the count of calls 0.9.1 began: the most called tool was refused 19 times in 20, and twenty tools were never called. The tool list changes on purpose, in four ways only: seven tools leave it, `lock_acquire` gains `wait`, `track_close`'s description names `skipped` and `leftOut`, and no description names a removed tool. No stored record changes meaning; the config gains two optional keys, the count of calls one optional field, the service's state one file.
 
 ### 28.1 The decisions
 
@@ -1268,7 +1268,7 @@ Built from Parts C, D and E of the plan of 2026-11-26 (`docs/plans/2026-11-26-09
 4. **`lock_acquire` may wait, as `land_wait` does,** for at most 30 seconds.
 5. **A repository's own summary lines are regular expressions in its config,** checked when the config is written and applied line by line.
 6. **The trim removes the seven tools that were never called and have another door,** and the limit of the whole list comes back from 80,000 to 77,000 characters where commands run. The thirteen others never called stay (28.5).
-7. **The version is 0.10.0.**
+7. **The version is 0.10.1.**
 
 ### 28.2 The role addresses (Part C)
 
@@ -1330,3 +1330,27 @@ The builder's and the reviewer's lists are the same where no command runs. On th
 - The other tools track sessions called outside the builder's list (`context_pack`, `task_land`, `buildlog_append`, `task_plan`, `note_list`): whether a builder plans, or records a landing by hand, is the operator's choice of what a builder is.
 - Merging near neighbours (`milestone_deliver` into `milestone_edit`, `context_retire` into `context_put`), which would change calls that work.
 - A role's own refusal for a tool outside its set: the SDK answers it (26.1).
+
+### 28.9 The fix round (0.10.1)
+
+The planner's review of 0.10.0, with an independent reader, ran the suite and the driver, the image's list against 0.9.5's, a scratch service with real sockets and a copy of the first tracked repository's call script, and found two things of weight, two of middling weight and three small ones:
+
+- **A repository's pattern could hold the service.** The `commands.totals` patterns ran on the service's event loop with no bound, so one repository's config and one log could stop every repository's calls. Now a line longer than 2,000 characters is passed over by them, and they get 500 ms for one output inside `node:vm`'s time limit; when it runs out they count nothing and the run says so (28.3). The cargo form gains a word boundary before its first number, since it was itself quadratic on a long line of digits; a number it counts already had to stand as a word.
+- **A client that gave up did not end its wait on the 2025 revisions.** In JSON mode the SDK's older transport does not watch the request, so a bare waited `lock_acquire` whose client gave up took the lock later, held for a session that never had an answer. Now a POST's abort closes its transport while the call is answered, which aborts the handler's signal, as the stop does for a call it gave up on. A call that has answered, and a `GET` stream, are untouched.
+- **A lock could be held for a session that had closed.** A waiter whose session was being closed could write its lock between `endSession`'s release of the session's locks and its close of the session (15 times in 15 with a 1 ms poll), and nothing freed it. Now `acquireLock` reads the open sessions inside the locks file's lock and refuses a session that is not open, `endSession` closes the session before it releases its locks, and every reader and writer of the locks file counts only the locks of open sessions. So no interleaving leaves a lock for a closed session, and a crash between the close and the release leaves locks that are held by nobody and dropped at the next acquire or release.
+- **The kept refusal is the refusal.** 0.10.0 replaced every string the call gave by its parameter's name wherever it stood as a word, so a one-letter argument changed ordinary words. `lastRefused.text` is now the refusal as tally answered it, with only its session ids kept as `<session>` (23.4, 28.3).
+- **Small:** a failure after a close's line is written says what failed (the mark was not written, the log's lines were not committed, the waiting records were not committed) and no longer skips the last session's flush, and a cycle's close whose mark fails still logs its line; 28.2 says the refusal of a builder's landing is made by address; 28.7 names what `tally import board` of 0.9.5 drops; one blank line too many.
+
+What was measured, on this machine with Node 24.22, before (the planner's, on a scratch service at 0.10.0) and after (the built 0.10.1, the patterns alone):
+
+| Pattern | The log's line | 0.10.0: `evidence_record` took, and `/api/health` meanwhile | 0.10.1: the patterns took |
+|---|---|---|---|
+| `^(?:a+)+(\d+)$` | 26 a's and `!` | 0.38 s; 0.26 s | 502 ms, stopped |
+| the same | 29 a's and `!` | 2.91 s; 2.75 s | 501 ms, stopped |
+| the same | 45 a's and `!` | over an hour, by its doubling | 502 ms, stopped |
+| `(\d+) failed` | one line of 60,000 digits | 2.14 s; held | 1 ms, `failed: 3` from the line after it |
+| the same | one line of 120,000 digits | 8.45 s; held | 1 ms |
+| the same | one line of 200,000 digits | 25 s on the suite's run of `summarize` | 2 ms |
+
+A run whose patterns are stopped holds the event loop for about half a second, once. Three ordinary patterns over 200,000 short lines took 91 ms. The cargo form alone, before its word boundary, took 114 ms on 20,000 digits, 1,020 ms on 60,000 and 11,555 ms on 200,000.
+
