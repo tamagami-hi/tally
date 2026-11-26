@@ -67,6 +67,19 @@ export async function snapshot(repo: Repo): Promise<Snapshot> {
 
 export type RepoGetter = () => Promise<Repo>;
 
+const MOST_LINE = 500;
+const CUT = "…";
+
+const atMost = (line: string): string => (line.length <= MOST_LINE ? line : `${line.slice(0, MOST_LINE - CUT.length)}${CUT}`);
+
+export const problemLine = (name: string, text: string): string => atMost(`tally: a problem in ${name}: ${text}`);
+
+const clearedLine = (name: string): string => atMost(`tally: ${name} has no problem now`);
+
+const toStderr = (line: string): void => void process.stderr.write(`${line}\n`);
+
+const UNNAMED = "a repository";
+
 export const PROBLEM_HOLD_MS = 60 * 60 * 1000;
 export const DEFAULT_INTERVAL_MS = 2_000;
 
@@ -88,16 +101,21 @@ export class Watcher {
   private held: readonly Held[] = [];
   private readonly holdMs: number;
   private readonly now: () => number;
+  private readonly log: (line: string) => void;
+  private name: string;
+  private logged: string | undefined;
   private halt: () => void = () => undefined;
   readonly stopped = new Promise<void>((done) => {
     this.halt = done;
   });
 
-  constructor(repo: Repo | RepoGetter, options: { intervalMs?: number; holdMs?: number; now?: () => number } = {}) {
+  constructor(repo: Repo | RepoGetter, options: { intervalMs?: number; holdMs?: number; now?: () => number; log?: (line: string) => void; name?: string } = {}) {
     this.source = typeof repo === "function" ? repo : () => Promise.resolve(repo);
     this.intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
     this.holdMs = options.holdMs ?? PROBLEM_HOLD_MS;
     this.now = options.now ?? Date.now;
+    this.log = options.log ?? toStderr;
+    this.name = options.name ?? (typeof repo === "function" ? UNNAMED : repo.name);
   }
 
   subscribe(listener: Listener): () => void {
@@ -141,12 +159,20 @@ export class Watcher {
     return all.length === 0 ? undefined : all.join("; ");
   }
 
+  private told(): void {
+    if (this.failure === this.logged) return;
+    if (this.failure !== undefined) this.log(problemLine(this.name, this.failure));
+    else this.log(clearedLine(this.name));
+    this.logged = this.failure;
+  }
+
   private tick(): Promise<void> {
     if (this.busy) return this.inFlight;
     this.busy = true;
     this.inFlight = (async () => {
       try {
         const repo = await this.source();
+        this.name = repo.name;
         await finishPendingClose(repo);
         await takeResults(repo);
         this.hold((await closeIdleSessions(repo)).problems);
@@ -164,6 +190,7 @@ export class Watcher {
       } catch (error: unknown) {
         if (!(error instanceof CloseBusy)) this.failure = this.failing([messageOf(error)]);
       } finally {
+        this.told();
         this.busy = false;
       }
     })();

@@ -113,7 +113,7 @@ export class Hub {
     const known = this.watched.get(name);
     if (known !== undefined && known.root === root) return known.watcher;
     if (known !== undefined) await known.watcher.stop();
-    const watcher = new Watcher(() => this.repos.get(name), this.intervalMs === undefined ? {} : { intervalMs: this.intervalMs });
+    const watcher = new Watcher(() => this.repos.get(name), { name, ...(this.intervalMs === undefined ? {} : { intervalMs: this.intervalMs }) });
     if (this.stopped) return watcher;
     watcher.start();
     this.watched = new Map([...this.watched, [name, { root, watcher }]]);
