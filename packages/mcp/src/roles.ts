@@ -9,6 +9,11 @@ export const ROLE_TOOLS: Readonly<Record<Role, readonly string[]>> = {
   reviewer: ["session_open", "session_close", "review_record", "review_list", "evidence_list", "decision_list", "context_get", "context_put", "covering", "rulebook_get", "question_add", "handoff_read", "note_post", "inbox_get", "board_get"],
 };
 
+export const CLIENT_TOOLS: Readonly<Record<Role, readonly string[]>> = {
+  builder: ["Read", "Write", "Edit", "Bash", "Grep", "Glob"],
+  reviewer: ["Read", "Grep", "Glob", "Bash"],
+};
+
 const LANDING_TOOLS: readonly string[] = ["land_start", "land_wait", "land_cancel"];
 
 export const ROLE_PROTOCOL: Readonly<Record<Role, string>> = {
@@ -50,6 +55,7 @@ export interface RoleDefinition {
 export interface RoleAnswer extends RoleDefinition {
   role: Role;
   protocol: string;
+  clientTools: string[];
   agentFile: string;
   lands?: boolean;
 }
@@ -72,10 +78,10 @@ export const roleOf = (role: Role, prefix = ""): RoleDefinition => ({ address: `
 
 export const rolesOf = (prefix = ""): Record<Role, RoleDefinition> => ({ builder: roleOf("builder", prefix), reviewer: roleOf("reviewer", prefix) });
 
-const agentFileOf = (role: Role, allowed: readonly string[]): string => `---\nname: tally-${role}\ndescription: ${ROLE_LINE[role]}\ntools: ${allowed.join(", ")}\n---\n\n${ROLE_PROTOCOL[role]}\n`;
+const agentFileOf = (role: Role, allowed: readonly string[]): string => `---\nname: tally-${role}\ndescription: ${ROLE_LINE[role]}\ntools: ${[...CLIENT_TOOLS[role], ...allowed].join(", ")}\n---\n\n${ROLE_PROTOCOL[role]}\n`;
 
 export function roleAnswer(role: Role, prefix = "", repo?: RoleIn): RoleAnswer {
   const allowed = allowedIn(role, repo);
   const lands = role === "builder" && repo !== undefined ? { lands: repo.lands } : {};
-  return { role, ...roleOf(role, prefix), allowedTools: allowed, protocol: ROLE_PROTOCOL[role], agentFile: agentFileOf(role, allowed), ...lands };
+  return { role, ...roleOf(role, prefix), allowedTools: allowed, protocol: ROLE_PROTOCOL[role], clientTools: [...CLIENT_TOOLS[role]], agentFile: agentFileOf(role, allowed), ...lands };
 }

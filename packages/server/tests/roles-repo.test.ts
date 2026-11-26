@@ -10,6 +10,7 @@ interface Answer {
   address: string;
   tools: string[];
   allowedTools: string[];
+  clientTools: string[];
   protocol: string;
   agentFile: string;
   lands?: boolean;
@@ -66,5 +67,27 @@ describe("a role for one repository", () => {
     expect(builder.address).toBe("/mcp/builder");
     expect(builder.lands).toBeUndefined();
     expect(builder.allowedTools).toEqual(ROLE_TOOLS.builder.map((tool) => `mcp__tally__${tool}`));
+  });
+});
+
+describe("the agent file's allow-list", () => {
+  test("holds the client's own tools before tally's, and names them in clientTools", async () => {
+    const { app } = await service();
+
+    const builder = await answerAt(app, "/api/roles/builder");
+    const reviewer = await answerAt(app, "/api/roles/reviewer");
+
+    expect(builder.clientTools).toEqual(["Read", "Write", "Edit", "Bash", "Grep", "Glob"]);
+    expect(reviewer.clientTools).toEqual(["Read", "Grep", "Glob", "Bash"]);
+    expect(toolsLine(builder.agentFile)).toEqual([...builder.clientTools, ...builder.allowedTools]);
+    expect(toolsLine(reviewer.agentFile)).toEqual([...reviewer.clientTools, ...reviewer.allowedTools]);
+  });
+
+  test("gives a reviewer no tool that writes a file", async () => {
+    const { app } = await service();
+
+    const reviewer = await answerAt(app, "/api/roles/reviewer");
+
+    expect(toolsLine(reviewer.agentFile).filter((name) => ["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(name))).toEqual([]);
   });
 });
