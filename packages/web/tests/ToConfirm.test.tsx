@@ -43,6 +43,34 @@ describe("the decisions to confirm", () => {
     expect(calls.map(([url, init]) => [url, init.method, (init.headers as Record<string, string>)["x-tally-operator"]])).toEqual([["/api/operator/decisions/core/DEC-4/confirm", "POST", "1"], ["/api/operator/decisions/web/DEC-5/dispute", "POST", "1"]]);
   });
 
+  test("a row answers a mark that went through at once, with its buttons off, until the next snapshot replaces the list", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ decision: {} })))));
+    const { rerender } = render(<ToConfirm decisions={rows} />);
+    const [first, second] = screen.getAllByRole("listitem");
+
+    fireEvent.click(within(first!).getByRole("button", { name: "Confirm" }));
+    expect(await within(first!).findByText("Confirmed")).toBeInTheDocument();
+    fireEvent.click(within(second!).getByRole("button", { name: "Not mine" }));
+    expect(await within(second!).findByText("Marked not yours")).toBeInTheDocument();
+
+    expect(within(first!).getAllByRole("button").map((button) => (button as HTMLButtonElement).disabled)).toEqual([true, true]);
+    rerender(<ToConfirm decisions={[...rows]} />);
+    const [again] = screen.getAllByRole("listitem");
+    expect(within(again!).queryByText("Confirmed")).toBeNull();
+    expect(within(again!).getAllByRole("button").map((button) => (button as HTMLButtonElement).disabled)).toEqual([false, false]);
+  });
+
+  test("a mark on its way holds back its own row only", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => undefined)));
+    render(<ToConfirm decisions={rows} />);
+    const [first, second] = screen.getAllByRole("listitem");
+
+    fireEvent.click(within(first!).getByRole("button", { name: "Confirm" }));
+
+    await waitFor(() => expect(within(first!).getByRole("button", { name: "Confirm" })).toBeDisabled());
+    expect(within(second!).getAllByRole("button").map((button) => (button as HTMLButtonElement).disabled)).toEqual([false, false]);
+  });
+
   test("say when a mark did not go through", async () => {
     vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: "a cycle close is being finished" }), { status: 400 }))));
     render(<ToConfirm decisions={rows} />);

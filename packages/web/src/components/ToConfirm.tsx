@@ -7,21 +7,38 @@ const LOCALE = "en-GB";
 
 type Mark = "confirm" | "dispute";
 
+const DONE: Readonly<Record<Mark, string>> = { confirm: "Confirmed", dispute: "Marked not yours" };
+
+interface Marked {
+  list: readonly ToConfirmRow[];
+  rows: Readonly<Record<string, Mark>>;
+}
+
 const when = (time: string): string => new Date(time).toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" });
 
 const markPath = (row: ToConfirmRow, mark: Mark): string => `${here().api}/operator/decisions/${encodeURIComponent(row.group)}/${encodeURIComponent(row.id)}/${mark}`;
 
+const keyOf = (row: ToConfirmRow): string => `${row.group}/${row.id}`;
+
+const without = (keys: ReadonlySet<string>, key: string): ReadonlySet<string> => new Set([...keys].filter((one) => one !== key));
+
 export function ToConfirm({ decisions }: { decisions: ToConfirmRow[] }) {
   const [failed, setFailed] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  const [marked, setMarked] = useState<Marked>({ list: decisions, rows: {} });
   if (decisions.length === 0) return null;
+  const done = marked.list === decisions ? marked.rows : {};
   const act = (row: ToConfirmRow, mark: Mark): void => {
-    setBusy(true);
+    const key = keyOf(row);
+    setBusy((was) => new Set([...was, key]));
     setFailed(undefined);
     operate("POST", markPath(row, mark), {}).then(
-      () => setBusy(false),
+      () => {
+        setBusy((was) => without(was, key));
+        setMarked((was) => ({ list: decisions, rows: { ...(was.list === decisions ? was.rows : {}), [key]: mark } }));
+      },
       (error: unknown) => {
-        setBusy(false);
+        setBusy((was) => without(was, key));
         setFailed(error instanceof Error ? error.message : String(error));
       },
     );
@@ -31,18 +48,24 @@ export function ToConfirm({ decisions }: { decisions: ToConfirmRow[] }) {
       <strong>Decisions to confirm</strong>
       {failed === undefined ? null : <div role="alert">{`That did not go through: ${failed}.`}</div>}
       <ul>
-        {decisions.map((row) => (
-          <li key={`${row.group}/${row.id}`}>
-            <div><span className="mono">{`${row.group} ${row.id}`}</span>{row.disputed === true ? " · marked not yours" : ""}</div>
-            <p>{row.text}</p>
-            <blockquote className="small">{`“${row.said}”`}</blockquote>
-            <p className="faint small">{`recorded by ${row.via.agent} on ${row.via.track}${row.on === undefined ? "" : `, ${when(row.on)}`}`}</p>
-            <div className="to-confirm-actions">
-              <button type="button" className="button" disabled={busy} onClick={() => act(row, "confirm")}>Confirm</button>
-              <button type="button" className="button" disabled={busy} onClick={() => act(row, "dispute")}>Not mine</button>
-            </div>
-          </li>
-        ))}
+        {decisions.map((row) => {
+          const key = keyOf(row);
+          const mark = done[key];
+          const isOff = busy.has(key) || mark !== undefined;
+          return (
+            <li key={key}>
+              <div><span className="mono">{`${row.group} ${row.id}`}</span>{row.disputed === true ? " · marked not yours" : ""}</div>
+              <p>{row.text}</p>
+              <blockquote className="small">{`“${row.said}”`}</blockquote>
+              <p className="faint small">{`recorded by ${row.via.agent} on ${row.via.track}${row.on === undefined ? "" : `, ${when(row.on)}`}`}</p>
+              <div className="to-confirm-actions">
+                <button type="button" className="button" disabled={isOff} onClick={() => act(row, "confirm")}>Confirm</button>
+                <button type="button" className="button" disabled={isOff} onClick={() => act(row, "dispute")}>Not mine</button>
+                {mark === undefined ? null : <span role="status" className="small">{DONE[mark]}</span>}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
