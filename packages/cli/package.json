@@ -1,14 +1,14 @@
 {
   "name": "@tally/cli",
-  "version": "0.9.4",
+  "version": "0.9.5",
   "type": "module",
   "bin": {
     "tally": "./dist/main.js"
   },
   "dependencies": {
-    "@tally/core": "0.9.4",
-    "@tally/mcp": "0.9.4",
-    "@tally/server": "0.9.4",
+    "@tally/core": "0.9.5",
+    "@tally/mcp": "0.9.5",
+    "@tally/server": "0.9.5",
     "zod": "^4.2.0"
   }
 }
