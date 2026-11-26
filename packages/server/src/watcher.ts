@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { CONTEXT_DIR, CloseBusy, Records, advance, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, statePath, takeResults, worktrees, type Claim, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
+import { CONTEXT_DIR, CloseBusy, Records, advance, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, statePath, takeResults, worktrees, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
 import { commitCount, commitGraph, graphBranches, type LaidCommit } from "./graph.ts";
 
 export interface QueuedLanding {
@@ -110,6 +110,7 @@ export class Watcher {
   private readonly holdMs: number;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
+  private readonly disk: DiskOptions;
   private name: string;
   private logged: string | undefined;
   private halt: () => void = () => undefined;
@@ -117,12 +118,13 @@ export class Watcher {
     this.halt = done;
   });
 
-  constructor(repo: Repo | RepoGetter, options: { intervalMs?: number; holdMs?: number; now?: () => number; log?: (line: string) => void; name?: string } = {}) {
+  constructor(repo: Repo | RepoGetter, options: { intervalMs?: number; holdMs?: number; now?: () => number; log?: (line: string) => void; name?: string; disk?: DiskOptions } = {}) {
     this.source = typeof repo === "function" ? repo : () => Promise.resolve(repo);
     this.intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
     this.holdMs = options.holdMs ?? PROBLEM_HOLD_MS;
     this.now = options.now ?? Date.now;
     this.log = options.log ?? toStderr;
+    this.disk = options.disk ?? {};
     this.name = options.name ?? (typeof repo === "function" ? UNNAMED : repo.name);
   }
 
@@ -184,7 +186,7 @@ export class Watcher {
         await finishPendingClose(repo);
         await takeResults(repo);
         this.hold((await closeIdleSessions(repo)).problems);
-        const idle = await closeIdleTracks(repo);
+        const idle = await closeIdleTracks(repo, undefined, this.disk);
         await advance(repo);
         await flushPendingPhase(repo);
         const now = await fingerprint(repo);

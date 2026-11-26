@@ -130,7 +130,7 @@ export { assertMilestoneOpen, assertStageOpen } from "./phases/open.ts";
 export { phaseRows } from "./phases/rows.ts";
 export type { PhaseRow } from "./phases/rows.ts";
 export { closeOpened } from "./tracks/close.ts";
-export type { Cleaned, CloseBy } from "./tracks/close.ts";
+export type { Cleaned, CloseBy, DiskOptions } from "./tracks/close.ts";
 export { StateFile } from "./state/file.ts";
 export { assertMayWrite, closeSession, getSession, isOperator, listSessions, markSeen, openSession, sessionSchema, trackAt } from "./state/sessions.ts";
 export type { OpenInput, Session } from "./state/sessions.ts";
