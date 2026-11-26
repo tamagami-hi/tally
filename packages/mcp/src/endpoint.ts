@@ -113,11 +113,15 @@ export function endpointFor(build: (revision: Revision) => McpServer): McpEndpoi
   const older = async (request: Request): Promise<Response> => {
     const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true, maxRequestBodySize: MOST_BODY_BYTES });
     await build("legacy").connect(transport);
+    if (request.method === "GET") return holding(transport, request, await transport.handleRequest(request));
+    const givenUp = (): void => void transport.close();
     answering = new Set([...answering, transport]);
+    request.signal.addEventListener("abort", givenUp, { once: true });
+    if (request.signal.aborted) givenUp();
     try {
-      const answer = await transport.handleRequest(request);
-      return request.method === "GET" ? holding(transport, request, answer) : answer;
+      return await transport.handleRequest(request);
     } finally {
+      request.signal.removeEventListener("abort", givenUp);
       answering = new Set([...answering].filter((one) => one !== transport));
     }
   };
