@@ -121,6 +121,18 @@ describe("the decisions to confirm", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("That did not go through: a cycle close is being finished.");
   });
 
+  test("a mark that did not go through gives the row its buttons back", async () => {
+    vi.stubGlobal("fetch", vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: "refused" }), { status: 400 }))));
+    render(<ToConfirm decisions={rows} />);
+    const [first] = screen.getAllByRole("listitem");
+
+    fireEvent.click(within(first!).getByRole("button", { name: "Not mine" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("That did not go through: refused.");
+    expect(offs(first!)).toEqual([false, false]);
+    expect(within(first!).queryByRole("status")).toBeNull();
+  });
+
   test("show nothing when no decision waits", () => {
     const { container } = render(<ToConfirm decisions={[]} />);
 

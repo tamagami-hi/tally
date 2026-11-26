@@ -106,6 +106,21 @@ describe.skipIf(IS_ROOT)("an idle close that fails (skipped as root, who reads e
     expect((await readRest(made.repo, "helper")).endedAt).toBe(at(410).toISOString());
   });
 
+  test("after a session ends on the track, a pass before the idle time is over tries nothing, and a pass after it tries the close again", async () => {
+    const made = await failing();
+    await failSixTimes(made);
+    const session = await openSession(await made.fresh(), { worktree: made.tree, agent: "sonnet" }, at(400));
+    await endSession(await made.fresh(), session.id, at(410));
+
+    await tick(made, 440);
+    const early = (await readRest(made.repo, "helper")).failed;
+    await tick(made, 471);
+
+    expect(early).toBeUndefined();
+    expect(await tries(made)).toBe(1);
+    expect((await readRest(made.repo, "helper")).failed?.firstAt).toBe(at(471).toISOString());
+  });
+
   test("never holds back track_close, which closes it once the cause is gone and forgets the failure", async () => {
     const made = await failing();
     await failSixTimes(made);
