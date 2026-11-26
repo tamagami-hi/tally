@@ -59,6 +59,11 @@ export async function keepScratch(repo: Repo, tree: string, track: string, now: 
   if (worth.length === 0) return undefined;
   const folder = await freeFolder(join(repo.root, SCRATCH_ROOT, CLOSED_FOLDER, own), now);
   await mkdir(folder, { recursive: true });
-  for (const path of worth) await copied(path, await freeName(folder, basename(path)));
+  try {
+    for (const path of worth) await copied(path, await freeName(folder, basename(path)));
+  } catch (error: unknown) {
+    await discardKept(folder);
+    throw error;
+  }
   return folder;
 }
