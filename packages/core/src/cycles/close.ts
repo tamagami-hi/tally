@@ -12,7 +12,7 @@ import { isOperator, type Session } from "../state/sessions.ts";
 import { writeJsonAtomic } from "../store/json.ts";
 import { LANDING_RETRIES, LockBusy, RETRIES, withLock, withLocks, type Retries } from "../store/lock.ts";
 import { Records, assertCurrent, type Repo } from "../store/records.ts";
-import { closedIn } from "../tracks/close.ts";
+import { closedIn, diskOf, type DiskOptions } from "../tracks/close.ts";
 import { isOpen, isPresent, readTracks, tracksPath } from "../tracks/file.ts";
 import { assertReadable, carryOut, ledgerLock, moveLocks, recordLocks } from "./carry.ts";
 import { closingPath, cycleDir, readCycles } from "./file.ts";
@@ -43,6 +43,7 @@ interface Closing {
   now: Date;
   input: CloseInput;
   retries: Retries;
+  disk: DiskOptions;
 }
 
 interface Read {
@@ -99,13 +100,21 @@ async function taking<T>(n: number, paths: readonly string[], retries: Retries, 
   }
 }
 
+function stoppedAt(n: number, name: string, closedBefore: readonly string[], error: unknown): TallyError {
+  const before = closedBefore.length === 0 ? "none" : closedBefore.join(", ");
+  return new TallyError(`cycle ${n} was not closed, since its track ${name} could not be closed (${messageOf(error)}); the tracks it closed before that stay closed (${before}), and cycle_close closes the cycle when it is called again once the cause is gone`);
+}
+
 async function closeTracks(repo: Repo, closing: Closing, names: readonly string[]): Promise<string[]> {
+  const closed: string[] = [];
   for (const name of names) {
-    const { file } = await closedIn(repo, await readTracks(repo.recordsDir), name, { by: closing.by, now: closing.now, why: `cycle ${closing.n} closed` });
+    const options = { by: closing.by, now: closing.now, why: `cycle ${closing.n} closed`, ...diskOf(closing.disk) };
+    const { file } = await closedIn(repo, await readTracks(repo.recordsDir), name, options).catch((error: unknown) => Promise.reject(stoppedAt(closing.n, name, closed, error)));
     await writeJsonAtomic(tracksPath(repo.recordsDir), tracksFileSchema.parse(file));
     await clearRest(repo, name);
+    closed.push(name);
   }
-  return [...names];
+  return closed;
 }
 
 async function answerOf(repo: Repo, plan: ClosePlan, read: Read, tracksClosed: string[]): Promise<CycleClosed> {
@@ -180,7 +189,7 @@ async function closedHeld(repo: Repo, closing: Closing): Promise<CycleClosed> {
   });
 }
 
-export async function closeCycle(repo: Repo, session: Session, input: CloseInput, now = new Date(), retries: Retries = RETRIES): Promise<CycleClosed> {
+export async function closeCycle(repo: Repo, session: Session, input: CloseInput, now = new Date(), retries: Retries = RETRIES, disk: DiskOptions = {}): Promise<CycleClosed> {
   assertCurrent(repo);
   if (!isOperator(repo, session)) throw new TallyError("only an operator session closes a cycle, on the operator's word; a track that wants one closed asks with question_add");
   const checked = checkedInput(input);
@@ -189,7 +198,7 @@ export async function closeCycle(repo: Repo, session: Session, input: CloseInput
     await finishHeld(repo, retries);
     await readableFor(repo, undefined);
     const n = (await readCycles(repo.recordsDir)).current;
-    const answer = await closedHeld(repo, { n, by, now, input: checked, retries });
+    const answer = await closedHeld(repo, { n, by, now, input: checked, retries, disk });
     const commit = await committed(repo, n, checked.summary);
     return { ...answer, archived: { ...answer.archived, files: await filesUnder(cycleDir(repo.recordsDir, n)) }, commit };
   }, LANDING_RETRIES);

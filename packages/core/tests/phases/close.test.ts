@@ -151,6 +151,21 @@ describe("closing a phase", () => {
     expect(await sh(root, ["status", "--porcelain", "-uall"])).toBe("");
   });
 
+  test("lists a track whose keep the floor refuses in tracksLeft, with the refusal, and still closes the phase", async () => {
+    const { repo, fresh } = await ready();
+    const owned = await openTrack(repo, OPERATOR, { name: "exports", purpose: "the exports" }, OPENED);
+    const { Records } = await import("../../src/store/records.ts");
+    await new Records(repo).update((ledger) => ({ ledger: { ...ledger, milestones: ledger.milestones.map((milestone) => (milestone.id === "G1" ? { ...milestone, tasks: [...milestone.tasks, { id: "3 own", track: "exports", status: "landed" as const, commit: "abc1234", also: [] }] } : milestone)) }, message: "tracks" }));
+    await writeFile(join(owned.track.worktree, ".temp", "exports", "notes.md"), "kept\n");
+
+    const closed = await closePhase(await fresh(), OPERATOR, { phase: "G", summary: "s" }, NOW, { freeSpace: async () => 0 });
+
+    expect(closed.tracksClosed).toEqual([]);
+    expect(closed.tracksLeft).toEqual([{ name: "exports", why: expect.stringMatching(/^keeping the notes of track exports would copy 1 MB where 0 MB are free/) }]);
+    expect(await isThere(owned.track.worktree)).toBe(true);
+    expect((await readPhases(repo.recordsDir)).phases.find((phase) => phase.id === "G")?.closedAt).toBe(NOW.toISOString());
+  });
+
   test("tells every session with one line in its inbox", async () => {
     const { repo, trees } = await ready();
     await openSession(repo, { worktree: trees["data"]!, agent: "claude" });

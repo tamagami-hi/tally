@@ -7,7 +7,7 @@ import { clearPendingPhase, markPendingPhase } from "../records/pending-phase.ts
 import type { PhaseRecord } from "../schema/phases.ts";
 import type { Ledger } from "../schema/ledger.ts";
 import { isOperator, type Session } from "../state/sessions.ts";
-import { closeOpened } from "../tracks/close.ts";
+import { closeOpened, diskOf, type DiskOptions } from "../tracks/close.ts";
 import { isOpen, readTracks } from "../tracks/file.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { MOST_LEFT, blockersOf, contextOf, tasksOf } from "./blockers.ts";
@@ -50,12 +50,12 @@ function ownTracks(ledger: Ledger, phase: string, opened: readonly string[]): st
   });
 }
 
-async function closeTracks(repo: Repo, session: Pick<Session, "track" | "agent">, ledger: Ledger, phase: string, now: Date): Promise<Pick<PhaseClosed, "tracksClosed" | "tracksLeft">> {
+async function closeTracks(repo: Repo, session: Pick<Session, "track" | "agent">, ledger: Ledger, phase: string, now: Date, disk: DiskOptions): Promise<Pick<PhaseClosed, "tracksClosed" | "tracksLeft">> {
   const opened = (await readTracks(repo.recordsDir)).tracks.filter(isOpen).map((track) => track.name);
   const result: Pick<PhaseClosed, "tracksClosed" | "tracksLeft"> = { tracksClosed: [], tracksLeft: [] };
   for (const name of ownTracks(ledger, phase, opened)) {
     try {
-      await closeOpened(repo, name, { by: { track: session.track, agent: session.agent }, now, why: `phase ${phase} closed` });
+      await closeOpened(repo, name, { by: { track: session.track, agent: session.agent }, now, why: `phase ${phase} closed`, ...diskOf(disk) });
       result.tracksClosed.push(name);
     } catch (error: unknown) {
       result.tracksLeft.push({ name, why: messageOf(error) });
@@ -88,7 +88,7 @@ async function withoutBuildLog(repo: Repo, milestones: readonly string[]): Promi
   return milestones.filter((id) => !written.has(id));
 }
 
-export async function closePhase(repo: Repo, session: Pick<Session, "track" | "agent">, input: { phase: string; summary: string }, now = new Date()): Promise<PhaseClosed> {
+export async function closePhase(repo: Repo, session: Pick<Session, "track" | "agent">, input: { phase: string; summary: string }, now = new Date(), disk: DiskOptions = {}): Promise<PhaseClosed> {
   if (!isOperator(repo, session)) throw new TallyError("only an operator session closes a phase; a track that wants one closed asks a question with question_add");
   const summary = checkedSummary(input.summary);
   const rows = await phaseRows(repo);
@@ -99,7 +99,7 @@ export async function closePhase(repo: Repo, session: Pick<Session, "track" | "a
   const blockers = blockersOf(await contextOf(repo, ledger), ledger, row.id);
   if (blockers.length > 0) throw refusal(row.id, blockers.slice(0, MOST_LEFT));
   const { milestones, total, landed } = tasksOf(ledger, row.id);
-  const tracks = await closeTracks(repo, session, ledger, row.id, now);
+  const tracks = await closeTracks(repo, session, ledger, row.id, now, disk);
   const by = { track: session.track, agent: session.agent };
   const tip = await gitMust(repo.root, ["rev-parse", "--short=7", repo.config.mainBranch]);
   const phase = await changePhases(repo.recordsDir, (file) => {
