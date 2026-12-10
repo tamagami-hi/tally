@@ -1,5 +1,6 @@
 import { access } from "node:fs/promises";
 import { TallyError, messageOf } from "../errors.ts";
+import { endedIn, unknownSession } from "../state/ended.ts";
 import { listSessions, type Session } from "../state/sessions.ts";
 import { openRepo, problemOf, type Repo } from "../store/records.ts";
 import { rootOfWorktree } from "./find.ts";
@@ -73,7 +74,11 @@ export class Repos {
       const session = await this.sessionIn(entry, sessionId, unread);
       if (session !== undefined) return { repo: await this.open(entry), session };
     }
-    throw new TallyError(`no session ${sessionId}; open one with session_open${unread.length === 0 ? "" : ` (the sessions of ${unread.join(", ")} could not be read)`}`);
+    for (const entry of await this.entries()) {
+      const ended = await endedIn({ stateDir: stateDirOf(this.home, entry.name) }, sessionId);
+      if (ended !== undefined) throw new TallyError(ended);
+    }
+    throw unknownSession(sessionId, unread.length === 0 ? "" : ` (the sessions of ${unread.join(", ")} could not be read)`);
   }
 
   problem(name: string): string | undefined {

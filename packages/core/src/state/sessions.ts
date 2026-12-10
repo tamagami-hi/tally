@@ -5,6 +5,7 @@ import { TallyError } from "../errors.ts";
 import { currentBranch, worktrees } from "../git/refs.ts";
 import { statePath, worktreeOf } from "../land/paths.ts";
 import type { Repo } from "../store/records.ts";
+import { noSession } from "./ended.ts";
 import { StateFile } from "./file.ts";
 import { TRIALS_DIR } from "../trials/file.ts";
 
@@ -72,13 +73,20 @@ export async function openSession(repo: Repo, input: OpenInput, now = new Date()
   return session;
 }
 
+class NotOpen extends TallyError {}
+
 export async function getSession(repo: Repo, id: string, now = new Date()): Promise<Session> {
-  return sessionsFile(repo).update((state) => {
-    const found = state.sessions.find((s) => s.id === id);
-    if (found === undefined) throw new TallyError(`no session ${id}; open one with session_open`);
-    const touched = { ...found, lastSeenAt: now.toISOString() };
-    return { value: { sessions: state.sessions.map((s) => (s.id === id ? touched : s)) }, result: touched };
-  });
+  try {
+    return await sessionsFile(repo).update((state) => {
+      const found = state.sessions.find((s) => s.id === id);
+      if (found === undefined) throw new NotOpen(id);
+      const touched = { ...found, lastSeenAt: now.toISOString() };
+      return { value: { sessions: state.sessions.map((s) => (s.id === id ? touched : s)) }, result: touched };
+    });
+  } catch (error: unknown) {
+    if (error instanceof NotOpen) throw await noSession(repo, id);
+    throw error;
+  }
 }
 
 export async function markSeen(repo: Repo, id: string, now = new Date()): Promise<Session | undefined> {

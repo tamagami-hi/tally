@@ -56,6 +56,19 @@ describe("the latest refusal in the count of calls", () => {
     expect(ranked?.lastRefused).toEqual(kept);
   });
 
+  test("masks the session id in the refusal of a call on a session that was closed", async () => {
+    const { usage, call, open, trees } = await counting();
+    const data = await open(trees["data"]!, "a");
+    await call("session_close", { sessionId: data });
+
+    const refused = await call("task_claim", { sessionId: data, milestone: "B2", task: "4 manifest" });
+    const kept = usage.snapshot().tools["task_claim"]?.lastRefused;
+
+    expect(JSON.stringify(refused.content)).toContain(`session ${data} (a on data) was closed at `);
+    expect(kept?.text).toMatch(/^session <session> \(a on data\) was closed at \d{4}-\d\d-\d\d \d\d:\d\d UTC; open a new one with session_open$/);
+    expect(kept?.text).not.toContain(data);
+  });
+
   test("keeps the refusal's words unchanged when the call gave a one-letter argument", async () => {
     const { usage, call, tree } = await landingCounted();
     const builder = (await call("session_open", { worktree: tree, agent: "a" })).structuredContent?.["id"] as string;

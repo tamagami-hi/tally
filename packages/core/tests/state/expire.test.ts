@@ -72,7 +72,7 @@ describe("sessions that go quiet", () => {
 
     await expireSessions(repo, after(5 * HOUR));
 
-    await expect(getSession(repo, session.id)).rejects.toThrow(`no session ${session.id}; open one with session_open`);
+    await expect(getSession(repo, session.id)).rejects.toThrow(`session ${session.id} (claude on data) expired at ${after(5 * HOUR).toISOString().slice(0, 16).replace("T", " ")} UTC after 300 idle minutes; open a new one with session_open`);
   });
 
   test("closes as session_close does: in batch mode the last session to go commits the records that wait", async () => {

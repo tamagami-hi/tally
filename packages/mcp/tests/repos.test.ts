@@ -190,7 +190,7 @@ describe("a tool that carries a session", () => {
     const refused = await call("ledger_check", { sessionId: session });
 
     expect(refused.isError).toBe(true);
-    expect(refused.text).toBe(`no session ${session}; open one with session_open`);
+    expect(refused.text).toMatch(new RegExp(`^session ${session} \\(claude on data\\) was closed at \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d UTC; open a new one with session_open$`));
   });
 
   test("is refused for a session nobody opened", async () => {

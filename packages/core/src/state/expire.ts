@@ -22,14 +22,15 @@ async function alreadyLogged(repo: Repo, session: Session): Promise<boolean> {
   return events.some((event) => event.session === session.id && event.verb === EXPIRED_VERB);
 }
 
+const idleMinutes = (session: Session, now: Date): number => Math.floor((now.getTime() - Date.parse(session.lastSeenAt)) / MS_PER_MINUTE);
+
 const unlogged = (session: Session, reason: string): string => `${session.agent}'s session on track ${session.track} was ended as idle, but its expiry was not logged: ${reason}`;
 
 async function logExpiry(repo: Repo, session: Session, now: Date): Promise<string | undefined> {
   if (!keepsContextAsRecords(repo.config)) return undefined;
   try {
     if (await alreadyLogged(repo, session)) return undefined;
-    const idle = Math.floor((now.getTime() - Date.parse(session.lastSeenAt)) / MS_PER_MINUTE);
-    await logActivity(repo, { session: session.id, track: session.track, agent: session.agent, verb: EXPIRED_VERB, target: `idle ${idle} min` }, now);
+    await logActivity(repo, { session: session.id, track: session.track, agent: session.agent, verb: EXPIRED_VERB, target: `idle ${idleMinutes(session, now)} min` }, now);
     return undefined;
   } catch (error: unknown) {
     return unlogged(session, messageOf(error));
@@ -47,7 +48,7 @@ export async function closeIdleSessions(repo: Repo, now = new Date()): Promise<I
     const landing = (await queueFile(repo).read()).tickets.some((ticket) => ticket.sessionId === id && isActive(ticket));
     if (landing) continue;
     const problem = await logExpiry(repo, still, now);
-    closed.push((await endSession(repo, id, now)).session);
+    closed.push((await endSession(repo, id, now, { why: "expired", idleMinutes: idleMinutes(still, now) })).session);
     if (problem !== undefined) problems.push(problem);
   }
   return { closed, problems };
