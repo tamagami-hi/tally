@@ -6,7 +6,8 @@ import { assertCurrent, type Repo } from "../store/records.ts";
 import { readJson, writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { commitRecords } from "./commit.ts";
-import { FIELD_NAMES, buildlogFields, fieldBlocks, fieldsOf, type FieldsInput } from "./buildlog-fields.ts";
+import { amendedEntry, type AmendInput } from "./buildlog-amend.ts";
+import { FIELD_NAMES, buildlogFields, fieldBlocks, fieldsOf } from "./buildlog-fields.ts";
 import { blob } from "./sections.ts";
 import type { Exact } from "../schema/kept.ts";
 import { refuseArchived } from "./still-planned.ts";
@@ -104,24 +105,42 @@ export async function importBuildlog(repo: Repo, file: string, group: string): P
   return { entries: parsed.entries.length, commit };
 }
 
-export interface AppendInput extends FieldsInput {
-  group: string;
-  milestone: string;
-  title: string;
-  date: string;
-  markdown?: string;
-  commits?: readonly string[];
+export interface AppendInput extends AmendInput {
+  amend?: boolean | undefined;
 }
 
-export async function appendBuildlog(repo: Repo, input: AppendInput): Promise<{ entry: BuildlogEntry; commit: string | null }> {
-  if (!DATE.test(input.date)) throw new TallyError(`the date must be YYYY-MM-DD, not '${input.date}'`);
+type Appended = { entry: BuildlogEntry; commit: string | null };
+
+const isSection = (input: Pick<AppendInput, "group" | "milestone">) => (entry: BuildlogEntry): boolean => entry.group === input.group && entry.milestone === input.milestone;
+
+function assertDate(date: string | undefined): void {
+  if (date !== undefined && !DATE.test(date)) throw new TallyError(`the date must be YYYY-MM-DD, not '${date}'`);
+}
+
+async function amendBuildlog(repo: Repo, input: AppendInput): Promise<Appended> {
+  assertDate(input.date);
+  const entry = await update(repo, async (current) => {
+    await refuseArchived(repo, input.milestone);
+    const held = current.entries.find(isSection(input));
+    if (held === undefined) throw new TallyError(`${input.group}'s build log has no section for ${input.milestone} to amend; leave amend out to add one`);
+    const amended = amendedEntry(held, input);
+    return { file: { ...current, entries: current.entries.map((one) => (one === held ? amended : one)) }, result: amended };
+  });
+  return { entry, commit: await commitRecords(repo, `${input.group} build log: ${input.milestone} amended`) };
+}
+
+export async function appendBuildlog(repo: Repo, input: AppendInput): Promise<Appended> {
+  if (input.amend === true) return amendBuildlog(repo, input);
+  const { title, date } = input;
+  if (title === undefined || date === undefined) throw new TallyError("a new section needs a title and a date; with amend: true they may be left out");
+  assertDate(date);
   const markdown = blob((input.markdown ?? "").split("\n"));
   const fields = fieldsOf(input);
   if (markdown === "" && Object.keys(fields).length === 0) throw new TallyError(NEEDS_BODY);
-  const entry: BuildlogEntry = { group: input.group, milestone: input.milestone, title: input.title, date: input.date, markdown, commits: [...(input.commits ?? [])], ...fields };
+  const entry: BuildlogEntry = { group: input.group, milestone: input.milestone, title, date, markdown, commits: [...(input.commits ?? [])], ...fields };
   await update(repo, async (current) => {
     await refuseArchived(repo, input.milestone);
-    if (current.entries.some((e) => e.group === input.group && e.milestone === input.milestone)) throw new TallyError(`${input.group}'s build log already has a section for ${input.milestone}`);
+    if (current.entries.some(isSection(input))) throw new TallyError(`${input.group}'s build log already has a section for ${input.milestone}; give amend: true to add to it`);
     return { file: { ...current, entries: [...current.entries, entry] }, result: undefined };
   });
   const commit = await commitRecords(repo, `${input.group} build log: ${input.milestone}`);
