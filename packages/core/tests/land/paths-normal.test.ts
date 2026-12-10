@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { checkTrackPaths } from "../../src/land/checks.ts";
 import { matchesPath } from "../../src/land/path-checks.ts";
-import { isUnder, normalPath } from "../../src/land/paths.ts";
+import { isUnder, namedFile, normalPath } from "../../src/land/paths.ts";
 
 describe("a path's normal form", () => {
   test("has no surrounding spaces, no leading ./ and no trailing /", () => {
@@ -25,7 +25,7 @@ describe("a file under a track's paths", () => {
     expect(isUnder(["web/"], "web/src/x.ts")).toBe(true);
     expect(isUnder(["./web"], "web/src/x.ts")).toBe(true);
     expect(isUnder(["web"], "web/src/x.ts")).toBe(true);
-    expect(isUnder(["web"], "./web/src/x.ts")).toBe(true);
+    expect(isUnder(["web"], namedFile("./web/src/x.ts"))).toBe(true);
     expect(isUnder(["web/src/x.ts"], "web/src/x.ts")).toBe(true);
   });
 

@@ -29,6 +29,16 @@ async function owed(root: string, tracked: Awaited<ReturnType<typeof makeTracked
 }
 
 describe("which commits on main the ledger still owes", () => {
+  test("a commit that changes only a file under a folder named ' docs' is not passed over as records only", async () => {
+    const tracked = await makeTracked();
+    const beside = await commit(tracked.root, [" docs/records/x.json"], "chore: beside the records");
+
+    const found = await owed(tracked.root, tracked);
+
+    expect(found.passed).toEqual([]);
+    expect(found.missing.map((line) => line.split(" ")[0])).toEqual([beside]);
+  });
+
   test("a commit with another subject that changes only a log file is passed over, as records only", async () => {
     const tracked = await makeTracked();
     const swept = await commit(tracked.root, [LOG_FILE], "chore(main): update working tree");

@@ -36,9 +36,10 @@ export function normalPath(path: string): string {
   return stripped === HERE ? "" : stripped;
 }
 
+export const namedFile = (file: string): string => file.replace(LEADING_HERE, "");
+
 export function isUnder(paths: readonly string[], file: string): boolean {
-  const name = normalPath(file);
-  return paths.map(normalPath).some((path) => path === "" || name === path || name.startsWith(`${path}/`));
+  return paths.map(normalPath).some((path) => path === "" || file === path || file.startsWith(`${path}/`));
 }
 
 export function isDocumentation(path: string, config: Config): boolean {
