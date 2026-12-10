@@ -33,4 +33,17 @@ describe("the build log through the tools", () => {
     expect(Object.keys(appended.structured["entry"] as object)).toEqual(["group", "milestone", "title", "date", "markdown", "commits"]);
     expect(refused).toMatchObject({ isError: true, text: "a build log entry needs a body: its markdown, or one of built, verified, decided, corrected and open" });
   });
+
+  test("buildlog_append with amend adds to the section, with no title or date, and the section holds the added commit", async () => {
+    const { repo, call, sessionId } = await serving();
+    await call("buildlog_append", { sessionId, ...section, built: "the store", commits: ["abc1234"] });
+
+    const amended = await call("buildlog_append", { sessionId, group: "data", milestone: "B2", amend: true, commits: ["abc1234", "def5678"], decided: ["keys are ids"] });
+    const again = await call("buildlog_append", { sessionId, ...section, built: "more" });
+
+    expect(amended.isError).toBe(false);
+    expect(amended.structured["entry"]).toEqual({ ...section, markdown: "", commits: ["abc1234", "def5678"], built: "the store", decided: ["keys are ids"] });
+    expect((await readBuildlog(repo)).entries).toHaveLength(1);
+    expect(again).toMatchObject({ isError: true, text: "data's build log already has a section for B2; give amend: true to add to it" });
+  });
 });

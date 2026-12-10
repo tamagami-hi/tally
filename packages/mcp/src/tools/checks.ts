@@ -21,13 +21,14 @@ export function registerCheckTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "buildlog_append",
     {
-      description: "Add a dated section to a group's build log: what was built, verified, decided and corrected; one section per milestone and group. Give it as fields (`built`, `verified`, `decided`, `corrected`, `open`), as Markdown (`markdown`), or both.",
+      description: "Add a dated section to a group's build log: what was built, verified, decided and corrected; one section per milestone and group, which `amend` adds to. Give it as fields (`built`, `verified`, `decided`, `corrected`, `open`), as Markdown (`markdown`), or both.",
       inputSchema: {
         sessionId: z.string(),
         group: z.string(),
         milestone: z.string(),
-        title: z.string(),
-        date: z.string(),
+        title: z.string().optional(),
+        date: z.string().optional(),
+        amend: z.boolean().optional(),
         markdown: z.string().optional(),
         commits: z.array(z.string()).optional(),
         built: z.string().optional().describe("what was built, in a sentence or two"),

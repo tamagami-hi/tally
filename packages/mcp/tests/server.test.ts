@@ -376,7 +376,7 @@ describe("the tally MCP server", () => {
     expect((await call("checks_fingerprint")).structured).toEqual({ record: atMain, main: atMain, stands: true });
     const appended = await call("buildlog_append", { sessionId: data, group: "data", milestone: "B2", title: "The store", date: "2026-11-05", markdown: "Built." });
     expect(appended.structured).toMatchObject({ entry: { milestone: "B2", markdown: "Built." } });
-    expect((await call("buildlog_append", { sessionId: data, group: "data", milestone: "B2", title: "x", date: "2026-11-05", markdown: "x" })).text).toBe("data's build log already has a section for B2");
+    expect((await call("buildlog_append", { sessionId: data, group: "data", milestone: "B2", title: "x", date: "2026-11-05", markdown: "x" })).text).toBe("data's build log already has a section for B2; give amend: true to add to it");
     await writeFile(join(root, "CLAUDE.md"), "# C\n\n<!-- tally:standing -->\nold\n<!-- /tally:standing -->\n");
     const peek = await call("views_claude", { sessionId: data });
     expect(peek.structured).toMatchObject({ changed: true });
