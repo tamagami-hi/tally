@@ -1412,7 +1412,7 @@ Built from the plan of 2026-12-10 (`docs/plans/2026-12-10-2250-track-paths-revie
 
 On the way: `clears` added 144 characters to the whole list, the reviewer's and the list where none runs; the three parameter texts of Part C 24 to the whole list, 10 to the builder's and 14 to the reviewer's; `amend` with its optional title and date 159 to the whole list and the list where none runs. A sentence naming the path guard in `land_start`'s description was tried and taken out: it took the ten descriptions that were longest in 0.6.1 past their 5,700 characters. The protocols are 1,201 (builder) and 887 (reviewer) characters, within 1,500.
 
-**The suite:** 2,488 tests passed and one gated check in 360 files (2,412 in 350 at 0.10.1). Each part's tests were seen failing on their assertions first, or, for a control, passing before and after.
+**The suite:** 2,488 tests passed and one gated check in 360 files (2,412 in 350 at 0.10.1). Each part's tests were seen failing on their assertions first, or, for a control, passing before and after. In the built image the private end-to-end driver passed 148 steps (141 at 0.10.1): among them a track opened with `src/` lands a named file under it and is stored as `src`, a commit on its branch outside its paths refuses a landing with no files and names the file, a `land` review with `clears` leaves no task open in `review_list`, `evidence_record` from a lane's session takes a log under the main checkout's `.temp/ci/`, a call on a closed session is told it was closed, and an amended build log section holds the added commit once.
 
 ### 29.8 The surface
 
