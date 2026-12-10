@@ -1,6 +1,6 @@
 import { join, relative } from "node:path";
 import { z } from "zod";
-import { git } from "../git/run.ts";
+import { changedPaths, statusEntries } from "../git/status.ts";
 import { statePath } from "../land/paths.ts";
 import { turnInProgress } from "../land/queue.ts";
 import { StateFile } from "../state/file.ts";
@@ -25,8 +25,7 @@ const takenMark = (repo: Repo, sessionId: string): Promise<boolean> =>
   committedFile(repo).update((state) => ({ value: { sessions: state.sessions.filter((id) => id !== sessionId) }, result: state.sessions.includes(sessionId) }));
 
 async function waitingPaths(repo: Repo): Promise<string[]> {
-  const status = await git(repo.root, ["status", "--porcelain=v1", "--untracked-files=all", "--", repo.config.records.dir]);
-  return status.stdout.split("\n").filter((line) => line !== "").map((line) => line.slice(3));
+  return changedPaths(await statusEntries(repo.root, ["--", repo.config.records.dir]));
 }
 
 async function logLinesOnly(repo: Repo): Promise<string | null> {

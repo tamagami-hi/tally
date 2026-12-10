@@ -79,8 +79,8 @@ export async function commitHeld(repo: Repo, subject: Subject, body?: string, di
   const { config, root } = repo;
   const added = await untilIndexFree(root, ["add", ...recordsOnly(dir)]);
   if (added.code !== 0) throw new TallyError(`git add -- ${dir} failed in ${root}:\n${added.stderr.trim()}`);
-  const staged = await git(root, ["diff", "--cached", "--name-only", "--", dir]);
-  const files = staged.stdout.split("\n").filter((line) => line !== "").length;
+  const staged = await git(root, ["diff", "--cached", "--name-only", "-z", "--", dir]);
+  const files = staged.stdout.split("\0").filter((name) => name !== "").length;
   if (files === 0) return NOTHING;
   const head = await gitMust(root, ["rev-parse", "--short=7", "HEAD"]);
   const fitted = fittedSubject(config.records.commitPrefix, subject(files, head));

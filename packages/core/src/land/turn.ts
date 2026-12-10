@@ -84,7 +84,7 @@ async function rebased(repo: Repo, checkout: string, track: string, tip: string)
 
 async function refuseRecordChanges(repo: Repo, checkout: string, base: string, top: string): Promise<void> {
   const folder = `${repo.config.records.dir}/`;
-  const touched = (await gitMust(checkout, ["diff", "--name-only", `${base}..${top}`])).split("\n").filter((file) => file.startsWith(folder));
+  const touched = (await filesChanged(checkout, `${base}..${top}`)).filter((file) => file.startsWith(folder));
   if (touched.length > 0) throw new TallyError(`a landing may not change ${folder} (${touched.join(", ")}); records change through the tools`);
 }
 

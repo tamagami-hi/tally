@@ -24,6 +24,8 @@ export function checkArguments(options: LandOptions, config: Config): void {
   }
 }
 
+const namesOf = (out: string): string[] => out.split("\0").filter((name) => name !== "");
+
 export interface Brought {
   files: readonly string[];
   committed: readonly string[];
@@ -49,16 +51,16 @@ export function checkTrackPaths(track: Track, brought: Brought, rebased = false)
 
 export async function checkWorktree(tree: string, branch: string, options: LandOptions, config: Config): Promise<void> {
   if ((await currentBranch(tree)) !== branch) throw new TallyError("worktree is not on its track branch");
-  const staged = (await gitMust(tree, ["diff", "--cached", "--name-only"])).split("\n").filter((l) => l.length > 0);
+  const staged = namesOf(await gitMust(tree, ["diff", "--cached", "--name-only", "-z"]));
   if (staged.some((name) => !options.files.includes(name))) throw new TallyError("unrelated staged files; left untouched");
   if (options.messageFile === undefined && (await porcelain(tree)).length > 0) {
     throw new TallyError("commit the task with --message and explicit files");
   }
   if (options.verifiedCode !== undefined) {
     const working = [
-      ...(await gitMust(tree, ["diff", "HEAD", "--name-only"])).split("\n"),
-      ...(await gitMust(tree, ["ls-files", "--others", "--exclude-standard"])).split("\n"),
-    ].filter((l) => l.length > 0);
+      ...namesOf(await gitMust(tree, ["diff", "HEAD", "--name-only", "-z"])),
+      ...namesOf(await gitMust(tree, ["ls-files", "--others", "--exclude-standard", "-z"])),
+    ];
     if (working.some((name) => !isDocumentation(name, config))) {
       throw new TallyError("uncommitted code cannot reuse verification; task preserved");
     }
