@@ -28,6 +28,12 @@ describe("milestone_edit with delivers", () => {
     expect(() => editMilestone(ledger(), { milestone: "M2", drop: [{ id: "csv", why: "no" }], delivers: [{ id: "csv", what: "again" }] }, BY, AT)).toThrow("M2: csv is in both drop and delivers; give it in one");
   });
 
+  test("refuses delivers on a built milestone", () => {
+    const built = { ...ledger(), milestones: ledger().milestones.map((one) => ({ ...one, built: "2026-12-01" })) };
+
+    expect(() => editMilestone(built, { milestone: "M2", delivers: [{ id: "json", what: "the JSON reader" }] }, BY, AT)).toThrow("M2 is already built");
+  });
+
   test("applies drop and delivers in one call", () => {
     const { ledger: edited, message } = editMilestone(ledger([{ id: "csv", what: "the CSV reader" }, { id: "tsv", what: "the TSV reader" }]), { milestone: "M2", drop: [{ id: "tsv", why: "folded into csv" }], delivers: [{ id: "json", what: "the JSON reader" }] }, BY, AT);
 
