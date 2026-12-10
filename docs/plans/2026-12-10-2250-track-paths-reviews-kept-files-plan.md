@@ -149,3 +149,41 @@ A run's log, a review's report and a manual check's attachment are accepted from
 ## 10. What only the operator orders
 
 The fast-forward of `main`, the recreate of the service, a push, a tag, and the rebuild of the main checkout's host build.
+
+## 11. Release 0.12.0: the second trim (added 2026-12-11)
+
+On 2026-12-11 the operator asked for a trim of the tool list by the count of calls, and left the choice of what goes to the planner. It builds after 0.11.0 and its fix round, as its own small release.
+
+### What the count says
+
+Read from the running service on 2026-12-11: 5,794 calls in the 19 days from 2026-11-21, 62 of the 73 tools that 0.11.0 lists called, 11 never (10,729 characters of the list). Most calls came from one repository; the second was between cycles and two have not started.
+
+### The rule
+
+A tool leaves the list when another door that is in use does the same thing, or when it folds into a tool that stays. A tool that is the only door to something a repository was promised stays, called or not. A wrong removal stops a session's work until the next release; a wrong keep costs one entry in a list that the clients in use load on demand.
+
+### What goes
+
+- **`checks_set` leaves the list.** One call in 19 days, and the largest entry in the list (2,475 characters). The command line's `tally checks set --file F` writes the same record, and it is the door the first tracked repository's scripts use. The core function, the verb and their tests stay; `checks_fingerprint` stays.
+- **`milestone_deliver` folds into `milestone_edit`.** Never called. `milestone_edit` already drops deliverables; it gains `delivers`, which adds them, with the same checks and the same answer.
+- **The whole list's limit comes down from 77,000 to 75,000 characters.**
+
+### Never called, and kept
+
+| Tools | Why they stay |
+|---|---|
+| `phase_close` | Phases are in use, and the one open has not ended. It is also what commits the records where they wait for the phase. |
+| `rulebook_adopt`, `rule_tailor`, `project_set` | The only way to set a repository up or to change a rule, written on the operator's word and logged. Two listed repositories have not started. |
+| `context_put`, `context_retire` | The only way to write what `context_pack`, the briefs and `covering` read; the reviewer's protocol names `context_put`. |
+| `covering` | Named in both role protocols. The first tracked repository could not use a role address before 0.10.0, which the service did not run during the count. |
+| `trial_start`, `trial_end` | The second tracked repository planned them for its next cycle, which has not run. |
+| `milestone_remove` | The one repair for a milestone added by mistake. |
+
+### Called little, and kept
+
+`checks_fingerprint` (4 calls) and `views_claude` (10) each have a command-line verb, and each was called over MCP this month, so a session's habit depends on them. `note_reply` (1), `context_get` (1), `task_unwait` (2), `deferred_list` (2), `cycle_close` (2) and `phase_add` (2) are each the only tool for what they do.
+
+### What the operator should know
+
+- A session that calls `checks_set` or `milestone_deliver` after the recreate gets the protocol's error for an unknown tool. `checks_set` was called once, on 2026-11-23.
+- The next candidates, if a harder cut is wanted: the trial pair once the second repository's cycle has run without them, and the three setup tools if they get a command-line verb that is logged as the tools are.
