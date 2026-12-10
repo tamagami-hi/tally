@@ -186,7 +186,7 @@ describe("a landing in a clean checkout", () => {
     await edit(f.tree, "ui/page.tsx");
     await edit(f.tree, "src/new.rs");
 
-    await expect(landTrack(own, { track: "data", files: ["src/new.rs"], messageFile: f.message }, f.deps)).rejects.toThrow("data lands only ui: src/new.rs is outside them");
+    await expect(landTrack(own, { track: "data", files: ["src/new.rs"], messageFile: f.message }, f.deps)).rejects.toThrow("data lands only ui, and this landing brings files outside them: named in files: src/new.rs; track_edit with addPaths widens a track");
     await landTrack(own, { track: "data", files: ["ui/page.tsx"], messageFile: f.message }, f.deps);
 
     expect(await sh(f.root, ["log", "-1", "--format=%s", "main"])).toBe("feat(data): the task");

@@ -9,6 +9,7 @@ import { LockBusy, withLock } from "../store/lock.ts";
 import type { Repo } from "../store/records.ts";
 import { openLandingCheckout } from "./checkout.ts";
 import { undoCommit } from "./clean.ts";
+import { checkTrackPaths } from "./checks.ts";
 import { landScript } from "./land-script.ts";
 import { CHECKS_PASSED, checkCheckout, checkOnMain, filesChanged } from "./operator.ts";
 import { turnPlan } from "./path-checks.ts";
@@ -112,7 +113,9 @@ async function prepare(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket> {
     const top = await rebased(repo, checkout, track.name, made.tip);
     const commits = (await gitMust(checkout, ["rev-list", "--reverse", `${base}..${top}`])).split("\n").filter((line) => line !== "");
     await refuseRecordChanges(repo, checkout, base, top);
-    await checkCheckout(repo, await filesChanged(root, `${base}..${top}`));
+    const changed = await filesChanged(root, `${base}..${top}`);
+    checkTrackPaths(track, { files: ticket.files, committed: changed });
+    await checkCheckout(repo, changed);
     if (ticket.verified !== undefined && commits.length > 0) return await landVerified(repo, ticket, made, checkout, top, commits, now);
     if (commits.length === 0) return ended(ticket, "landed", now, { committed: made, landed: { head: short(base), commits: [] }, note: "nothing new to land" });
     const plan = await turnPlan(repo, track, checkout, base, commits, ticket.check ?? "each");

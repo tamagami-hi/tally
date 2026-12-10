@@ -1,9 +1,9 @@
 import { isAbsolute } from "node:path";
-import { TallyError } from "../errors.ts";
+import { TallyError, namedList } from "../errors.ts";
 import { currentBranch, porcelain } from "../git/refs.ts";
 import { gitMust } from "../git/run.ts";
 import type { Config, Track } from "../schema/config.ts";
-import { isDocumentation, isUnder } from "./paths.ts";
+import { isDocumentation, isUnder, normalPath } from "./paths.ts";
 
 export interface LandOptions {
   track: string;
@@ -24,11 +24,24 @@ export function checkArguments(options: LandOptions, config: Config): void {
   }
 }
 
-export function checkTrackPaths(track: Track, files: readonly string[]): void {
-  const { name, paths } = track;
-  if (paths === undefined) return;
-  const outside = files.filter((file) => !isUnder(paths, file));
-  if (outside.length > 0) throw new TallyError(`${name} lands only ${paths.join(", ")}: ${outside.join(", ")} is outside them`);
+export interface Brought {
+  files: readonly string[];
+  committed: readonly string[];
+}
+
+export const WIDEN = "track_edit with addPaths widens a track, which an operator session or a session of its parent track does";
+
+const outsideOf = (paths: readonly string[], files: readonly string[]): string[] => [...new Set(files.map(normalPath))].filter((file) => !isUnder(paths, file));
+
+export function checkTrackPaths(track: Track, brought: Brought): void {
+  const { name, branch, paths = [] } = track;
+  if (paths.length === 0) return;
+  const named = outsideOf(paths, brought.files);
+  const given = new Set(brought.files.map(normalPath));
+  const committed = outsideOf(paths, brought.committed).filter((file) => !given.has(file));
+  if (named.length === 0 && committed.length === 0) return;
+  const where = [...(named.length === 0 ? [] : [`named in files: ${namedList(named)}`]), ...(committed.length === 0 ? [] : [`already committed on ${branch}: ${namedList(committed)}`])];
+  throw new TallyError(`${name} lands only ${paths.map(normalPath).join(", ")}, and this landing brings files outside them: ${where.join("; ")}; ${WIDEN}`);
 }
 
 export async function checkWorktree(tree: string, branch: string, options: LandOptions, config: Config): Promise<void> {

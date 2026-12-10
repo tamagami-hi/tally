@@ -117,7 +117,8 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
   for (const name of input.files) {
     if (isAbsolute(name) || name.split("/").includes("..")) throw new TallyError(`file must be relative to the worktree: ${name}`);
   }
-  checkTrackPaths(track, input.files);
+  const committed = await branchChanges(repo, track.branch);
+  checkTrackPaths(track, { files: input.files, committed });
   if (input.verified !== undefined && input.files.some((name) => !isDocumentation(name, repo.config))) throw new TallyError("--verified-code is only for documentation/evidence on already checked code");
   if (input.check === "tip" && repo.config.commands.landing?.tip === "never") throw new TallyError("this repository checks each commit alone (commands.landing.tip is never), so a landing cannot ask to check its tip only");
   if (input.check === "tip" && input.target === undefined) throw new TallyError("a landing that checks its tip only is recorded on a task: give the landing its milestone and task");
@@ -125,7 +126,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
   if (deferred.length > 0 && input.target === undefined) throw new TallyError("deferred parts are recorded on a task: give the landing its milestone and task");
   assertDeferred(deferred);
   await assertMayPark(repo, session, deferred);
-  await checkCheckout(repo, [...input.files, ...(await branchChanges(repo, track.branch))]);
+  await checkCheckout(repo, [...input.files, ...committed]);
   const note = input.target === undefined ? undefined : reviewNote(await reviewsWhenRequired(repo), repo.config.reviews, input.target.milestone, input.target.task);
   const ticket: Ticket = {
     id: randomUUID().slice(0, TICKET_LENGTH),

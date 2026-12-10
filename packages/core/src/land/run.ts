@@ -112,10 +112,11 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
   const { config, root } = repo;
   checkArguments(options, config);
   const track = trackOf(config, options.track);
-  checkTrackPaths(track, options.files);
   const tree = worktreeOf(repo, track);
   return withLock(statePath(repo, "locks", "landing.lock"), async () => {
-    await checkCheckout(repo, [...options.files, ...(await branchChanges(repo, track.branch))]);
+    const committed = await branchChanges(repo, track.branch);
+    checkTrackPaths(track, { files: options.files, committed });
+    await checkCheckout(repo, [...options.files, ...committed]);
     await checkWorktree(tree, track.branch, options, config);
     if (options.verifiedCode !== undefined && (await fingerprint(root, config)) !== options.verifiedCode) {
       throw new TallyError("main code differs from the verification; task preserved, recheck changed code");

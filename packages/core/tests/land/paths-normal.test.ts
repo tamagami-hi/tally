@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { checkTrackPaths } from "../../src/land/checks.ts";
 import { matchesPath } from "../../src/land/path-checks.ts";
 import { isUnder, normalPath } from "../../src/land/paths.ts";
 
@@ -47,5 +48,15 @@ describe("a check's path, read the same way", () => {
     expect(matchesPath(".", "src/a.ts")).toBe(true);
     expect(matchesPath("./web/*.ts", "web/a.ts")).toBe(true);
     expect(matchesPath("web/*.ts", "web/deep/a.ts")).toBe(false);
+  });
+});
+
+describe("a track with no paths", () => {
+  test("lands any file, whether its paths are left out or stored as an empty list", () => {
+    const track = { name: "web", worktree: ".temp/worktrees/web", branch: "track/web" };
+    const brought = { files: ["src/a.rs"], committed: ["lib/b.rs"] };
+
+    expect(() => checkTrackPaths(track, brought)).not.toThrow();
+    expect(() => checkTrackPaths({ ...track, paths: [] }, brought)).not.toThrow();
   });
 });

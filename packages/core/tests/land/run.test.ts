@@ -192,7 +192,7 @@ describe("a track with its own tests", () => {
     await edit(f.tree, "src/lib.rs");
     await edit(f.tree, "ui/page.tsx");
 
-    await expect(landTrack(ownTrack(f), { track: "data", files: ["ui/page.tsx", "src/lib.rs"], messageFile: f.message }, f.deps)).rejects.toThrow("data lands only ui, docs: src/lib.rs is outside them");
+    await expect(landTrack(ownTrack(f), { track: "data", files: ["ui/page.tsx", "src/lib.rs"], messageFile: f.message }, f.deps)).rejects.toThrow("data lands only ui, docs, and this landing brings files outside them: named in files: src/lib.rs; track_edit with addPaths widens a track");
     expect(f.ran).toEqual([]);
   });
 });

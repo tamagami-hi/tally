@@ -1,8 +1,12 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import type { Hono } from "hono";
 import { afterEach, describe, expect, test } from "vitest";
 import { addRepo } from "../../core/src/repos/list.ts";
 import { Repos } from "../../core/src/repos/repos.ts";
 import { tmpDir } from "../../core/tests/support/tmp.ts";
+import { commitOn } from "../../core/tests/support/landing.ts";
+import { sh } from "../../core/tests/support/repo.ts";
 import { makeTracked } from "../../core/tests/support/tracked.ts";
 import type { CliAnswer, CliRunner } from "../src/cli-api.ts";
 import { Hub } from "../src/hub.ts";
@@ -131,5 +135,19 @@ describe("the command line's endpoint", () => {
 
     expect(response.status).toBe(400);
     expect(await errorOf(response)).toContain("the request does not fit: argv");
+  });
+
+  test("a landing from the command line is refused for a commit on its branch outside the track's paths, and queues nothing", async () => {
+    const { app, root } = await fixture();
+    const config = join(root, "docs/records/config.json");
+    const read = JSON.parse(await readFile(config, "utf8")) as { tracks: { name: string }[] };
+    await writeFile(config, JSON.stringify({ ...read, tracks: read.tracks.map((one) => (one.name === "data" ? { ...one, paths: ["web/"] } : one)) }));
+    await sh(root, ["commit", "-q", "-am", "records: data lands web"]);
+    await commitOn(join(root, ".temp/worktrees/data"), "src/x.rs", "feat: outside");
+
+    const response = await post(app, "/api/cli/land", { cwd: root, track: "data", files: [] });
+
+    expect(response.status).toBe(400);
+    expect(await errorOf(response)).toContain("data lands only web, and this landing brings files outside them: already committed on track/data: src/x.rs");
   });
 });
