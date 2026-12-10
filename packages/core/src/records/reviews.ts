@@ -10,7 +10,7 @@ import { assertMayWrite, isOperator, type Session } from "../state/sessions.ts";
 import { readJson, writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { Records, assertCurrent, type Repo } from "../store/records.ts";
-import { assertClearsFit, clearedBy, clearingOf, type Cleared } from "./clears.ts";
+import { assertClearsFit, clearedBy, withClearedBy, type Cleared } from "./clears.ts";
 import { commitRecords } from "./commit.ts";
 import { keptFile, keptPlaces } from "./kept-file.ts";
 import { assertStillPlanned } from "./still-planned.ts";
@@ -68,8 +68,7 @@ export function reviewStateOf(reviews: readonly Review[], milestone: string, tas
   const latest = reviewsOf(reviews, milestone, task).at(-1);
   if (latest === undefined) return { state: "none" };
   if (NO_BLOCKING.includes(latest.verdict)) return { state: "clear", latest };
-  const clearing = clearingOf(reviews, latest);
-  return clearing === undefined ? { state: "open", latest } : { state: "clear", latest, clearedBy: clearing.id };
+  return latest.clearedBy === undefined ? { state: "open", latest } : { state: "clear", latest, clearedBy: latest.clearedBy };
 }
 
 const findings = (count: number): string => `${count} blocking finding${count === 1 ? "" : "s"}`;
@@ -161,7 +160,7 @@ export async function recordReview(repo: Repo, session: Session, input: ReviewIn
       ...(input.findings === undefined ? {} : { findings: { ...input.findings } }), summary: input.summary, ...(input.follows === undefined ? {} : { follows: input.follows }), ...(clears.length === 0 ? {} : { clears }),
       ...(kept === undefined ? {} : { report: kept }), by: { track: session.track, agent: session.agent }, at: now.toISOString(),
     };
-    const next = { ...file, nextId: file.nextId + 1, reviews: [...file.reviews, made] };
+    const next = { ...file, nextId: file.nextId + 1, reviews: [...withClearedBy(file.reviews, named, id), made] };
     await writeJsonAtomic(path, reviewsFileSchema.parse(next));
     return { review: made, reviews: next.reviews, cleared: named };
   });

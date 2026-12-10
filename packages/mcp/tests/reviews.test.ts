@@ -111,7 +111,7 @@ describe("ledger_check where reviews are required", () => {
 
     const recorded = await call("review_record", { sessionId: data, ...FIX, task: "5 transcoder", verdict: "land", blocking: 0, findings: {}, commit: head, clears: ["review-1"] });
     const open = await call("review_list", { state: "open" });
-    const clear = await call("review_list", { state: "clear", fields: ["id", "task"] });
+    const clear = await call("review_list", { state: "clear", fields: ["id", "task", "clearedBy"] });
 
     expect(recorded.structured).toMatchObject({ review: { id: "review-2", clears: ["review-1"] }, cleared: [{ review: "review-1", milestone: "B2", task: "done" }] });
     expect(open.structured).toEqual({ reviews: [], matched: 0, needing: { tasks: [], total: 0 } });

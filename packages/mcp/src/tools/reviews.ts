@@ -25,11 +25,6 @@ function statesOf(reviews: readonly Review[]): Map<string, TaskReviews> {
   }));
 }
 
-const clearedOf = (states: Map<string, TaskReviews>, review: Review): { clearedBy?: string } => {
-  const state = states.get(keyOf(review));
-  return state?.clearedBy === undefined || state.latest?.id !== review.id ? {} : { clearedBy: state.clearedBy };
-};
-
 export function registerReviewTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "review_record",
@@ -55,7 +50,7 @@ export function registerReviewTools(server: ToolHost, source: RepoSource): void 
       const fits = (one: { milestone: string; task: string; track: string }): boolean => (milestone === undefined || one.milestone === milestone) && (task === undefined || one.task === task) && (track === undefined || one.track === track);
       const states = statesOf(reviews);
       const found = reviews.filter(fits).filter((one) => state === undefined || states.get(keyOf(one))?.state === state);
-      const newest = [...found].reverse().slice(0, limit ?? DEFAULT_REVIEWS).map((one) => ({ ...pick({ ...one }, fields), ...clearedOf(states, one) }));
+      const newest = [...found].reverse().slice(0, limit ?? DEFAULT_REVIEWS).map((one) => pick({ ...one }, fields));
       const setting = repo.config.reviews;
       const needing = setting?.required === true ? needingReview(await new Records(repo).readLedger(), reviews, setting).filter(fits) : undefined;
       return ok({ reviews: newest, matched: found.length, ...(needing === undefined ? {} : { needing: { tasks: needing.slice(0, MOST_NAMED).map(named), total: needing.length } }) });

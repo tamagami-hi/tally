@@ -24,11 +24,6 @@ export function newestOf(reviews: readonly Review[], review: Pick<Review, "miles
   return reviews.filter((one) => one.milestone === review.milestone && one.task === review.task).at(-1);
 }
 
-export function clearingOf(reviews: readonly Review[], cleared: Review): Review | undefined {
-  const after = reviews.slice(reviews.indexOf(cleared) + 1);
-  return after.find((one) => one.verdict === "land" && (one.clears ?? []).includes(cleared.id));
-}
-
 export function assertClearsFit(verdict: ReviewVerdict, clears: readonly string[]): void {
   if (clears.length === 0) return;
   if (verdict !== "land") throw new TallyError(`only a land review clears another task's findings; this one is ${verdict}`);
@@ -36,7 +31,7 @@ export function assertClearsFit(verdict: ReviewVerdict, clears: readonly string[
 }
 
 function blockingNow(reviews: readonly Review[]): string {
-  const open = reviews.filter((one) => blocks(one) && newestOf(reviews, one) === one && clearingOf(reviews, one) === undefined);
+  const open = reviews.filter((one) => blocks(one) && newestOf(reviews, one) === one && one.clearedBy === undefined);
   return open.length === 0 ? "none" : namedList(open.map((one) => `${one.id} (${taskName(one)})`));
 }
 
@@ -64,9 +59,15 @@ export async function clearedBy(repo: Repo, reviews: readonly Review[], nextId: 
     const review = reviews.find((one) => one.id === id);
     if (review === undefined) throw await unknownReview(repo, reviews, nextId, id);
     if (!blocks(review)) throw new TallyError(`${id} does not block (its verdict is ${review.verdict}), so there is nothing to clear`);
+    if (review.clearedBy !== undefined) throw new TallyError(`${id} is already cleared by ${review.clearedBy}`);
     const newest = newestOf(reviews, review);
     if (newest !== review) throw new TallyError(`${id} is not the newest review of ${taskName(review)}; its newest is ${newest?.id ?? id}`);
     cleared.push({ review: id, milestone: review.milestone, task: review.task });
   }
   return cleared;
+}
+
+export function withClearedBy(reviews: readonly Review[], cleared: readonly Cleared[], by: string): Review[] {
+  const ids = new Set(cleared.map((one) => one.review));
+  return reviews.map((review) => (ids.has(review.id) ? { ...review, clearedBy: by } : review));
 }
