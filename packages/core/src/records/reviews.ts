@@ -12,7 +12,7 @@ import { withLock } from "../store/lock.ts";
 import { Records, assertCurrent, type Repo } from "../store/records.ts";
 import { assertClearsFit, clearedBy, clearingOf, type Cleared } from "./clears.ts";
 import { commitRecords } from "./commit.ts";
-import { keptFile, missingFile } from "./kept-file.ts";
+import { keptFile, keptPlaces } from "./kept-file.ts";
 import { assertStillPlanned } from "./still-planned.ts";
 
 export const MOST_REVIEWER = 120;
@@ -22,7 +22,6 @@ export const MOST_REVIEW_TEXT = 20_000;
 export const REVIEW_TEXTS = ".temp/tally/reviews";
 
 const NO_BLOCKING: readonly ReviewVerdict[] = ["land", "waived"];
-const SCRATCH = ".temp";
 
 export interface ReviewInput {
   milestone: string;
@@ -118,9 +117,7 @@ async function shortCommit(session: Session, commit: string): Promise<string> {
 
 async function reportOf(repo: Repo, session: Session, report: string | undefined): Promise<KeptFile | undefined> {
   if (report === undefined) return undefined;
-  const outside = (given: string): string => `the report must be inside the session's worktree or the repository's ${SCRATCH}/: ${given}`;
-  const scratch = join(repo.root, SCRATCH);
-  return (await keptFile(report, { base: session.worktree, folders: [session.worktree, scratch], outside, missing: missingFile("the report", session.worktree, scratch) })).file;
+  return (await keptFile(report, keptPlaces(repo.root, session.worktree, "the report"))).file;
 }
 
 function assertText(input: ReviewInput): void {

@@ -10,7 +10,7 @@ import { readJson, writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { assertMayWrite, type Session } from "../state/sessions.ts";
 import { commitRecords } from "./commit.ts";
-import { keptFile, missingFile } from "./kept-file.ts";
+import { keptFile, keptPlaces } from "./kept-file.ts";
 import { safeName } from "./handoffs.ts";
 import { assertStillPlanned } from "./still-planned.ts";
 import { totalsOf } from "./totals.ts";
@@ -96,12 +96,8 @@ export interface EvidenceInput {
   trial?: { name: string; head: string } | undefined;
 }
 
-const LOGS = ".temp/tally/logs";
-
 async function hashLog(repo: Repo, session: Session, logPath: string): Promise<{ log: RunRecord["log"]; text: string }> {
-  const outside = (given: string): string => `the log must be inside the session's worktree: ${given}`;
-  const logs = join(repo.root, LOGS);
-  const { file, content } = await keptFile(logPath, { base: session.worktree, folders: [session.worktree, logs], outside, missing: missingFile("the log", session.worktree, logs) });
+  const { file, content } = await keptFile(logPath, keptPlaces(repo.root, session.worktree, "the log"));
   return { log: file, text: content.toString("utf8") };
 }
 

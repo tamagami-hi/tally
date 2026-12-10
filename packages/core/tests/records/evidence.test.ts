@@ -22,7 +22,7 @@ describe("evidence records", () => {
     expect((await listEvidence(repo, "B2", "4 manifest")).map((r) => r.kind)).toEqual(["red"]);
     expect(await listEvidence(repo, "B2", "T9 store")).toEqual([]);
     await expect(recordEvidence(repo, data, ledger, { milestone: "B2", task: "T9 store", kind: "green", command: ["x"], cwd: ".", started: "", seconds: 0, exit: 0 })).rejects.toThrow(/may not write track engine/);
-    await expect(recordEvidence(repo, data, ledger, { milestone: "B2", task: "4 manifest", kind: "green", command: ["x"], cwd: ".", started: "", seconds: 0, exit: 0, logPath: "../outside.log" })).rejects.toThrow(/inside the session's worktree/);
+    await expect(recordEvidence(repo, data, ledger, { milestone: "B2", task: "4 manifest", kind: "green", command: ["x"], cwd: ".", started: "", seconds: 0, exit: 0, logPath: "../../../outside.log" })).rejects.toThrow(/inside the session's worktree, .*, or the main checkout's \.temp\//);
     await expect(recordEvidence(repo, data, ledger, { milestone: "B2", task: "nope", kind: "green", command: ["x"], cwd: ".", started: "", seconds: 0, exit: 0 })).rejects.toThrow("'nope' is not planned in B2");
   });
 

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { TallyError } from "../errors.ts";
 import type { KeptFile } from "../schema/kept.ts";
@@ -13,11 +13,19 @@ export interface Allowed {
   missing: (path: string, given: string) => string;
 }
 
-export function missingFile(what: string, base: string, elsewhere: string): (path: string, given: string) => string {
+const KEPT_SCRATCH = ".temp";
+
+function missingFile(what: string, base: string, scratch: string): (path: string, given: string) => string {
   return (path, given) => {
     const said = `${what} does not exist: ${path}`;
-    return isAbsolute(given) ? said : `${said}; a relative path is read against the session's worktree, ${base}; an absolute path under ${elsewhere} is accepted too`;
+    return isAbsolute(given) ? said : `${said}; a relative path is read against the session's worktree, ${base}; an absolute path under the main checkout's ${KEPT_SCRATCH}/, ${scratch}, is accepted too`;
   };
+}
+
+export function keptPlaces(root: string, worktree: string, what: string): Allowed {
+  const scratch = join(root, KEPT_SCRATCH);
+  const outside = (given: string): string => `${what} must be inside the session's worktree, ${worktree}, or the main checkout's ${KEPT_SCRATCH}/, ${scratch}: ${given}`;
+  return { base: worktree, folders: [worktree, scratch], outside, missing: missingFile(what, worktree, scratch) };
 }
 
 const within = (folder: string, path: string): boolean => !relative(folder, path).startsWith("..");

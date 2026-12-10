@@ -34,12 +34,12 @@ describe("evidence_manual", () => {
     expect((await listManual(repo, "A1")).map((one) => one.result).sort()).toEqual(["fail", "pass"]);
   });
 
-  test("refuses an attachment outside the repository's .temp/: a path that climbs, one elsewhere, and a link that points out", async () => {
+  test("refuses an attachment outside the session's worktree and the main checkout's .temp/: a path that climbs, one elsewhere, and a link that points out", async () => {
     const { repo, operator, root } = await withFile("shot.png");
     await symlink("/etc/hostname", join(root, ".temp", "shots", "out.png"));
 
-    for (const outside of ["../../../etc/hostname", "/etc/hostname", join(root, ".temp", "shots", "out.png"), join(root, "a.txt")]) {
-      await expect(recordManual(repo, operator, { ...CHECK, attachments: [outside] }, AT)).rejects.toThrow("an attachment must be a file under the repository's .temp/");
+    for (const outside of ["../../../etc/hostname", "/etc/hostname", join(root, ".temp", "shots", "out.png")]) {
+      await expect(recordManual(repo, operator, { ...CHECK, attachments: [outside] }, AT)).rejects.toThrow(`an attachment must be inside the session's worktree, ${root}, or the main checkout's .temp/, ${join(root, ".temp")}: `);
     }
     expect((await readManual(repo, "A1")).checks).toEqual([]);
   });

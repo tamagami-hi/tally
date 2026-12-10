@@ -11,13 +11,12 @@ import { commitRecords } from "./commit.ts";
 import { writableTrack } from "./evidence.ts";
 import { safeName } from "./handoffs.ts";
 import { assertStillPlanned } from "./still-planned.ts";
-import { hashedFile, missingFile } from "./kept-file.ts";
+import { hashedFile, keptPlaces } from "./kept-file.ts";
 
 export const MOST_STEPS = 30;
 export const MOST_ATTACHMENTS = 10;
 export const MOST_ATTACHMENT_MB = 200;
 export const MANUAL_DIR = "manual";
-const ATTACHMENTS_ROOT = ".temp";
 const MEBIBYTE = 1024 * 1024;
 
 export const manualResults = ["pass", "fail"] as const;
@@ -79,9 +78,7 @@ function assertShape(input: ManualInput): void {
 }
 
 async function attachmentsOf(repo: Repo, session: Session, given: readonly string[]): Promise<ManualCheck["attachments"]> {
-  const root = join(repo.root, ATTACHMENTS_ROOT);
-  const outside = (path: string): string => `an attachment must be a file under the repository's ${ATTACHMENTS_ROOT}/: ${path}`;
-  const allowed = { base: session.worktree, folders: [root], outside, missing: missingFile("the attachment", session.worktree, root) };
+  const allowed = keptPlaces(repo.root, session.worktree, "an attachment");
   const most = { bytes: MOST_ATTACHMENT_MB * MEBIBYTE, what: "an attachment" };
   const files = [];
   for (const path of given) files.push(await hashedFile(path, allowed, most));

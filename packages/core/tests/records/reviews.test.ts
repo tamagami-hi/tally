@@ -77,8 +77,8 @@ describe("a review that is refused", () => {
   });
 
   test("refuses a report outside the worktree and the repository's .temp/", async () => {
-    const { repo, data, head } = await reviewing();
+    const { repo, data, head, root, trees } = await reviewing();
 
-    await expect(recordReview(repo, data, { ...REVIEW, commit: head, report: "/etc/hostname" })).rejects.toThrow("the report must be inside the session's worktree or the repository's .temp/: /etc/hostname");
+    await expect(recordReview(repo, data, { ...REVIEW, commit: head, report: "/etc/hostname" })).rejects.toThrow(`the report must be inside the session's worktree, ${trees["data"]}, or the main checkout's .temp/, ${root}/.temp: /etc/hostname`);
   });
 });
