@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Records, TallyError, commitRecords, editMilestone, isOperator, removeMilestone } from "@tally/core";
+import { Records, TallyError, commitRecords, deliverableInputSchema, editMilestone, isOperator, removeMilestone } from "@tally/core";
 import { ok } from "../respond.ts";
 import { inSession, type RepoSource } from "../source.ts";
 import type { ToolHost } from "../decorate.ts";
@@ -10,13 +10,13 @@ export function registerMilestoneTools(server: ToolHost, source: RepoSource): vo
   server.registerTool(
     "milestone_edit",
     {
-      description: "Change a milestone (operator session): its name, its waits line, or drop deliverables so that ledger_check no longer lists them. A deliverable a landed task covers cannot be dropped.",
-      inputSchema: { sessionId: z.string(), milestone: z.string(), name: z.string().optional(), waits: z.string().nullable().optional(), drop: z.array(dropInput).min(1).optional() },
+      description: "Change a milestone (operator session): its name, its waits line, add deliverables (`delivers`, ids it lacks), or drop them so that ledger_check no longer lists them. A deliverable a landed task covers cannot be dropped.",
+      inputSchema: { sessionId: z.string(), milestone: z.string(), name: z.string().optional(), waits: z.string().nullable().optional(), delivers: z.array(deliverableInputSchema).min(1).optional(), drop: z.array(dropInput).min(1).optional() },
     },
-    ({ sessionId, milestone, name, waits, drop }) => inSession(source, sessionId, async (repo, session) => {
+    ({ sessionId, milestone, name, waits, delivers, drop }) => inSession(source, sessionId, async (repo, session) => {
       if (!isOperator(repo, session)) throw new TallyError("only an operator session edits a milestone; a track asks with question_add");
       const by = { track: session.track, agent: session.agent };
-      const message = await new Records(repo).update((ledger) => editMilestone(ledger, { milestone, name, waits, drop }, by, new Date().toISOString()));
+      const message = await new Records(repo).update((ledger) => editMilestone(ledger, { milestone, name, waits, drop, delivers }, by, new Date().toISOString()));
       return ok({ message, commit: await commitRecords(repo, message) });
     }),
   );

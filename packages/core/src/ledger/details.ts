@@ -28,7 +28,7 @@ function assertCovers(milestone: Milestone, covers: readonly string[]): void {
   const known = (milestone.delivers ?? []).map((one) => one.id);
   const unknown = covers.filter((id) => !known.includes(id));
   if (unknown.length === 0) return;
-  const delivered = known.length === 0 ? "nothing yet, add deliverables with milestone_deliver" : known.join(", ");
+  const delivered = known.length === 0 ? "nothing yet, add deliverables with milestone_edit and delivers" : known.join(", ");
   throw new TallyError(`${milestone.id} delivers no '${unknown.join("', '")}'; it delivers: ${delivered}`);
 }
 

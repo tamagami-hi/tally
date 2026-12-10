@@ -29,7 +29,7 @@ async function gapped() {
   const engine = await sessionOn(call, made.trees["engine"]!, "e");
   const operator = await sessionOn(call, made.root, "op");
   const landedAt = await commitOnMain(made.root, ["src/data/manifest.rs"], "feat(data): manifest");
-  await call("milestone_deliver", { sessionId: operator, milestone: "B2", delivers: [{ id: "manifest", what: "the manifest file" }, { id: "index", what: "the index" }] });
+  await call("milestone_edit", { sessionId: operator, milestone: "B2", delivers: [{ id: "manifest", what: "the manifest file" }, { id: "index", what: "the index" }] });
   await call("task_plan", { sessionId: data, milestone: "B2", tasks: [{ id: "4 manifest", covers: ["manifest"] }] });
   await call("task_land", { sessionId: data, milestone: "B2", task: "4 manifest", commit: landedAt, deferred: [{ what: "the docs" }, { what: "the cache", to: "B2:9 cache" }, { what: "the checksum", to: "B2:5 transcoder" }] });
   await call("task_wait", { sessionId: engine, milestone: "B2", task: "T9 store", what: "the grid", on: "B7:grid" });

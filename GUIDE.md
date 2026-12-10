@@ -274,7 +274,7 @@ With `commands.checks` in the config, a landing runs only the checks its changed
 
 ### 10.7 A ledger that shows its gaps
 
-- **What a milestone owes.** `milestone_add` takes `delivers: [{ id, what, paths? }]`, and `milestone_deliver` adds to a milestone that exists. Both are the operator's.
+- **What a milestone owes.** `milestone_add` takes `delivers: [{ id, what, paths? }]`, and `milestone_edit` with `delivers` adds to a milestone that exists (since 0.12.0; an id it already has is refused, and `drop` and `delivers` may be given together). Both are the operator's.
 - **What a task covers.** In `task_plan`, a task is its name or `{ id, brief?, paths?, covers? }`: what to do, the files it expects to touch, and the deliverables it covers.
 - **A wait on a task.** `task_wait` with `on: "MILESTONE:TASK"` waits on that task. The wait clears itself when the task lands, and the track that waited is told in its inbox.
 - **Landed in part.** `land_start` and `task_land` take `deferred: [{ what, to? }]`: the parts that didn't land, and the task that will finish each. The board shows the task as landed in part until those tasks land. A part can be parked instead (10.13).

@@ -73,7 +73,7 @@ describe("planning a task with its details", () => {
   test("refuses to cover what the milestone does not deliver, naming what it does", () => {
     expect(() => plan(base(), { milestone: "B2", track: "data", tasks: [{ id: "5", covers: ["manifest", "index", "docs"] }] })).toThrow("B2 delivers no 'index', 'docs'; it delivers: manifest");
     const owingNothing = { ...base(), milestones: [{ ...base().milestones[0]!, delivers: [] }] };
-    expect(() => plan(owingNothing, { milestone: "B2", track: "data", tasks: [{ id: "5", covers: ["x"] }] })).toThrow("B2 delivers no 'x'; it delivers: nothing yet, add deliverables with milestone_deliver");
+    expect(() => plan(owingNothing, { milestone: "B2", track: "data", tasks: [{ id: "5", covers: ["x"] }] })).toThrow("B2 delivers no 'x'; it delivers: nothing yet, add deliverables with milestone_edit and delivers");
   });
 
   test("a task already planned takes the details given for it, and keeps the ones not given", () => {

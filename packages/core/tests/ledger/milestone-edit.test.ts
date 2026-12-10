@@ -58,7 +58,7 @@ describe("editing a milestone", () => {
   });
 
   test("refuses an edit that changes nothing, and a milestone that does not exist", () => {
-    expect(() => editMilestone(LEDGER, { milestone: "B2" }, BY, AT)).toThrow("give name, waits or drop: nothing would change B2");
+    expect(() => editMilestone(LEDGER, { milestone: "B2" }, BY, AT)).toThrow("give name, waits, drop or delivers: nothing would change B2");
     expect(() => editMilestone(LEDGER, { milestone: "Z9", name: "x" }, BY, AT)).toThrow(/Z9/);
     expect(() => editMilestone(LEDGER, { milestone: "B2", name: "  " }, BY, AT)).toThrow("a milestone's name is a few words, not empty");
   });

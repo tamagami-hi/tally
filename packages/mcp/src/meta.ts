@@ -27,7 +27,6 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   board_get: read("Read the board"),
   ledger_check: read("Check the ledger"),
   milestone_add: add("Add a milestone"),
-  milestone_deliver: add("Add deliverables to a milestone"),
   milestone_edit: { ...add("Edit a milestone"), since: "0.7.0" },
   milestone_remove: { title: "Remove a milestone", effect: "remove", since: "0.7.0" },
   task_plan: add("Plan tasks"),

@@ -1,5 +1,6 @@
 import { TallyError } from "../errors.ts";
 import type { Deliverable, Ledger, Milestone } from "../schema/ledger.ts";
+import { distinctDeliverables } from "./details.ts";
 import { findMilestone, replaceMilestone } from "./items.ts";
 import type { Changed } from "./ops.ts";
 import { MAX_REASON, reasonOf } from "./remove.ts";
@@ -15,6 +16,7 @@ export interface MilestoneEdit {
   name?: string | undefined;
   waits?: string | null | undefined;
   drop?: readonly DropInput[] | undefined;
+  delivers?: readonly Deliverable[] | undefined;
 }
 
 export interface Author {
@@ -72,12 +74,21 @@ function droppedLine(delivers: readonly Deliverable[], drops: readonly DropInput
   return `dropped ${said.join(", ")}`;
 }
 
+function addedTo(milestone: Milestone, held: readonly Deliverable[] | undefined, drops: readonly DropInput[], added: readonly Deliverable[]): Deliverable[] | undefined {
+  if (added.length === 0) return held === undefined ? undefined : [...held];
+  if (milestone.built !== undefined) throw new TallyError(`${milestone.id} is already built`);
+  const both = added.find((one) => drops.some((drop) => drop.id === one.id));
+  if (both !== undefined) throw new TallyError(`${milestone.id}: ${both.id} is in both drop and delivers; give it in one`);
+  return distinctDeliverables(milestone.id, held ?? [], added);
+}
+
 export function editMilestone(ledger: Ledger, input: MilestoneEdit, by: Author, at: string): Changed {
   const milestone = findMilestone(ledger, input.milestone);
   const drops = input.drop ?? [];
-  if (input.name === undefined && input.waits === undefined && drops.length === 0) throw new TallyError(`give name, waits or drop: nothing would change ${input.milestone}`);
+  const added = input.delivers ?? [];
+  if (input.name === undefined && input.waits === undefined && drops.length === 0 && added.length === 0) throw new TallyError(`give name, waits, drop or delivers: nothing would change ${input.milestone}`);
   const name = input.name === undefined ? milestone.name : checkedName(input.name);
-  const delivers = drops.length === 0 ? milestone.delivers : droppedFrom(milestone, drops, by, at);
+  const delivers = addedTo(milestone, drops.length === 0 ? milestone.delivers : droppedFrom(milestone, drops, by, at), drops, added);
   const { waits: _old, ...rest } = milestone;
   const waits = input.waits === undefined ? milestone.waits : input.waits === null ? undefined : input.waits.trim();
   if (waits === "") throw new TallyError("a wait is a line saying what the milestone waits for; give null to clear it");
@@ -86,6 +97,7 @@ export function editMilestone(ledger: Ledger, input: MilestoneEdit, by: Author, 
     ...(input.name === undefined ? [] : [`renamed to '${name}'`]),
     ...(input.waits === undefined ? [] : [input.waits === null ? "no longer waits" : `waits for ${waits ?? ""}`]),
     ...(drops.length === 0 ? [] : [droppedLine(delivers ?? [], drops)]),
+    ...(added.length === 0 ? [] : [`delivers ${added.length} more: ${added.map((one) => one.id).join(", ")}`]),
   ];
   return { ledger: replaceMilestone(ledger, edited), message: `${input.milestone}: ${said.join("; ")}` };
 }

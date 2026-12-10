@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  oldestQuestion, underOf, addMilestone, askOf, assertCited, decisionsToMark, assertNewMilestone, isComplete, readCycles, needingReview, reviewsWhenRequired, assertMayPark, assertMayWrite, checkoutLine, checkoutState, assertMilestoneOpen, assertStageOpen, checkLedger, claimTask, collect, commitRecords, deliver, deliverableInputSchema, entriesAbout, findMilestone, findTask, getSession, isOperator, listClaims,
+  oldestQuestion, underOf, addMilestone, askOf, assertCited, decisionsToMark, assertNewMilestone, isComplete, readCycles, needingReview, reviewsWhenRequired, assertMayPark, assertMayWrite, checkoutLine, checkoutState, assertMilestoneOpen, assertStageOpen, checkLedger, claimTask, collect, commitRecords, deliverableInputSchema, entriesAbout, findMilestone, findTask, getSession, isOperator, listClaims,
   listLocks, other, plan, plannedOnMainNotice, Records, recordTask, recordsWaiting, releaseClaim, removeTask, resolveOnMain, rowsOf, TallyError, unwait, wait, type Ledger, type MilestoneRow, type Repo, type Session,
 } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
@@ -93,15 +93,6 @@ export function registerLedgerTools(server: ToolHost, source: RepoSource): void 
       await assertNewMilestone(repo, input.id);
       const milestone = { ...input, delivers, ...(waits === undefined ? {} : { waits }), ...(group === undefined ? {} : { group }) };
       const message = await records.update((ledger) => addMilestone(ledger, milestone, repo.config.stages.map((s) => s.id)));
-      return ok(await recorded(repo, message));
-    }),
-  );
-  server.registerTool(
-    "milestone_deliver",
-    { description: "Add deliverables to a milestone that exists (operator scope): what it owes, each with an id that tasks name in `covers`. An id the milestone already has is refused.", inputSchema: { sessionId: z.string(), milestone: z.string(), delivers: z.array(deliverableInputSchema).min(1) } },
-    ({ sessionId, milestone, delivers }) => inSession(source, sessionId, async (repo, session) => {
-      if (!isOperator(repo, session)) throw new TallyError("only an operator session adds deliverables to a milestone");
-      const message = await new Records(repo).update((ledger) => deliver(ledger, { milestone, delivers }));
       return ok(await recorded(repo, message));
     }),
   );

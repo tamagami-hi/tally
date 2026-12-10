@@ -21,7 +21,7 @@ async function commitOnMain(root: string, file: string): Promise<string> {
   return sh(root, ["rev-parse", "--short=7", "HEAD"]);
 }
 
-const owing = (call: Call, operator: string) => call("milestone_deliver", { sessionId: operator, milestone: "B2", delivers: [{ id: "manifest", what: "the manifest file", paths: ["src/manifest"] }, { id: "index", what: "the index" }] });
+const owing = (call: Call, operator: string) => call("milestone_edit", { sessionId: operator, milestone: "B2", delivers: [{ id: "manifest", what: "the manifest file", paths: ["src/manifest"] }, { id: "index", what: "the index" }] });
 
 describe("what a milestone delivers, through the tools", () => {
   test("milestone_add keeps the deliverables it is given", async () => {
@@ -34,15 +34,15 @@ describe("what a milestone delivers, through the tools", () => {
     expect((await rowOf(call, "B3"))["delivers"]).toEqual(delivers);
   });
 
-  test("milestone_deliver adds to a milestone that exists, for an operator session only, and refuses an id already there", async () => {
+  test("milestone_edit with delivers adds to a milestone that exists, for an operator session only, and refuses an id already there", async () => {
     const { call, operator, data } = await tracked();
 
-    const refused = await call("milestone_deliver", { sessionId: data, milestone: "B2", delivers: [{ id: "manifest", what: "the manifest file" }] });
+    const refused = await call("milestone_edit", { sessionId: data, milestone: "B2", delivers: [{ id: "manifest", what: "the manifest file" }] });
     const added = await owing(call, operator);
-    const twice = await call("milestone_deliver", { sessionId: operator, milestone: "B2", delivers: [{ id: "index", what: "again" }] });
+    const twice = await call("milestone_edit", { sessionId: operator, milestone: "B2", delivers: [{ id: "index", what: "again" }] });
 
     expect(refused.isError).toBe(true);
-    expect(refused.text).toBe("only an operator session adds deliverables to a milestone");
+    expect(refused.text).toBe("only an operator session edits a milestone; a track asks with question_add");
     expect(added.structured).toMatchObject({ message: "B2: delivers 2 more: manifest, index", commit: null });
     expect(twice.text).toBe("B2 already delivers 'index'; give the new deliverable another id");
     expect((await rowOf(call, "B2"))["delivers"]).toEqual([{ id: "manifest", what: "the manifest file", paths: ["src/manifest"] }, { id: "index", what: "the index" }]);
