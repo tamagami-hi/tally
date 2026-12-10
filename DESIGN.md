@@ -1484,7 +1484,7 @@ Called little, and kept: `checks_fingerprint` (4 calls) and `views_claude` (10) 
 
 The builder's and the reviewer's lists held neither tool and are the same where no command runs. On the way: `checks_set`'s removal took 2,476 characters from the whole list in both places; `milestone_deliver`'s removal with `milestone_edit`'s `delivers` and its longer description took 493 more.
 
-**The suite:** 2,521 tests passed and one gated check in 369 files (2,514 in 368 at 0.11.1). Each item's tests were seen failing on their assertions first. DRIVER_120
+**The suite:** 2,521 tests passed and one gated check in 369 files (2,514 in 368 at 0.11.1). Each item's tests were seen failing on their assertions first. In the built image the private end-to-end driver passed 153 steps (151 at 0.11.1): the container lists 71 tools and 71,099 characters, a call to `checks_set` or `milestone_deliver` is the protocol's error for an unknown tool, and `milestone_edit` with `delivers` adds a deliverable that `ledger_check` then lists as uncovered.
 
 ### 30.5 The surface
 
