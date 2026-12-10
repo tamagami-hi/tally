@@ -33,7 +33,9 @@ export const WIDEN = "track_edit with addPaths widens a track, which an operator
 
 const outsideOf = (paths: readonly string[], files: readonly string[]): string[] => [...new Set(files)].filter((file) => !isUnder(paths, file));
 
-export function checkTrackPaths(track: Track, brought: Brought): void {
+export const REBASE_ONTO_MAIN = "if main already holds those changes, rebase the branch onto main";
+
+export function checkTrackPaths(track: Track, brought: Brought, rebased = false): void {
   const { name, branch, paths = [] } = track;
   if (paths.length === 0) return;
   const given = brought.files.map(namedFile);
@@ -41,7 +43,8 @@ export function checkTrackPaths(track: Track, brought: Brought): void {
   const committed = outsideOf(paths, brought.committed).filter((file) => !given.includes(file));
   if (named.length === 0 && committed.length === 0) return;
   const where = [...(named.length === 0 ? [] : [`named in files: ${namedList(named)}`]), ...(committed.length === 0 ? [] : [`already committed on ${branch}: ${namedList(committed)}`])];
-  throw new TallyError(`${name} lands only ${paths.map(normalPath).join(", ")}, and this landing brings files outside them: ${where.join("; ")}; ${WIDEN}`);
+  const rebase = committed.length === 0 || rebased ? "" : `; ${REBASE_ONTO_MAIN}`;
+  throw new TallyError(`${name} lands only ${paths.map(normalPath).join(", ")}, and this landing brings files outside them: ${where.join("; ")}; ${WIDEN}${rebase}`);
 }
 
 export async function checkWorktree(tree: string, branch: string, options: LandOptions, config: Config): Promise<void> {

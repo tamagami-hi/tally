@@ -47,6 +47,13 @@ export async function branchChanges(repo: Repo, branch: string): Promise<string[
   return filesChanged(repo.root, `${repo.config.mainBranch}...refs/heads/${branch}`);
 }
 
+export async function branchBrings(repo: Repo, branch: string, changed: readonly string[]): Promise<string[]> {
+  if (changed.length === 0) return [];
+  const own = await gitMust(repo.root, ["log", "-z", "--format=", "--name-only", "--no-renames", "--right-only", "--cherry-pick", "--no-merges", `${repo.config.mainBranch}...refs/heads/${branch}`]);
+  const touched = new Set(own.split(END_OF_NAME).filter((name) => name !== ""));
+  return changed.filter((file) => touched.has(file));
+}
+
 export async function checkoutState(repo: Repo): Promise<CheckoutState> {
   const changed = await operatorChanges(repo);
   const branch = await currentBranch(repo.root);

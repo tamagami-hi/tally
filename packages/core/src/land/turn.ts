@@ -114,7 +114,7 @@ async function prepare(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket> {
     const commits = (await gitMust(checkout, ["rev-list", "--reverse", `${base}..${top}`])).split("\n").filter((line) => line !== "");
     await refuseRecordChanges(repo, checkout, base, top);
     const changed = await filesChanged(root, `${base}..${top}`);
-    checkTrackPaths(track, { files: ticket.files, committed: changed });
+    checkTrackPaths(track, { files: ticket.files, committed: changed }, true);
     await checkCheckout(repo, changed);
     if (ticket.verified !== undefined && commits.length > 0) return await landVerified(repo, ticket, made, checkout, top, commits, now);
     if (commits.length === 0) return ended(ticket, "landed", now, { committed: made, landed: { head: short(base), commits: [] }, note: "nothing new to land" });

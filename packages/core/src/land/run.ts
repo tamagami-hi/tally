@@ -7,7 +7,7 @@ import type { Repo } from "../store/records.ts";
 import { LANDING_RETRIES, withLock } from "../store/lock.ts";
 import { checkArguments, checkTrackPaths, checkWorktree, type LandOptions } from "./checks.ts";
 import { testCommits, undoCommit } from "./clean.ts";
-import { branchChanges, checkCheckout } from "./operator.ts";
+import { branchBrings, branchChanges, checkCheckout, filesChanged } from "./operator.ts";
 import { fingerprint, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { spawnTests, type RunTests } from "./run-tests.ts";
 
@@ -67,14 +67,26 @@ async function fastForward({ repo, main }: Attempt, target: string): Promise<voi
   await gitMust(root, ["merge", "--ff-only", target]);
 }
 
+async function assertLands({ options, track, tree, main }: Attempt, tip: string): Promise<void> {
+  checkTrackPaths(track, { files: options.files, committed: await filesChanged(tree, `${main}..${tip}`) }, true);
+}
+
 async function landInWorktree(attempt: Attempt): Promise<void> {
   const { repo, options, deps, track, tree } = attempt;
   await gitMust(tree, ["diff", "--check"]);
   if (options.verifiedCode !== undefined) await reuseVerification(attempt, options.verifiedCode);
   else await deps.runTests(tree, track.test ?? repo.config.commands.test, await landingEnvironment(repo, tree, track.name));
+  const before = await gitMust(tree, ["rev-parse", "HEAD"]);
   await commitNamedFiles(attempt);
+  const tip = await gitMust(tree, ["rev-parse", "HEAD"]);
+  try {
+    await assertLands(attempt, tip);
+  } catch (error: unknown) {
+    if (tip === before) throw error;
+    throw new TallyError(`${messageOf(error)}; ${await undoCommit(tree, before, tip)}`);
+  }
   await deps.afterTests?.();
-  await fastForward(attempt, track.branch);
+  await fastForward(attempt, tip);
 }
 
 async function testWhatLands(attempt: Attempt, landing: Landing, tip: string): Promise<void> {
@@ -99,6 +111,7 @@ async function landTested(attempt: Attempt, landing: Landing): Promise<void> {
   await commitNamedFiles(attempt);
   const tip = await gitMust(tree, ["rev-parse", "HEAD"]);
   try {
+    await assertLands(attempt, tip);
     if (options.verifiedCode === undefined) await testWhatLands(attempt, landing, tip);
     await deps.afterTests?.();
     await fastForward(attempt, tip);
@@ -115,7 +128,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
   const tree = worktreeOf(repo, track);
   return withLock(statePath(repo, "locks", "landing.lock"), async () => {
     const committed = await branchChanges(repo, track.branch);
-    checkTrackPaths(track, { files: options.files, committed });
+    checkTrackPaths(track, { files: options.files, committed: await branchBrings(repo, track.branch, committed) });
     await checkCheckout(repo, [...options.files, ...committed]);
     await checkWorktree(tree, track.branch, options, config);
     if (options.verifiedCode !== undefined && (await fingerprint(root, config)) !== options.verifiedCode) {

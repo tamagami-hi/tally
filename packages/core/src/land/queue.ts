@@ -11,7 +11,7 @@ import { StateFile } from "../state/file.ts";
 import { isOperator, type Session } from "../state/sessions.ts";
 import type { Repo } from "../store/records.ts";
 import { checkTrackPaths } from "./checks.ts";
-import { branchChanges, checkCheckout } from "./operator.ts";
+import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
 
 export const ticketStates = ["queued", "turn", "landed", "failed", "cancelled"] as const;
@@ -118,7 +118,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
     if (isAbsolute(name) || name.split("/").includes("..")) throw new TallyError(`file must be relative to the worktree: ${name}`);
   }
   const committed = await branchChanges(repo, track.branch);
-  checkTrackPaths(track, { files: input.files, committed });
+  checkTrackPaths(track, { files: input.files, committed: await branchBrings(repo, track.branch, committed) });
   if (input.verified !== undefined && input.files.some((name) => !isDocumentation(name, repo.config))) throw new TallyError("--verified-code is only for documentation/evidence on already checked code");
   if (input.check === "tip" && repo.config.commands.landing?.tip === "never") throw new TallyError("this repository checks each commit alone (commands.landing.tip is never), so a landing cannot ask to check its tip only");
   if (input.check === "tip" && input.target === undefined) throw new TallyError("a landing that checks its tip only is recorded on a task: give the landing its milestone and task");
