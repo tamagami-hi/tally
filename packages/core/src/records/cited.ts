@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { readEntries, type Entry } from "../context/entries.ts";
+import { ENTRY_KINDS, readEntries, type Entry } from "../context/entries.ts";
 import { cycleDir, readCycles } from "../cycles/file.ts";
 import { TallyError, namedList } from "../errors.ts";
 import { ledgerSchema, type Ledger } from "../schema/ledger.ts";
@@ -107,12 +107,31 @@ export async function findCited(repo: Repo, ids: readonly string[]): Promise<Loo
   return { found: resolved.flatMap((one) => one.found), unknown: resolved.filter((one) => one.found.length === 0).map((one) => one.id), problems };
 }
 
+const SPELLED = new RegExp(`^(${[...ENTRY_KINDS, "note", "review", "dec", "q"].join("|")})[\\s_-]*0*(\\d+)$`, "i");
+const UPPER_FORMS: ReadonlySet<string> = new Set(["dec", "q"]);
+
+function idForm(given: string): string | undefined {
+  const found = SPELLED.exec(given.trim());
+  if (found === null) return undefined;
+  const kind = (found[1] ?? "").toLowerCase();
+  const form = `${UPPER_FORMS.has(kind) ? kind.toUpperCase() : kind}-${Number(found[2])}`;
+  return form === given ? undefined : form;
+}
+
+function respelled(unknown: readonly string[]): string {
+  const forms = unknown.flatMap((id) => {
+    const form = idForm(id);
+    return form === undefined ? [] : [`'${id}' is ${form}`];
+  });
+  return forms.length === 0 ? "" : `; written as ids: ${forms.join(", ")}`;
+}
+
 export async function assertCited(repo: Repo, ids: readonly string[]): Promise<void> {
   if (ids.length === 0) return;
   const { unknown, problems } = await findCited(repo, ids);
   if (unknown.length === 0) return;
   const unread = problems.length === 0 ? "" : `; and some records could not be read: ${problems.join("; ")}`;
-  throw new TallyError(`no record has the id ${namedList(unknown)}; a task cites a decision, a context entry, a question, a note or a review by its id${unread}`);
+  throw new TallyError(`no record has the id ${namedList(unknown)}; a task cites a decision, a rule or another context entry, a question, a note or a review by its id${respelled(unknown)}${unread}`);
 }
 
 export interface ClosedLedgers {

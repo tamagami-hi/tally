@@ -15,7 +15,7 @@ describe("what a task cites", () => {
     const { repo, operator } = await cycling();
     await recordDecision(repo, operator, { group: "core", text: "JSON only.", said: "JSON only" }, AT);
 
-    await expect(assertCited(repo, ["DEC-1", "note-2", "review-1", "Q-9", "note-99"])).rejects.toThrow("no record has the id Q-9, note-99; a task cites a decision, a context entry, a question, a note or a review by its id");
+    await expect(assertCited(repo, ["DEC-1", "note-2", "review-1", "Q-9", "note-99"])).rejects.toThrow("no record has the id Q-9, note-99; a task cites a decision, a rule or another context entry, a question, a note or a review by its id");
     await expect(assertCited(repo, ["DEC-1", "note-2", "review-1"])).resolves.toBeUndefined();
   });
 
