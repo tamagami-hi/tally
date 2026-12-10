@@ -3,6 +3,7 @@ import { isOperator, type Session } from "../state/sessions.ts";
 import type { Repo } from "../store/records.ts";
 import { commitRecords } from "./commit.ts";
 import { checkedAccept } from "./accept.ts";
+import { nextFreeSaid } from "./decision-ids.ts";
 import { changeDecisions, isWithdrawn, knownIn, stateFor, type Decision, type DecisionState, type DecisionsFile, type Replaced } from "./decisions.ts";
 
 export { isWithdrawn };
@@ -86,7 +87,10 @@ export function checkedSaid(said: string): string {
 
 function nextId(file: DecisionsFile, group: string): string {
   const odd = file.decisions.filter((one) => one.group === group && !DEC_FORM.test(one.id)).map((one) => one.id);
-  if (odd.length > 0) throw new TallyError(`${group}'s decision ids are not all DEC-<n> (${namedList(odd)}), so give the id`);
+  if (odd.length > 0) {
+    const free = nextFreeSaid(file.decisions.filter((one) => one.group === group).map((one) => one.id), file.decisions.map((one) => one.id));
+    throw new TallyError(`${group}'s decision ids are not all DEC-<n> (${namedList(odd)}), so give the id${free}`);
+  }
   const highest = Math.max(0, ...file.decisions.map((one) => Number(DEC_FORM.exec(one.id)?.[1] ?? 0)));
   return `DEC-${highest + 1}`;
 }
