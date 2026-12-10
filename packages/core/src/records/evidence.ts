@@ -3,7 +3,7 @@ import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import { TallyError, messageOf } from "../errors.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import type { Ledger } from "../schema/ledger.ts";
 import { assertCurrent, type Repo } from "../store/records.ts";
 import { readJson, writeJsonAtomic } from "../store/json.ts";
@@ -154,8 +154,7 @@ export function assertStarted(exit: number): void {
 }
 
 export function writableTrack(repo: Repo, session: Session, ledger: Ledger, input: Pick<EvidenceInput, "milestone" | "task">): string {
-  const task = findTask(findMilestone(ledger, input.milestone), input.task);
-  if (task === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}`);
+  const task = taskIn(findMilestone(ledger, input.milestone), input.task);
   assertMayWrite(repo, session, task.track);
   return task.track;
 }

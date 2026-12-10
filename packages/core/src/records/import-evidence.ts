@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { basename, join, relative, resolve } from "node:path";
 import { z } from "zod";
 import { TallyError } from "../errors.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import { writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { Records, type Repo } from "../store/records.ts";
@@ -117,8 +117,7 @@ export interface Imported {
 
 export async function importEvidence(repo: Repo, dir: string, options: ImportOptions): Promise<Imported> {
   const ledger = await new Records(repo).readLedger();
-  const task = findTask(findMilestone(ledger, options.milestone), options.task);
-  if (task === undefined) throw new TallyError(`'${options.task}' is not planned in ${options.milestone}`);
+  const task = taskIn(findMilestone(ledger, options.milestone), options.task);
   const absolute = resolve(repo.root, dir);
   const candidates: RunRecord[] = [];
   let ignored = 0;

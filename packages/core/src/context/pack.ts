@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readReviews, reviewsOf } from "../records/reviews.ts";
 import { TallyError } from "../errors.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import { listEvidence, type RunRecord } from "../records/evidence.ts";
 import { readHandoff, type Handoff } from "../records/handoffs.ts";
 import { keepsContextAsRecords } from "../schema/config.ts";
@@ -70,8 +70,7 @@ export async function contextPack(repo: Repo, input: PackInput): Promise<Pack> {
     case "task": {
       if (input.milestone === undefined || input.task === undefined) throw new TallyError("a task pack needs the milestone and the task");
       const m = findMilestone(ledger, input.milestone);
-      const t = findTask(m, input.task);
-      if (t === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}`);
+      const t = taskIn(m, input.task);
       return task(repo, m, t, claims);
     }
   }

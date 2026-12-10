@@ -1,4 +1,4 @@
-import { TallyError } from "../errors.ts";
+import { TallyError, namedList } from "../errors.ts";
 import type { Ledger, Milestone, Task } from "../schema/ledger.ts";
 
 export const SHORT = 7;
@@ -49,6 +49,27 @@ export function findMilestone(ledger: Ledger, id: string): Milestone {
 
 export function findTask(milestone: Milestone, id: string): Task | undefined {
   return milestone.tasks.find((task) => task.id === id);
+}
+
+const quoted = (id: string): string => `'${id}'`;
+
+export function notPlanned(milestone: Pick<Milestone, "id" | "tasks">, asked: string): string {
+  const ids = milestone.tasks.map((task) => task.id);
+  const said = `'${asked}' is not planned in ${milestone.id}`;
+  if (ids.length === 0) return `${said}; it has no tasks`;
+  const begins = asked.trim() === "" ? [] : ids.filter((id) => id.startsWith(asked));
+  const listed = namedList(ids.map(quoted));
+  return begins.length === 1 ? `${said}; did you mean ${quoted(begins[0] ?? "")}? Its tasks: ${listed}` : `${said}; its tasks: ${listed}`;
+}
+
+const TASK_LIST = /; (?:its tasks: |did you mean |it has no tasks)[\s\S]*$/;
+
+export const withoutTaskList = (refusal: string): string => refusal.replace(TASK_LIST, "");
+
+export function taskIn(milestone: Milestone, id: string, then?: string): Task {
+  const task = findTask(milestone, id);
+  if (task === undefined) throw new TallyError(then === undefined ? notPlanned(milestone, id) : `${notPlanned(milestone, id)}; ${then}`);
+  return task;
 }
 
 export function replaceMilestone(ledger: Ledger, milestone: Milestone): Ledger {

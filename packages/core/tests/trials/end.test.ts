@@ -63,7 +63,7 @@ describe("trial_end", () => {
     const trial = await startTrial(made.repo, made.operator, { name: "both", tracks: ["data"] }, AT);
     await ranIn(trial.worktree, ["green", "--task", "B2:9 nothing", "--", "true"]);
 
-    await expect(endTrial(made.repo, made.operator, "both")).rejects.toThrow(/^the trial both holds run results not recorded: \S+ \('9 nothing' is not planned in B2\); mend what each says and let the service take it, or remove it from .*\.temp\/tally\/results, then end the trial again$/);
+    await expect(endTrial(made.repo, made.operator, "both")).rejects.toThrow(/^the trial both holds run results not recorded: \S+ \('9 nothing' is not planned in B2; its tasks: .*\); mend what each says and let the service take it, or remove it from .*\.temp\/tally\/results, then end the trial again$/);
     expect(await made.hasFolder("both")).toBe(true);
   });
 });

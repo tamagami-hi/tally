@@ -1,7 +1,7 @@
 import { TallyError } from "../errors.ts";
 import type { Ledger, Task } from "../schema/ledger.ts";
 import { uncovered } from "./gaps.ts";
-import { findMilestone, findTask, replaceMilestone } from "./items.ts";
+import { findMilestone, replaceMilestone, taskIn } from "./items.ts";
 import type { Changed } from "./ops.ts";
 import { refOf } from "./refs.ts";
 import { waitersOn, type Waiter } from "./waits.ts";
@@ -28,8 +28,7 @@ function deferredTo(ledger: Ledger, ref: string, except: Task): string[] {
 
 export function remove(ledger: Ledger, input: RemoveInput): Removed {
   const milestone = findMilestone(ledger, input.milestone);
-  const found = findTask(milestone, input.task);
-  if (found === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}`);
+  const found = taskIn(milestone, input.task);
   if (found.status === "landed" || found.commit !== undefined) {
     throw new TallyError(`'${found.id}' in ${input.milestone} landed at ${found.commit ?? "a commit"}: a landed task is the record of its commit and stays`);
   }

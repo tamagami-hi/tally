@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { cycleDir, readCycles } from "../cycles/file.ts";
 import { TallyError } from "../errors.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import { ledgerSchema } from "../schema/ledger.ts";
 import { readJson, tolerated } from "../store/json.ts";
 import { Records, type Repo } from "../store/records.ts";
@@ -33,7 +33,7 @@ export async function assertStillPlanned(repo: Repo, milestone: string, task: st
     findMilestone(ledger, milestone);
     return;
   }
-  if (findTask(found, task) === undefined) throw new TallyError(`'${task}' is not planned in ${milestone}`);
+  taskIn(found, task);
 }
 
 export async function refuseArchived(repo: Repo, milestone: string): Promise<void> {

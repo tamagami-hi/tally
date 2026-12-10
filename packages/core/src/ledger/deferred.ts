@@ -3,7 +3,7 @@ import { readDecisions } from "../records/decisions.ts";
 import type { Deferred, Ledger, Parked, Task } from "../schema/ledger.ts";
 import { assertMayWrite, isOperator, type Session } from "../state/sessions.ts";
 import { Records, type Repo } from "../store/records.ts";
-import { findMilestone, findTask, replaceMilestone } from "./items.ts";
+import { findMilestone, replaceMilestone, taskIn } from "./items.ts";
 import { taskAt, type Milestones } from "./refs.ts";
 import { assertDeferred, copyPart } from "./waits.ts";
 
@@ -97,9 +97,7 @@ function placement(input: PlaceInput, what: string): Deferred {
 const SHOWN = "deferred_list shows the parts there are";
 
 function plannedTask(ledger: Ledger, milestone: string, id: string): Task {
-  const task = findTask(findMilestone(ledger, milestone), id);
-  if (task === undefined) throw new TallyError(`'${id}' is not planned in ${milestone}; ${SHOWN}`);
-  return task;
+  return taskIn(findMilestone(ledger, milestone), id, SHOWN);
 }
 
 function partOf(milestone: string, task: Task, part: number): Deferred {

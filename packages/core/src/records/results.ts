@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from "n
 import { join } from "node:path";
 import { TallyError, messageOf } from "../errors.ts";
 import { worktreeOf } from "../land/paths.ts";
+import { withoutTaskList } from "../ledger/items.ts";
 import { RESULTS } from "../land/runner.ts";
 import { listClaims } from "../state/claims.ts";
 import { listSessions, markSeen, type Session } from "../state/sessions.ts";
@@ -183,7 +184,7 @@ async function refusedAgain(pass: Pass, id: string, folder: string, problem: str
   await writeFile(join(folder, PROBLEM), `${problem}\n`);
   await utimes(join(folder, PROBLEM), now, new Date(pass.ledgerAt));
   await rename(folder, join(results, REFUSED, id));
-  const told = before === problem ? problem : await tellRefused(repo, place, id, problem, now);
+  const told = before !== undefined && withoutTaskList(before) === withoutTaskList(problem) ? problem : await tellRefused(repo, place, id, problem, now);
   return { id, worktree: place.worktree, problem: told };
 }
 

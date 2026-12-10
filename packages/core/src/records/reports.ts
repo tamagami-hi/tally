@@ -3,7 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { TallyError } from "../errors.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import { readJson, writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { Records, type Repo } from "../store/records.ts";
@@ -76,7 +76,7 @@ async function citedEvidence(repo: Repo, cites: readonly { milestone: string; ta
   const ids: string[] = [];
   for (const cite of cites) {
     const milestone = findMilestone(ledger, cite.milestone);
-    if (cite.task !== undefined && findTask(milestone, cite.task) === undefined) throw new TallyError(`'${cite.task}' is not planned in ${cite.milestone}`);
+    if (cite.task !== undefined) taskIn(milestone, cite.task);
     ids.push(...(await listEvidence(repo, cite.milestone, cite.task)).map((r) => r.id));
   }
   return ids;

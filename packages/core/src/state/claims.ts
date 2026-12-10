@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { TallyError } from "../errors.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import { statePath } from "../land/paths.ts";
 import type { Ledger } from "../schema/ledger.ts";
 import type { Repo } from "../store/records.ts";
@@ -25,8 +25,7 @@ export const claimsFile = (repo: Repo): StateFile<{ claims: Claim[] }> =>
 
 export async function claimTask(repo: Repo, session: Session, ledger: Ledger, milestoneId: string, taskId: string, now = new Date()): Promise<Claim> {
   const milestone = findMilestone(ledger, milestoneId);
-  const task = findTask(milestone, taskId);
-  if (task === undefined) throw new TallyError(`'${taskId}' is not planned in ${milestoneId}`);
+  const task = taskIn(milestone, taskId);
   if (task.status === "landed") throw new TallyError(`'${taskId}' landed at ${task.commit ?? "?"}; nothing to claim`);
   assertMayWrite(repo, session, task.track);
   return claimsFile(repo).update((state) => {

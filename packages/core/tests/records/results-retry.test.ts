@@ -74,7 +74,7 @@ describe("a refused result, once the ledger changes", () => {
 
     const again = await takeResults(tracked.repo);
 
-    expect(again.map((one) => one.problem)).toEqual(["'nowhere' is not planned in B2"]);
+    expect(again.map((one) => one.problem)).toEqual([expect.stringMatching(/^'nowhere' is not planned in B2; its tasks: .*'6 unrelated'/)]);
     expect((await stat(problem)).mtimeMs).toBeGreaterThan(before);
     expect(await notesTo(tracked, "data")).toHaveLength(1);
     expect(await takeResults(tracked.repo)).toEqual([]);
@@ -128,7 +128,7 @@ describe("the note about a refused result", () => {
 
     const [text] = await notesTo(tracked, "data");
     expect(text).toMatch(/; the result is kept in .*refused\/[^ ]+ and tried again when the ledger changes$/);
-    expect(await readFile(join(tracked.tree, RESULTS, "refused", (await left(tracked.tree, "refused"))[0] ?? "", "problem"), "utf8")).toBe("'nowhere' is not planned in B2\n");
+    expect(await readFile(join(tracked.tree, RESULTS, "refused", (await left(tracked.tree, "refused"))[0] ?? "", "problem"), "utf8")).toMatch(/^'nowhere' is not planned in B2; its tasks: '.*'\n$/);
   });
 });
 

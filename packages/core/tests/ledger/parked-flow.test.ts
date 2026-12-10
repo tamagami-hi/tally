@@ -78,6 +78,6 @@ describe("placing a part, more carefully", () => {
     const { repo, operator } = await parking();
 
     await expect(setDeferred(repo, operator, { milestone: "B2", task: "4 manifest", part: 1, to: "B2:done" })).rejects.toThrow("B2 '4 manifest' has no deferred parts; deferred_list shows the parts there are");
-    await expect(setDeferred(repo, operator, { milestone: "B2", task: "nope", part: 1, to: "B2:done" })).rejects.toThrow("'nope' is not planned in B2; deferred_list shows the parts there are");
+    await expect(setDeferred(repo, operator, { milestone: "B2", task: "nope", part: 1, to: "B2:done" })).rejects.toThrow("'nope' is not planned in B2; its tasks: '4 manifest', '5 transcoder', 'T9 store', 'done'; deferred_list shows the parts there are");
   });
 });

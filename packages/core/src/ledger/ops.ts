@@ -1,7 +1,7 @@
 import { TallyError } from "../errors.ts";
 import type { Deferred, Deliverable, Ledger, Task } from "../schema/ledger.ts";
 import { distinctDeliverables, hasDetails, withDetails, type PlannedTask } from "./details.ts";
-import { addTask, findMilestone, findTask, keepCloseLast, replaceMilestone } from "./items.ts";
+import { addTask, findMilestone, findTask, keepCloseLast, notPlanned, replaceMilestone, taskIn } from "./items.ts";
 import { refOf } from "./refs.ts";
 import { stopWaitingOn, waitingOn, waitsOf, withDeferred, withoutWaits } from "./waits.ts";
 
@@ -129,7 +129,7 @@ export async function land(ledger: Ledger, input: LandInput, resolve: ResolveCom
   let tasks = milestone.tasks;
   if (existing === undefined) {
     const track = input.track ?? (milestone.track.includes("+") ? undefined : milestone.track);
-    if (track === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}; give --track`);
+    if (track === undefined) throw new TallyError(`${notPlanned(milestone, input.task)}; give --track`);
     tasks = addTask(tasks, planned(input.task, track));
   }
   const landed = tasks.map((task): Task => {
@@ -152,8 +152,7 @@ export async function land(ledger: Ledger, input: LandInput, resolve: ResolveCom
 
 export function wait(ledger: Ledger, input: WaitInput): Changed {
   const milestone = findMilestone(ledger, input.milestone);
-  const found = findTask(milestone, input.task);
-  if (found === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}`);
+  const found = taskIn(milestone, input.task);
   const { on, what } = input;
   const waiting = on === undefined ? { ...found, waits: what } : waitingOn(ledger, input.milestone, found, on, what);
   const tasks = milestone.tasks.map((task) => (task === found ? waiting : task));
@@ -165,8 +164,7 @@ export function wait(ledger: Ledger, input: WaitInput): Changed {
 
 export function unwait(ledger: Ledger, input: UnwaitInput): Changed {
   const milestone = findMilestone(ledger, input.milestone);
-  const found = findTask(milestone, input.task);
-  if (found === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}`);
+  const found = taskIn(milestone, input.task);
   const waited = waitsOf(found);
   if (waited.length === 0) throw new TallyError(`'${input.task}' in ${input.milestone} waits for nothing`);
   const tasks = milestone.tasks.map((task) => (task === found ? withoutWaits(task) : task));

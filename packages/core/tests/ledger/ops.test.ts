@@ -71,7 +71,7 @@ describe("land", () => {
 
   test("an unplanned task in a shared milestone needs its track", async () => {
     await expect(land(base(), { milestone: "B2", task: "orphan", commit: "def5678abcdef" }, resolve))
-      .rejects.toThrow("'orphan' is not planned in B2; give --track");
+      .rejects.toThrow("'orphan' is not planned in B2; its tasks: 'existing task', 'B2 data close'; give --track");
   });
 
   test("a commit that is not on main is refused before anything changes", async () => {

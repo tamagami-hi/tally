@@ -80,7 +80,7 @@ describe("taking the runner's results in", () => {
 
     const taken = await takeResults(repo);
 
-    expect(taken[0]?.problem).toBe("'no such task' is not planned in B2");
+    expect(taken[0]?.problem).toBe("'no such task' is not planned in B2; its tasks: '4 manifest', '5 transcoder', 'T9 store', 'done'");
     expect(await left(tree, "refused")).toHaveLength(1);
   });
 

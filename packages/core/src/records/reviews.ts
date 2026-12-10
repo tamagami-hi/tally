@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TallyError } from "../errors.ts";
 import { shortOf, verifyCommit } from "../git/refs.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { findMilestone, taskIn } from "../ledger/items.ts";
 import type { KeptFile } from "../schema/kept.ts";
 import { reviewsFileSchema, type Review, type ReviewState, type ReviewVerdict, type ReviewsFile } from "../schema/reviews.ts";
 import { assertMayWrite, isOperator, type Session } from "../state/sessions.ts";
@@ -139,8 +139,7 @@ const told = (review: Review): string => `${review.id}: ${review.milestone} '${r
 
 export async function recordReview(repo: Repo, session: Session, input: ReviewInput, now = new Date()): Promise<ReviewRecorded> {
   assertCurrent(repo);
-  const task = findTask(findMilestone(await new Records(repo).readLedger(), input.milestone), input.task);
-  if (task === undefined) throw new TallyError(`'${input.task}' is not planned in ${input.milestone}`);
+  const task = taskIn(findMilestone(await new Records(repo).readLedger(), input.milestone), input.task);
   assertMayWrite(repo, session, task.track);
   assertFits(input);
   assertText(input);
