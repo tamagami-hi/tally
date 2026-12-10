@@ -1,7 +1,7 @@
 import { isAbsolute, join } from "node:path";
 import { TallyError } from "../errors.ts";
 import { OWN_COMMIT, gitMust, gitOut } from "../git/run.ts";
-import { isUnder, worktreeOf } from "../land/paths.ts";
+import { isUnder, normalPath, worktreeOf } from "../land/paths.ts";
 import { writeRunner } from "../land/runner.ts";
 import { commitRecords } from "../records/commit.ts";
 import { REPO_NAME } from "../repos/name.ts";
@@ -27,16 +27,26 @@ export interface TrackOpened {
   commit: string | null;
 }
 
-export function assertRelative(paths: readonly string[] | undefined): void {
-  const outside = (paths ?? []).find((path) => isAbsolute(path) || path.split("/").includes(".."));
+const PATTERN = "*";
+
+function assertRelative(paths: readonly string[]): void {
+  const outside = paths.find((path) => isAbsolute(path) || path.split("/").includes(".."));
   if (outside !== undefined) throw new TallyError(`a track's paths are relative to its worktree: ${outside}`);
+}
+
+export function trackPaths(paths: readonly string[]): string[] {
+  assertRelative(paths);
+  const pattern = paths.find((path) => path.includes(PATTERN));
+  if (pattern !== undefined) throw new TallyError(`a track's paths are folders and files, not patterns; name the folder: ${pattern}`);
+  const whole = paths.find((path) => normalPath(path) === "");
+  if (whole !== undefined) throw new TallyError(`'${whole}' names the whole worktree; leave paths out for a track that may land any file`);
+  return [...new Set(paths.map(normalPath))];
 }
 
 function checkedInput(input: OpenTrackInput): void {
   if (!REPO_NAME.test(input.name)) throw new TallyError(`a track's name is lowercase letters, digits, - and _, and starts with a letter or a digit: '${input.name}'`);
   if (input.name === TALLY_FOLDER) throw new TallyError(`the name ${TALLY_FOLDER} is tally's own folder under .temp/; pick another name`);
   if (input.purpose.trim() === "") throw new TallyError("a track needs a purpose: say in a line what it is for");
-  assertRelative(input.paths);
 }
 
 function parentFor(repo: Repo, session: Session, asked: string | undefined): string | undefined {
@@ -59,14 +69,14 @@ async function assertFree(repo: Repo, track: Pick<OpenedTrack, "name" | "branch"
 export function assertWithinParent(repo: Repo, name: string, parent: string | undefined, asked: readonly string[]): void {
   const allowed = repo.config.tracks.find((track) => track.name === parent)?.paths;
   if (allowed === undefined || allowed.length === 0) return;
-  const wider = asked.find((path) => !isUnder(allowed, path.replace(/\/+$/, "")));
-  if (wider !== undefined) throw new TallyError(`track ${parent ?? ""} may land only ${allowed.join(", ")}, so its child ${name} cannot land ${wider}`);
+  const wider = asked.find((path) => !isUnder(allowed, path));
+  if (wider !== undefined) throw new TallyError(`track ${parent ?? ""} may land only ${allowed.map(normalPath).join(", ")}, so its child ${name} cannot land ${normalPath(wider)}`);
 }
 
 function pathsFor(repo: Repo, name: string, parent: string | undefined, asked: readonly string[] | undefined): readonly string[] | undefined {
   const allowed = repo.config.tracks.find((track) => track.name === parent)?.paths;
   if (allowed === undefined || allowed.length === 0) return asked;
-  if (asked === undefined) return allowed;
+  if (asked === undefined) return [...new Set(allowed.map(normalPath))];
   assertWithinParent(repo, name, parent, asked);
   return asked;
 }
@@ -78,8 +88,9 @@ async function undone(repo: Repo, branch: string, folder: string): Promise<void>
 
 export async function openTrack(repo: Repo, session: Session, input: OpenTrackInput, now = new Date()): Promise<TrackOpened> {
   checkedInput(input);
+  const asked = input.paths === undefined ? undefined : trackPaths(input.paths);
   const parent = parentFor(repo, session, input.parent);
-  const paths = pathsFor(await reopenRepo(repo), input.name, parent, input.paths);
+  const paths = pathsFor(await reopenRepo(repo), input.name, parent, asked);
   const record: OpenedTrack = {
     name: input.name,
     branch: `${TRACK_BRANCH_PREFIX}${input.name}`,

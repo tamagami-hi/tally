@@ -27,8 +27,18 @@ export async function fingerprint(dir: string, config: Config): Promise<string> 
   return gitMust(dir, ["log", "-1", "--format=%h", "--", ...config.fingerprint.paths, ...excludes]);
 }
 
+const TRAILING_SLASHES = /\/+$/;
+const LEADING_HERE = /^(?:\.\/+)+/;
+const HERE = ".";
+
+export function normalPath(path: string): string {
+  const stripped = path.trim().replace(TRAILING_SLASHES, "").replace(LEADING_HERE, "");
+  return stripped === HERE ? "" : stripped;
+}
+
 export function isUnder(paths: readonly string[], file: string): boolean {
-  return paths.some((path) => file === path || file.startsWith(`${path}/`));
+  const name = normalPath(file);
+  return paths.map(normalPath).some((path) => path === "" || name === path || name.startsWith(`${path}/`));
 }
 
 export function isDocumentation(path: string, config: Config): boolean {

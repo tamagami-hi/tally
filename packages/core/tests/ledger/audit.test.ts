@@ -84,6 +84,15 @@ describe("checking only what is one track's", () => {
     expect(text).toBe([lines.data, OWED_GAP, DEFERRED_GAP].join("\n"));
   });
 
+  test("reads a track's paths stored with a closing slash or a leading ./ as the same paths", async () => {
+    const { repo, records, lines } = await gapped();
+    const slashed = { ...repo, config: { ...repo.config, tracks: repo.config.tracks.map((track) => (track.name === "data" ? { ...track, paths: ["src/data/", "./docs/data.md"] } : track)) } };
+
+    const { check } = await checkLedger(slashed, await records.readLedger(), "data");
+
+    expect(check.missing).toEqual([lines.data]);
+  });
+
   test("a track with no paths in the config keeps every commit, and a note says so", async () => {
     const { repo, records, lines } = await gapped();
     const note = "track engine has no paths in the config, so missing lists every commit on main no record names, not only engine's";

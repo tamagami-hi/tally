@@ -12,6 +12,12 @@ const helper = { name: "helper", purpose: "split the reader" };
 
 const recorded = async (root: string): Promise<unknown> => JSON.parse(await readFile(join(root, "docs/records/tracks.json"), "utf8"));
 
+async function storedAs(root: string, name: string, paths: string[]): Promise<void> {
+  const file = join(root, "docs/records/tracks.json");
+  const read = JSON.parse(await readFile(file, "utf8")) as { tracks: { name: string }[] };
+  await writeFile(file, `${JSON.stringify({ ...read, tracks: read.tracks.map((one) => (one.name === name ? { ...one, paths } : one)) }, null, 2)}\n`);
+}
+
 describe("opening a track", () => {
   test("makes the branch at main's tip, the worktree and its runner, and records who opened it and why", async () => {
     const { repo, root, operator, fresh } = await opening();
@@ -80,6 +86,38 @@ describe("opening a track", () => {
 
     expect(opened.track.paths).toEqual(["src/reader"]);
     expect((await fresh()).config.tracks.at(-1)?.paths).toEqual(["src/reader"]);
+  });
+
+  test("stores each path in its normal form: no closing slash, no leading ./, no surrounding space, once", async () => {
+    const { repo, root, operator } = await opening();
+
+    const opened = await openTrack(repo, operator, { ...helper, paths: ["web/", "./docs/guide/", " src ", "web"] });
+
+    expect(opened.track.paths).toEqual(["web", "docs/guide", "src"]);
+    expect(((await recorded(root)) as { tracks: { paths?: string[] }[] }).tracks[0]?.paths).toEqual(["web", "docs/guide", "src"]);
+  });
+
+  test("refuses a pattern and a path that names the whole worktree, and opens nothing", async () => {
+    const { repo, root, operator } = await opening();
+
+    await expect(openTrack(repo, operator, { ...helper, paths: ["web/*.ts"] })).rejects.toThrow("a track's paths are folders and files, not patterns; name the folder: web/*.ts");
+    await expect(openTrack(repo, operator, { ...helper, paths: ["src", "./"] })).rejects.toThrow("'./' names the whole worktree; leave paths out for a track that may land any file");
+    await expect(openTrack(repo, operator, { ...helper, paths: ["."] })).rejects.toThrow("'.' names the whole worktree; leave paths out for a track that may land any file");
+    expect(await sh(root, ["branch", "--list", "track/helper"])).toBe("");
+  });
+
+  test("opens a child under a parent whose path was stored with a closing slash", async () => {
+    const { repo, root, operator, fresh } = await opening();
+    await openTrack(repo, operator, { name: "site", purpose: "the site", paths: ["web"] });
+    await storedAs(root, "site", ["web/"]);
+    const parent = await openSession(await fresh(), { worktree: join(root, ".temp/worktrees/site"), agent: "claude" });
+
+    const child = await openTrack(await fresh(), parent, { name: "pages", purpose: "the pages", paths: ["web/src"] });
+    const inherits = await openTrack(await fresh(), parent, { name: "styles", purpose: "the styles" });
+
+    expect(child.track.paths).toEqual(["web/src"]);
+    expect(inherits.track.paths).toEqual(["web"]);
+    await expect(openTrack(await fresh(), parent, { name: "beside", purpose: "beside it", paths: ["web2"] })).rejects.toThrow("track site may land only web, so its child beside cannot land web2");
   });
 
   test("puts the worktree under the config's worktreeRoot", async () => {

@@ -1,11 +1,12 @@
 import { TallyError } from "../errors.ts";
 import { overlaps } from "../context/match.ts";
+import { normalPath } from "../land/paths.ts";
 import { commitRecords } from "../records/commit.ts";
 import type { OpenedTrack, TracksFile } from "../schema/tracks.ts";
 import { isOperator, type Session } from "../state/sessions.ts";
 import { CONFIG_FILE, reopenRepo, type Repo } from "../store/records.ts";
 import { changeTracks, isOpen } from "./file.ts";
-import { assertRelative, assertWithinParent } from "./open.ts";
+import { assertWithinParent, trackPaths } from "./open.ts";
 
 export interface Declared {
   track: string;
@@ -26,10 +27,8 @@ export interface TrackEdited {
   commit: string | null;
 }
 
-const trimmedPath = (path: string): string => path.trim().replace(/\/+$/, "");
-
 function sharedPaths(ours: readonly string[], theirs: readonly string[]): string[] {
-  const shared = ours.flatMap((mine) => theirs.flatMap((other) => {
+  const shared = ours.map(normalPath).flatMap((mine) => theirs.map(normalPath).flatMap((other) => {
     if (overlaps(mine, other)) return [mine];
     return overlaps(other, mine) ? [other] : [];
   }));
@@ -59,8 +58,8 @@ function widenedTrack(repo: Repo, track: OpenedTrack, input: TrackEditInput, by:
   const named = purpose === undefined ? track : { ...track, purpose };
   if (input.addPaths === undefined || input.addPaths.length === 0) return { track: named };
   if (track.paths === undefined || track.paths.length === 0) return { track: named, unlimited: `track ${track.name} has no paths, so it may already land any file; nothing was widened` };
-  assertRelative(input.addPaths);
-  const added = [...new Set(input.addPaths.map(trimmedPath))].filter((path) => path !== "" && !track.paths?.includes(path));
+  const held = track.paths.map(normalPath);
+  const added = trackPaths(input.addPaths).filter((path) => !held.includes(path));
   assertWithinParent(repo, track.name, track.parent, added);
   if (added.length === 0) return { track: named };
   const widened = [...(track.widened ?? []), { paths: added, by: { track: by.track, agent: by.agent }, at }];

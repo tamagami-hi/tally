@@ -1,6 +1,7 @@
 import { TallyError, namedList } from "../errors.ts";
 import { gitMust } from "../git/run.ts";
 import type { Check, Track } from "../schema/config.ts";
+import { isUnder, normalPath } from "./paths.ts";
 import type { Repo } from "../store/records.ts";
 
 export interface TurnCheck {
@@ -27,9 +28,9 @@ function globPattern(glob: string): RegExp {
 }
 
 export function matchesPath(pattern: string, file: string): boolean {
-  const path = pattern.replace(/^\.\//, "").replace(/\/+$/, "");
-  if (path.includes(WILDCARD)) return globPattern(path).test(file);
-  return file === path || file.startsWith(`${path}/`);
+  const path = normalPath(pattern);
+  if (path.includes(WILDCARD)) return globPattern(path).test(normalPath(file));
+  return isUnder([path], file);
 }
 
 export function checksFor(listed: readonly Check[], files: readonly string[]): Check[] {

@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { openSession } from "../../src/state/sessions.ts";
@@ -43,6 +43,27 @@ describe("widening a track", () => {
     await expect(editTrack(await fresh(), operator, { name: "data", addPaths: ["src"] }, NOW)).rejects.toThrow("track data is listed in config.json; repo_configure changes it");
     await expect(editTrack(await fresh(), operator, { name: "docs" }, NOW)).rejects.toThrow("give addPaths or purpose: nothing would change track docs");
     await expect(editTrack(await fresh(), operator, { name: "docs", addPaths: ["/etc"] }, NOW)).rejects.toThrow("a track's paths are relative to its worktree: /etc");
+  });
+
+  test("compares normal forms, so a path stored with a closing slash is not added again", async () => {
+    const { repo, root, operator, fresh } = await opening();
+    await openTrack(repo, operator, { name: "docs", purpose: "the docs", paths: ["docs"] }, NOW);
+    const file = join(root, "docs/records/tracks.json");
+    const read = JSON.parse(await readFile(file, "utf8")) as { tracks: Record<string, unknown>[] };
+    await writeFile(file, JSON.stringify({ ...read, tracks: read.tracks.map((one) => ({ ...one, paths: ["docs/"] })) }));
+
+    const edited = await editTrack(await fresh(), operator, { name: "docs", addPaths: ["./docs", "docs/api/"] }, NOW);
+
+    expect(edited.paths).toEqual(["docs/", "docs/api"]);
+  });
+
+  test("refuses a pattern and a path that names the whole worktree, and widens nothing", async () => {
+    const { repo, root, operator, fresh } = await opening();
+    await openTrack(repo, operator, { name: "docs", purpose: "the docs", paths: ["docs"] }, NOW);
+
+    await expect(editTrack(await fresh(), operator, { name: "docs", addPaths: ["src/**"] }, NOW)).rejects.toThrow("a track's paths are folders and files, not patterns; name the folder: src/**");
+    await expect(editTrack(await fresh(), operator, { name: "docs", addPaths: ["."] }, NOW)).rejects.toThrow("'.' names the whole worktree; leave paths out for a track that may land any file");
+    expect(await rowOf(root, "docs")).not.toHaveProperty("widened");
   });
 
   test("says a track with no paths is already unlimited, and changes nothing", async () => {
