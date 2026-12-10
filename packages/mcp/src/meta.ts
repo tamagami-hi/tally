@@ -64,7 +64,6 @@ export const TOOL_META: Readonly<Record<string, ToolMeta>> = {
   covering: { ...read("List what covers some files"), since: "0.8.0" },
   context_pack: read("Read a context pack"),
   views_claude: replace("Show or write CLAUDE.md's standing block"),
-  checks_set: replace("Replace the code-check record"),
   checks_fingerprint: read("Compare the code checks with main"),
   buildlog_append: add("Add a build-log section"),
   note_post: add("Leave a note for other tracks"),

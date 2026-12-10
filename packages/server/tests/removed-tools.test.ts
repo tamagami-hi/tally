@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { service } from "./support/service.ts";
 import { answerOf, bareCall, bareSurface, newerClient, refusalOf } from "./support/wire.ts";
 
-const REMOVED = ["docs_list", "docs_read", "docs_search", "buildlog_render", "checks_get", "question_edit"];
+const REMOVED = ["docs_list", "docs_read", "docs_search", "buildlog_render", "checks_get", "question_edit", "checks_set"];
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -43,5 +43,19 @@ describe("a tool 0.10.0 removed from the list", () => {
     expect(where).toContain("evidence_run");
     expect(none).not.toContain("evidence_run");
     expect((await bareSurface(app, "/mcp")).tools).toBe(where.length);
+  });
+});
+
+describe("checks_set, which 0.12.0 removed from the list", () => {
+  test("is the SDK's protocol error for an unknown tool on 2025-11-25 and on 2026-07-28", async () => {
+    const { app } = await service();
+    const client = await newerClient(app, "/mcp");
+
+    const older = await answerOf(await bareCall(app, "/mcp", "checks_set", { sessionId: "s", record: {} }));
+
+    expect(older.result).toBeUndefined();
+    expect(older.error).toEqual({ code: -32602, message: "Tool checks_set not found" });
+    expect(await refusalOf(client, "checks_set", { sessionId: "s", record: {} })).toEqual({ isError: true, text: "Tool checks_set not found", code: -32602 });
+    await client.close();
   });
 });

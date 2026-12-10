@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { appendBuildlog, checksFileSchema, checksFingerprint, setChecks, verifiedSchema } from "@tally/core";
+import { appendBuildlog, checksFingerprint, verifiedSchema } from "@tally/core";
 import { defined } from "../defined.ts";
 import { ok } from "../respond.ts";
 import { WHERE, inSession, reading, type RepoSource } from "../source.ts";
@@ -10,13 +10,6 @@ export function registerCheckTools(server: ToolHost, source: RepoSource): void {
     "checks_fingerprint",
     { description: "Whether the code-check record stands: its fingerprint against what git log prints for the config's code paths at main.", inputSchema: { ...WHERE } },
     ({ sessionId, repo: name }) => reading(source, { sessionId, repo: name }, async (repo) => ok(await checksFingerprint(repo))),
-  );
-  server.registerTool(
-    "checks_set",
-    { description: "Replace the code-check record whole with measured results; refused unless its fingerprint is what git log prints for the config's code paths at main.", inputSchema: { sessionId: z.string(), record: checksFileSchema } },
-    ({ sessionId, record }) => inSession(source, sessionId, async (repo) => {
-      return ok(await setChecks(repo, record));
-    }),
   );
   server.registerTool(
     "buildlog_append",

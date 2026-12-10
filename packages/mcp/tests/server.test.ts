@@ -8,7 +8,8 @@ import { makeTracked } from "../../core/tests/support/tracked.ts";
 import { sh } from "../../core/tests/support/repo.ts";
 import type { Config } from "../../core/src/schema/config.ts";
 import type { Repo } from "../../core/src/store/records.ts";
-import { parseChecks } from "../../core/src/records/checks.ts";
+import { parseChecks, setChecks } from "../../core/src/records/checks.ts";
+import { openRepo } from "../../core/src/store/records.ts";
 import { addDecision, replaceDecision } from "../../core/src/records/decisions.ts";
 import { answerQuestion } from "../../core/src/records/questions.ts";
 import { CHECKS } from "../../core/tests/fixtures/records.ts";
@@ -46,7 +47,7 @@ describe("the tally MCP server", () => {
   test("lists its tools and refuses writes without a session", async () => {
     const { client, call } = await connected();
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["activity_get", "board_get", "buildlog_append", "checks_fingerprint", "checks_set", "context_get", "context_pack", "context_put", "context_retire", "covering", "cycle_close", "cycle_list", "decision_list", "decision_record", "decision_status", "deferred_list", "deferred_set", "evidence_list", "evidence_manual", "evidence_record", "evidence_run", "handoff_read", "handoff_write", "inbox_get", "land_cancel", "land_run", "land_start", "land_wait", "ledger_check", "lock_acquire", "lock_list", "lock_release", "milestone_add", "milestone_deliver", "milestone_edit", "milestone_remove", "note_done", "note_list", "note_post", "note_reply", "phase_add", "phase_close", "phase_list", "project_set", "question_add", "question_answer", "question_list", "records_commit", "release_list", "release_mark", "repo_configure", "repo_list", "review_list", "review_record", "rule_tailor", "rulebook_adopt", "rulebook_get", "session_close", "session_list", "session_open", "task_claim", "task_land", "task_other", "task_plan", "task_release", "task_remove", "task_unwait", "task_wait", "track_close", "track_edit", "track_list", "track_open", "trial_end", "trial_start", "views_claude"]);
+    expect(names).toEqual(["activity_get", "board_get", "buildlog_append", "checks_fingerprint", "context_get", "context_pack", "context_put", "context_retire", "covering", "cycle_close", "cycle_list", "decision_list", "decision_record", "decision_status", "deferred_list", "deferred_set", "evidence_list", "evidence_manual", "evidence_record", "evidence_run", "handoff_read", "handoff_write", "inbox_get", "land_cancel", "land_run", "land_start", "land_wait", "ledger_check", "lock_acquire", "lock_list", "lock_release", "milestone_add", "milestone_deliver", "milestone_edit", "milestone_remove", "note_done", "note_list", "note_post", "note_reply", "phase_add", "phase_close", "phase_list", "project_set", "question_add", "question_answer", "question_list", "records_commit", "release_list", "release_mark", "repo_configure", "repo_list", "review_list", "review_record", "rule_tailor", "rulebook_adopt", "rulebook_get", "session_close", "session_list", "session_open", "task_claim", "task_land", "task_other", "task_plan", "task_release", "task_remove", "task_unwait", "task_wait", "track_close", "track_edit", "track_list", "track_open", "trial_end", "trial_start", "views_claude"]);
     const refused = await call("task_claim", { sessionId: "nope", milestone: "B2", task: "4 manifest" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toBe("no session nope; open one with session_open");
@@ -361,18 +362,16 @@ describe("the tally MCP server", () => {
     expect(pack.text).toContain("next: publication");
   });
 
-  test("checks and build logs answer through the tools, and set is guarded by main's fingerprint", async () => {
+  test("checks and build logs answer through the tools", async () => {
     const { call, root, trees } = await connected();
     const data = (await call("session_open", { worktree: trees["data"]!, track: "data", agent: "a" })).structured!["id"] as string;
     const record = parseChecks(CHECKS);
-    const refused = await call("checks_set", { sessionId: data, record });
-    expect(refused.text).toMatch(/is not what git log prints for the config's paths at main/);
     await mkdir(join(root, "src"), { recursive: true });
     await writeFile(join(root, "src", "a.rs"), "a");
     await sh(root, ["add", "src/a.rs"]);
     await sh(root, ["commit", "-q", "-m", "feat: a"]);
     const atMain = await sh(root, ["rev-parse", "--short=7", "HEAD"]);
-    expect((await call("checks_set", { sessionId: data, record: { ...record, fingerprint: atMain } })).structured).toMatchObject({ fingerprint: atMain });
+    await setChecks(await openRepo(root), { ...record, fingerprint: atMain });
     expect((await call("checks_fingerprint")).structured).toEqual({ record: atMain, main: atMain, stands: true });
     const appended = await call("buildlog_append", { sessionId: data, group: "data", milestone: "B2", title: "The store", date: "2026-11-05", markdown: "Built." });
     expect(appended.structured).toMatchObject({ entry: { milestone: "B2", markdown: "Built." } });

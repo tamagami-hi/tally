@@ -119,7 +119,6 @@ const OWN: Readonly<Record<string, string>> = {
   "views_claude.write": "true to write the block into CLAUDE.md (operator session); false to only show it",
   "context_pack.level": "the scope to read",
   "context_pack.track": "the track, for the track level; the session's own when left out",
-  "checks_set.record": "the whole record: its title, intro, fingerprint and tables of measured results",
   "buildlog_append.amend": "true adds to the milestone's section: new commits, paragraphs and rows; title and date may then be left out",
   "buildlog_append.date": "the section's date, as YYYY-MM-DD",
   "buildlog_append.title": "the section's title",
