@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { checkTrackPaths } from "../../src/land/checks.ts";
-import { matchesPath } from "../../src/land/path-checks.ts";
+import { checksFor, matchesPath } from "../../src/land/path-checks.ts";
 import { isUnder, namedFile, normalPath } from "../../src/land/paths.ts";
 
 describe("a path's normal form", () => {
@@ -58,5 +58,15 @@ describe("a track with no paths", () => {
 
     expect(() => checkTrackPaths(track, brought)).not.toThrow();
     expect(() => checkTrackPaths({ ...track, paths: [] }, brought)).not.toThrow();
+  });
+});
+
+describe("a check's pattern against a file's name as git gives it", () => {
+  test("web/* does not choose its check for a file under a folder named ' web', and still does for web/x.ts", () => {
+    const check = { name: "web", command: ["true"], paths: ["web/*"] };
+
+    expect(checksFor([check], [" web/x.ts"])).toEqual([]);
+    expect(checksFor([check], ["web/x.ts"])).toEqual([check]);
+    expect(matchesPath("web/*/", "web/x.ts")).toBe(true);
   });
 });

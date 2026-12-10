@@ -29,7 +29,7 @@ function globPattern(glob: string): RegExp {
 
 export function matchesPath(pattern: string, file: string): boolean {
   const path = normalPath(pattern);
-  if (path.includes(WILDCARD)) return globPattern(path).test(normalPath(file));
+  if (path.includes(WILDCARD)) return globPattern(path).test(file);
   return isUnder([path], file);
 }
 
