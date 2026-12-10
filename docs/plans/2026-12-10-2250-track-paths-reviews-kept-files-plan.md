@@ -2,8 +2,18 @@
 
 **Written:** 2026-12-10 22:50 IST (2026-12-10 17:20 UTC)
 **Base:** `main` at `e6fb926`, version 0.10.1 (2,412 tests and one gated check in 350 files; 75 MCP tools and `tools/list` 76,437 characters where commands run, 73 tools and 73,741 where none does; the builder's list 27 tools and 26,867, the reviewer's 15 tools and 18,094).
-**Status:** not built.
-**Builds as:** one release, **0.11.0**, by one builder, Parts A to E in that order.
+**Status:** built on 2026-12-10 and 2026-12-11 on one branch, as 0.11.0 (Parts A to E) with its fix round 0.11.1, then 0.12.0 (section 11, the second trim) with its fix round 0.12.1, in the 38 commits from `5928fb2` to `5c16a5e` (2,526 tests and one gated check in 370 files; 73 MCP tools and `tools/list` 73,795 characters where commands run, 71 tools and 71,099 where none does; the builder's list 27 tools and 26,877, the reviewer's 15 tools and 18,252; the whole list's limit 75,000). Only 0.12.1 was released. In the service since 2026-12-11, 00:43 IST. The text below is the plan as it was written before the builds. Where the build differs:
+- **A file's name is compared as git gives it.** Only a declared path is put in its normal form. The first build trimmed the file's name too, and a file under a folder whose name begins with a space passed as inside the track's paths; the fix round closed it, and reads git's names NUL-separated wherever the guard or the records rely on them.
+- **A.3:** at the join and in the direct landing's early check, a committed file counts only when the landing would bring a change to it: a branch that cherry-picked a commit of main, or that carries another track's commits after that track landed, is not refused. The refusal adds the rebase as a way out. The direct landing also checks the range it fast-forwards.
+- **An empty list of paths means no paths,** in the guard, in `ledger_check` for one track, in the work order and in what `track_open` stores.
+- **B:** the cleared review carries `clearedBy`, and that field is what a task's state reads, so a cycle's close keeps a clearing whichever milestone it archives. Clearing a review takes the right to write its task's track: an operator session, a session of that track or of its parent. A clearing stands when the clearing task is later reviewed `fix`.
+- **D.2:** a list of ended sessions that cannot be read is started again and the problem said once.
+- **E:** an amend that changes nothing is refused.
+- **Added from an earlier check of 0.9.5:** a close that keeps a track's notes says so when the free space could not be read.
+- **Section 11** as written.
+
+`DESIGN.md` sections 29 and 30 have each of these, with what was measured.
+**Builds as:** 0.11.0 by one builder, Parts A to E in that order; then 0.12.0, section 11.
 **Checked:** every finding below was read against the code at `e6fb926` on 2026-12-10, and the count of calls was read from the running service the same evening.
 **This repository is public.** This file names no private project, track, lock or path. Keep it that way when you edit it.
 
