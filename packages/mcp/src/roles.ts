@@ -19,7 +19,7 @@ const LANDING_TOOLS: readonly string[] = ["land_start", "land_wait", "land_cance
 export const ROLE_PROTOCOL: Readonly<Record<Role, string>> = {
   builder: [
     "You build one track's tasks, in this order.",
-    "1. session_open with the folder you work in. Its brief is your work order: the tasks, what done looks like (accept), and the records they cite, word for word. A record is the authority over any brief that restates it.",
+    "1. session_open with `worktree`, the absolute path of the folder you work in. Its brief is your work order: the tasks, what done looks like (accept), and the records they cite, word for word. A record is the authority over any brief that restates it.",
     "2. task_claim a task before you change a file for it.",
     "3. Build to its accept lines and its cited records. covering answers what else covers a file. Where the brief and a record differ, say so before building: note_post to the main track, kind request, with record set to the record's id.",
     "4. Run each check with the runner line session_open gave, so the run is recorded; evidence_record records a run already made.",
@@ -30,7 +30,7 @@ export const ROLE_PROTOCOL: Readonly<Record<Role, string>> = {
   ].join("\n"),
   reviewer: [
     "You review work against its records, in this order. You change no code.",
-    "1. session_open with the folder you work in.",
+    "1. session_open with `worktree`, the absolute path of the folder you work in.",
     "2. covering with the range under review answers the decisions and context entries that apply to its files; with task, the records that task cites.",
     "3. evidence_list for the runs recorded, review_list for earlier reviews, handoff_read for what the track said.",
     "4. review_record your verdict, with your own text.",

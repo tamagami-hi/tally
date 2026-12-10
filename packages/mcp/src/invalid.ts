@@ -6,9 +6,11 @@ const placed = (issue: z.core.$ZodIssue): string => {
   return issue.code === "unrecognized_keys" ? `${issue.path.join(".")} ${issue.message}` : `${issue.message} at ${issue.path.join(".")}`;
 };
 
+const FOLDER_GUESSES: readonly string[] = ["cwd", "folder", "path", "dir", "directory"];
+
 const HINTS: readonly { applies: (tool: string, keys: readonly string[], params: readonly string[]) => boolean; says: string }[] = [
   { applies: (_tool, keys, params) => keys.includes("repo") && params.includes("sessionId") && !params.includes("repo"), says: "a writing tool takes sessionId; its repository is its session's" },
-  { applies: (tool, keys) => tool === "session_open" && keys.includes("cwd"), says: "session_open takes worktree: the folder you work in" },
+  { applies: (tool, keys) => tool === "session_open" && keys.some((key) => FOLDER_GUESSES.includes(key)), says: "session_open takes worktree: the folder you work in" },
 ];
 
 export function unknownArguments(tool: string, params: readonly string[], keys: readonly string[]): string {

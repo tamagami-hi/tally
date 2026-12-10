@@ -32,4 +32,13 @@ describe("the roles over HTTP", () => {
     expect(unknown.status).toBe(404);
     expect(await unknown.json()).toEqual({ error: "no role tester; the roles are builder and reviewer" });
   });
+
+  test("each role's protocol, as /api/roles/<role> answers it, names worktree, the absolute path of the folder you work in", async () => {
+    const { app } = await service();
+
+    for (const role of ["builder", "reviewer"]) {
+      const answer = (await (await app.request(`/api/roles/${role}`)).json()) as { protocol: string };
+      expect(answer.protocol).toContain("1. session_open with `worktree`, the absolute path of the folder you work in.");
+    }
+  });
 });

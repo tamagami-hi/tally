@@ -78,7 +78,7 @@ async function projectOf(repos: Repos, name: string): Promise<string> {
 
 export function manyRepos(repos: Repos): RepoSource {
   return {
-    instructions: "tally tracks the builds of the repositories in its list; repo_list names them. Begin with session_open: give it the folder you work in, and it finds the repository and your track. Each repository is separate: a session reads and writes only its own. Read context_pack at your level before you write. Records change only through these tools; main is never pushed from here.",
+    instructions: "tally tracks the builds of the repositories in its list; repo_list names them. Begin with session_open: give it `worktree`, the absolute path of the folder you work in, and it finds the repository and your track. Each repository is separate: a session reads and writes only its own. Read context_pack at your level before you write. Records change only through these tools; main is never pushed from here.",
     forSession: async (sessionId) => (await repos.ofSession(sessionId)).repo,
     forWorktree: async (path) => {
       const folder = await realFolder(path);
@@ -111,7 +111,7 @@ export function boundRepo(repos: Repos, name: string): RepoSource {
   const many = manyRepos(repos);
   return {
     prefix: `/r/${name}`,
-    instructions: `tally tracks the build of ${name} at this address, ${repoAddress(name)}: a read that names no session and no repo reads ${name}. Begin with session_open: give it the folder you work in, which must be in ${name}. Read context_pack at your level before you write. Records change only through these tools; main is never pushed from here.`,
+    instructions: `tally tracks the build of ${name} at this address, ${repoAddress(name)}: a read that names no session and no repo reads ${name}. Begin with session_open: give it \`worktree\`, the absolute path of the folder you work in, which must be in ${name}. Read context_pack at your level before you write. Records change only through these tools; main is never pushed from here.`,
     forSession: (sessionId) => many.forSession(sessionId),
     forWorktree: async (path) => {
       const opened = await many.forWorktree(path);

@@ -37,6 +37,17 @@ describe("an argument a tool does not take", () => {
   });
 });
 
+describe("a guess at session_open's folder", () => {
+  test.each(["folder", "path", "dir", "directory"])("given as %s, names worktree as cwd does", async (key) => {
+    const { call, trees } = await serving();
+
+    const refused = await call("session_open", { [key]: trees["data"]!, agent: "claude" });
+
+    expect(refused.text).toContain(`session_open takes no '${key}'`);
+    expect(refused.text).toContain("session_open takes worktree: the folder you work in");
+  });
+});
+
 describe("the lists' limit", () => {
   test("holds at most 200 on evidence_list, note_list, decision_list and question_list", async () => {
     const { call, data } = await serving();

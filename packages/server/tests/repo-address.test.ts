@@ -82,6 +82,16 @@ describe("an MCP address for each repository", () => {
     expect(atWhole.instructions).toMatch(/^tally tracks the builds of the repositories in its list; repo_list names them\./);
   });
 
+  test("the instructions at /mcp and at a repository's address name worktree, the absolute path of the folder you work in", async () => {
+    const { app } = await two();
+
+    const atBeta = await rpc<{ instructions: string }>(app, "/r/beta/mcp", "initialize", INIT);
+    const atWhole = await rpc<{ instructions: string }>(app, "/mcp", "initialize", INIT);
+
+    expect(atWhole.instructions).toContain("Begin with session_open: give it `worktree`, the absolute path of the folder you work in, and it finds the repository and your track.");
+    expect(atBeta.instructions).toContain("Begin with session_open: give it `worktree`, the absolute path of the folder you work in, which must be in beta.");
+  });
+
   test("answers 404 for a repository that is not listed", async () => {
     const { app } = await two();
 
