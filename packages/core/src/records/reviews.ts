@@ -152,7 +152,7 @@ export async function recordReview(repo: Repo, session: Session, input: ReviewIn
     await assertStillPlanned(repo, input.milestone, input.task);
     const file = await readReviews(repo);
     assertFollows(file.reviews, input);
-    const named = await clearedBy(repo, file.reviews, file.nextId, clears);
+    const named = await clearedBy(repo, session, file.reviews, file.nextId, clears);
     const id = `review-${file.nextId}`;
     const kept = input.text === undefined ? report : await textKept(repo, id, input.text);
     const made: Review = {

@@ -110,8 +110,12 @@ export async function listSessions(repo: Pick<Repo, "stateDir">): Promise<Sessio
   return (await sessionsFile(repo).read()).sessions;
 }
 
+export function mayWrite(repo: Repo, session: Pick<Session, "track">, track: string): boolean {
+  if (isOperator(repo, session) || session.track === track) return true;
+  return repo.config.tracks.find((one) => one.name === track)?.parent === session.track;
+}
+
 export function assertMayWrite(repo: Repo, session: Session, track: string): void {
-  if (isOperator(repo, session) || session.track === track) return;
-  if (repo.config.tracks.find((one) => one.name === track)?.parent === session.track) return;
+  if (mayWrite(repo, session, track)) return;
   throw new TallyError(`session ${session.id} is bound to track ${session.track} and may not write track ${track}'s records`);
 }

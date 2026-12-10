@@ -43,14 +43,14 @@ describe("a land review that clears another task's findings", () => {
     expect(await needing(repo)).toContain("done");
   });
 
-  test("one review clears three, from a session of another track", async () => {
-    const { repo, data, engine, head } = await reviewing();
+  test("one review clears three, from an operator session", async () => {
+    const { repo, data, operator, head } = await reviewing();
     await landedAt(repo, "4 manifest", LANDED_AT);
     await recordReview(repo, data, { ...blocking("done"), commit: head });
     await recordReview(repo, data, { ...blocking("4 manifest", "stop"), commit: head });
     await recordReview(repo, data, { ...blocking("5 transcoder"), commit: head });
 
-    const answer = await recordReview(repo, engine, { ...landing("T9 store", ["review-1", "review-2", "review-3"]), commit: head });
+    const answer = await recordReview(repo, operator, { ...landing("T9 store", ["review-1", "review-2", "review-3"]), commit: head });
 
     expect(answer.cleared?.map((one) => one.task)).toEqual(["done", "4 manifest", "5 transcoder"]);
     for (const task of ["done", "4 manifest", "5 transcoder"]) expect((await stateOf(repo, task)).state).toBe("clear");

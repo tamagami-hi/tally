@@ -2,6 +2,7 @@ import { readCycles, cycleDir } from "../cycles/file.ts";
 import { TallyError, namedList } from "../errors.ts";
 import type { Review, ReviewVerdict } from "../schema/reviews.ts";
 import { tolerated } from "../store/json.ts";
+import { mayWrite, type Session } from "../state/sessions.ts";
 import type { Repo } from "../store/records.ts";
 import { readReviews } from "./reviews.ts";
 
@@ -53,7 +54,7 @@ async function unknownReview(repo: Repo, reviews: readonly Review[], nextId: num
   return new TallyError(`no review has the id ${id}; the reviews that block now: ${blockingNow(reviews)}`);
 }
 
-export async function clearedBy(repo: Repo, reviews: readonly Review[], nextId: number, clears: readonly string[]): Promise<Cleared[]> {
+export async function clearedBy(repo: Repo, session: Pick<Session, "track">, reviews: readonly Review[], nextId: number, clears: readonly string[]): Promise<Cleared[]> {
   const cleared: Cleared[] = [];
   for (const id of clears) {
     const review = reviews.find((one) => one.id === id);
@@ -62,6 +63,7 @@ export async function clearedBy(repo: Repo, reviews: readonly Review[], nextId: 
     if (review.clearedBy !== undefined) throw new TallyError(`${id} is already cleared by ${review.clearedBy}`);
     const newest = newestOf(reviews, review);
     if (newest !== review) throw new TallyError(`${id} is not the newest review of ${taskName(review)}; its newest is ${newest?.id ?? id}`);
+    if (!mayWrite(repo, session, review.track)) throw new TallyError(`${id} is a review of ${taskName(review)} on track ${review.track}, so only an operator session, a session of ${review.track} or of its parent track clears it`);
     cleared.push({ review: id, milestone: review.milestone, task: review.task });
   }
   return cleared;
