@@ -49,6 +49,8 @@ A tracked repository gets `docs/records/config.json` and `docs/records/ledger.js
 
 **0.12.0** (2026-12-11, [DESIGN.md](DESIGN.md) §30): the second trim of the tool list, by the count of calls. `checks_set` leaves the list, and `tally checks set --file` writes the same record; `milestone_deliver` folds into `milestone_edit`, which adds deliverables with `delivers` beside `drop`. The other ten tools never called stay, each the only door to what it does. The list is 73 tools and 73,795 characters where commands run, within a limit lowered to 75,000, and 71 tools where none runs.
 
+**0.12.1** (2026-12-11, [DESIGN.md](DESIGN.md) §30.6): the fix round after the review of 0.11.1 and 0.12.0. A landing's change to the records folder is refused whatever the file is called (git's names are read with `-z` wherever a landing or a records commit relies on them, so a name git would quote no longer slips past); a check's pattern reads a file's name as git gives it; and two tests that hold what 0.11.1 and 0.12.0 built. The tool list is 0.12.0's byte for byte: 73 tools, 71 where the service runs no command.
+
 ```bash
 cp .env.example .env        # your uid and gid, the workspace folder, your git config
 docker compose up -d --build

@@ -1445,7 +1445,7 @@ Not changed, though the reader named them: the suffix `withoutTaskList` strips, 
 
 What was measured: the tool list did not change in this round (75 tools and 76,764 characters where commands run, 73 and 74,068 where none runs, the builder's 26,877, the reviewer's 18,252; the four fingerprints hold). **The suite:** 2,514 tests passed and one gated check in 368 files (2,488 in 360 at 0.11.0). Each item's tests were seen failing on their assertions first, or, for a control, passing before and after. In the built image the private end-to-end driver passed 151 steps (148 at 0.11.0): among them a commit on a lane under a folder whose name begins with a space is refused and named as git has it, a lane that cherry-picked a commit of main outside its paths joins the queue and lands its own commits with main holding that commit once, and a lane's session clearing another track's task's review is refused while an operator session's is accepted and the cleared review carries `clearedBy`.
 
-## 30. The second trim of the tool list (0.12.0, built 2026-12-11)
+## 30. The second trim of the tool list (0.12.0), with its fix round (0.12.1, built 2026-12-11)
 
 Built from section 11 of the plan of 2026-12-10, added on 2026-12-11 when the operator asked for a trim by the count of calls and left the choice of what goes to the planner. The count, read from the running service that day: 5,794 calls in the 19 days from 2026-11-21, 62 of the 73 tools that 0.11.0 lists where no command runs called, 11 never (10,729 characters of the list). The tool list changes in three ways only: `checks_set` leaves it, `milestone_deliver` leaves it and `milestone_edit` gains `delivers` in its place, and `milestone_edit`'s description says so. No stored record changes.
 
@@ -1494,3 +1494,15 @@ The builder's and the reviewer's lists held neither tool and are the same where 
 - **Stored:** nothing new. **Going back:** 0.11.1 and older still list both tools; a config or a record written by either reads the same to 0.12.0, and what 0.12.0 writes reads the same to them (a deliverable added by `milestone_edit` is the same deliverable `milestone_deliver` adds).
 - **The command line:** unchanged; `tally checks set` is the door for the code-check record.
 - **What changes for a caller:** a session that calls `checks_set` or `milestone_deliver` after the upgrade gets the protocol's error for an unknown tool; `checks_set` was last called on 2026-11-23. A client keeps the list it loaded and sees the new one at its next connection.
+
+### 30.6 The fix round (0.12.1)
+
+The planner's runs of 0.11.1 and 0.12.0 were green (the suite, the driver's 153 steps, the image's list with exactly the two removals), and the independent reader's second pass over both found nothing of weight. 0.12.0 was not released by itself: it and this round ship together as 0.12.1. The round:
+
+- **The direct landing's check has a test in both modes.** `assertLands` was held only in the worktree mode; a test now holds it with `commands.landing` configured, where a commit outside the paths made before the landing's own commit does not land and that commit is undone. Taken out of `landTested`, the call lets the commit land and the test fails.
+- **`delivers` on a built milestone has a test,** which fails with the check taken out.
+- **A check's pattern reads a file's name as git gives it.** `matchesPath` still compared a pattern with the file's name in its normal form, so `web/*` chose its check for a file under a folder named `" web"`. The name is now compared as given, as `isUnder` does since 0.11.1.
+- **A landing's change to the records folder is found whatever the file is called.** Older than 0.11.0: `refuseRecordChanges` read git's names without `-z`, and git quotes a name with a non-ASCII byte, a quote or a newline, so `docs/records/é.json` passed it, and on a track with no paths such a file landed. It now reads the range with `filesChanged` (`-z`, no rename detection). The other readers of git's names that a landing or a records commit relies on read with `-z` too: the staged files a landing was not told about (so a staged `src/é.rs` named in `files` is no longer refused as unrelated), the working files of a verified landing, the count of a records commit, and the paths a close after a records commit waits on. Left as they are, since neither the guard nor the ledger relies on them: the conflict lists a failed rebase shows, `covering`'s files for a range, the work order's overlaps, the inbox's commits on main and the watcher's change stamp.
+- **29.10 says** how a clearing was stored in 0.11.0 and is read since 0.11.1.
+
+What was measured: the tool list did not change in this round (73 tools and 73,795 characters where commands run, 71 and 71,099 where none runs, the builder's 26,877, the reviewer's 18,252; the four fingerprints hold). **The suite:** 2,526 tests passed and one gated check in 370 files (2,521 in 369 at 0.12.0). DRIVER_121
