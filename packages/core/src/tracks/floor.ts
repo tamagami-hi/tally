@@ -34,9 +34,12 @@ export interface Keeping {
   bytes: number;
 }
 
-export async function assertRoomToKeep(keeping: Keeping, freeSpace: FreeSpace): Promise<void> {
+export const uncheckedAt = (closed: string): string => `the free space at ${closed} could not be read, so the notes were kept without the check`;
+
+export async function assertRoomToKeep(keeping: Keeping, freeSpace: FreeSpace): Promise<string | undefined> {
   const free = await readFree(freeSpace, keeping.closed);
-  if (free === undefined || free - keeping.bytes >= KEEP_FLOOR_BYTES) return;
+  if (free === undefined) return uncheckedAt(keeping.closed);
+  if (free - keeping.bytes >= KEEP_FLOOR_BYTES) return undefined;
   const copy = Math.ceil(keeping.bytes / MIB);
   const left = Math.max(0, Math.floor(free / MIB));
   throw new TallyError(`keeping the notes of track ${keeping.track} would copy ${copy} MB where ${left} MB are free, and tally leaves at least ${FLOOR_MB} MB free on that disk; free space there, or delete from ${keeping.scratch}/ what need not be kept, then close the track again`);

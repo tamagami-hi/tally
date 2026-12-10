@@ -30,7 +30,9 @@ export function amendedEntry<E extends Amendable>(entry: E, input: AmendInput): 
   const added = [...new Set(input.commits ?? [])].filter((commit) => !entry.commits.includes(commit));
   const title = input.title?.trim();
   if (title === "") throw new TallyError("a build log section's title is a few words, not empty");
-  const changes = markdown !== "" || Object.keys(fields).length > 0 || added.length > 0 || title !== undefined || input.date !== undefined;
+  const renamed = title !== undefined && title !== entry.title;
+  const redated = input.date !== undefined && input.date !== entry.date;
+  const changes = markdown !== "" || Object.keys(fields).length > 0 || added.length > 0 || renamed || redated;
   if (!changes) throw new TallyError(`the amend adds nothing to ${input.group}'s section for ${input.milestone}: give markdown, new commits, a field, a title or a date`);
   const rows = Object.fromEntries(ROWS.flatMap((key) => (fields[key] === undefined ? [] : [[key, [...(entry[key] ?? []), ...fields[key]]]])));
   return {

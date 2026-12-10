@@ -28,11 +28,12 @@ export async function fingerprint(dir: string, config: Config): Promise<string> 
 }
 
 const TRAILING_SLASHES = /\/+$/;
+const REPEATED_SLASHES = /\/{2,}/g;
 const LEADING_HERE = /^(?:\.\/+)+/;
 const HERE = ".";
 
 export function normalPath(path: string): string {
-  const stripped = path.trim().replace(TRAILING_SLASHES, "").replace(LEADING_HERE, "");
+  const stripped = path.trim().replace(REPEATED_SLASHES, "/").replace(TRAILING_SLASHES, "").replace(LEADING_HERE, "");
   return stripped === HERE ? "" : stripped;
 }
 

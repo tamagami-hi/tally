@@ -63,7 +63,7 @@ const EMPTY_DECISIONS: DecisionsFile = { schema: 1, decisions: [], replaced: [] 
 
 export function applying(repo: Repo, track: string, inForce: readonly Entry[]): Entry[] {
   const area = repo.config.tracks.find((t) => t.name === track)?.paths;
-  const isWithin = (entry: Entry): boolean => area === undefined || entry.paths.length === 0 || entry.paths.some((path) => area.some((within) => overlaps(path, within)));
+  const isWithin = (entry: Entry): boolean => area === undefined || area.length === 0 || entry.paths.length === 0 || entry.paths.some((path) => area.some((within) => overlaps(path, within)));
   return inForce.filter((entry) => entry.kind !== RULE && isWithin(entry));
 }
 

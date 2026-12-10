@@ -37,7 +37,7 @@ const findings = (count: number): string => `${count} blocking finding${count ==
 export function needingText(one: Pick<Needing, "milestone" | "task" | "latest">): string {
   const name = `${one.milestone} '${one.task}'`;
   if (one.latest === undefined) return `${name} landed with no review: record one with review_record; if it needs none, an operator session records the verdict waived with the reason`;
-  return `${name} has ${one.latest.id} with ${findings(one.latest.blocking)} and no later review: record the follow-up with review_record (follows: ${one.latest.id})`;
+  return `${name} has ${one.latest.id} with ${findings(one.latest.blocking)} and no later review: record a follow-up review of this task with review_record (follows: ${one.latest.id}), or, where the fix landed as another task, name ${one.latest.id} in clears on that task's land review`;
 }
 
 export function reviewGaps(ledger: Ledger, reviews: readonly Review[], setting: ReviewSetting | undefined): Gap[] {

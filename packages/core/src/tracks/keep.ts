@@ -24,6 +24,7 @@ export interface Kept {
   folder?: string;
   skipped?: Skipped;
   leftOut?: string;
+  unchecked?: string;
 }
 
 interface Found {
@@ -145,8 +146,8 @@ export async function keepScratch(repo: Repo, tree: string, track: string, optio
   if (worth.length === 0) return said;
   const closed = join(repo.root, SCRATCH_ROOT, CLOSED_FOLDER);
   const bytes = all.reduce((sum, one) => sum + one.bytes, 0);
-  await assertRoomToKeep({ track, scratch: join(tree, SCRATCH_ROOT), closed, bytes }, options.freeSpace);
+  const unchecked = await assertRoomToKeep({ track, scratch: join(tree, SCRATCH_ROOT), closed, bytes }, options.freeSpace);
   const folder = await freeFolder(join(closed, own), options.now);
   await copiedInto(folder, worth, leftOut);
-  return { folder, ...said };
+  return { folder, ...said, ...(unchecked === undefined ? {} : { unchecked }) };
 }

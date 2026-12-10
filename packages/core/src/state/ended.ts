@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { TallyError } from "../errors.ts";
+import { TallyError, messageOf } from "../errors.ts";
 import { statePath } from "../land/paths.ts";
+import { writeJsonAtomic } from "../store/json.ts";
+import { withLock } from "../store/lock.ts";
 import type { Repo } from "../store/records.ts";
 import { StateFile } from "./file.ts";
 
@@ -25,16 +27,33 @@ export const CLOSED: EndWhy = { why: "closed" };
 
 const endedFile = (repo: Pick<Repo, "stateDir">): StateFile<z.infer<typeof endedFileSchema>> => new StateFile(statePath(repo, ENDED_FILE), endedFileSchema, () => ({ sessions: [] }));
 
-export async function keepEnded(repo: Pick<Repo, "stateDir">, ended: EndedSession): Promise<void> {
-  await endedFile(repo).update((file) => ({ value: { sessions: [...file.sessions, ended].slice(-MOST_ENDED) }, result: undefined }));
+export const STARTED_AGAIN = "the list of ended sessions could not be read, so it was started again with this ending";
+
+async function heldEndings(file: StateFile<z.infer<typeof endedFileSchema>>): Promise<{ sessions: EndedSession[]; unread?: string }> {
+  try {
+    return { sessions: (await file.read()).sessions };
+  } catch (error: unknown) {
+    return { sessions: [], unread: messageOf(error) };
+  }
+}
+
+export async function keepEnded(repo: Pick<Repo, "stateDir">, ended: EndedSession): Promise<string | undefined> {
+  const file = endedFile(repo);
+  return withLock(file.path, async () => {
+    const held = await heldEndings(file);
+    await writeJsonAtomic(file.path, endedFileSchema.parse({ sessions: [...held.sessions, ended].slice(-MOST_ENDED) }));
+    return held.unread === undefined ? undefined : `${STARTED_AGAIN}: ${held.unread}`;
+  });
 }
 
 const MINUTE_END = 16;
 const shownTime = (at: string): string => `${at.slice(0, MINUTE_END).replace("T", " ")} UTC`;
 
+const minutes = (count: number): string => `${count} idle minute${count === 1 ? "" : "s"}`;
+
 function endedSentence(one: EndedSession): string {
   const who = `session ${one.id} (${one.agent} on ${one.track})`;
-  const what = one.why === "expired" ? `expired at ${shownTime(one.at)} after ${one.idleMinutes ?? 0} idle minutes` : `was closed at ${shownTime(one.at)}`;
+  const what = one.why === "expired" ? `expired at ${shownTime(one.at)} after ${minutes(one.idleMinutes ?? 0)}` : `was closed at ${shownTime(one.at)}`;
   return `${who} ${what}; open a new one with session_open`;
 }
 

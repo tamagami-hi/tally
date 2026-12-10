@@ -63,10 +63,11 @@ function skippedSaid(skipped: Skipped | undefined): string {
 function keptSaid(closed: TrackClosed, name: string): string {
   const notes = closed.kept === undefined ? "" : ` Its notes are in ${CLOSED_FOLDER_NOTE}/${closed.kept.split("/").at(-1) ?? name}.`;
   const leftOut = closed.leftOut === undefined ? "" : ` The temporary folder ${closed.leftOut} (commands.tmpdir) was left out.`;
-  return `${notes}${skippedSaid(closed.skipped)}${leftOut}`;
+  const unchecked = closed.unchecked === undefined ? "" : ` ${closed.unchecked.charAt(0).toUpperCase()}${closed.unchecked.slice(1)}.`;
+  return `${notes}${skippedSaid(closed.skipped)}${leftOut}${unchecked}`;
 }
 
-async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date, options: IdleOptions): Promise<boolean> {
+async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date, options: IdleOptions): Promise<TrackClosed | false> {
   const { name } = track;
   if (!(await isLanded(repo, name)) || (await isBusy(repo, tracks, name))) return false;
   const ahead = Number(await gitMust(repo.root, ["rev-list", "--count", `${repo.config.mainBranch}..${track.branch}`]));
@@ -88,7 +89,7 @@ async function closeOne(repo: Repo, tracks: readonly OpenedTrack[], track: Opene
   const closed = await attempted(repo, track, { by: { track: repo.config.mainBranch, agent: TALLY }, now, why: `landed, and idle since ${new Date(since).toISOString()}`, ...diskOf(options) });
   if (closed === undefined) return false;
   await tell(repo, track, `track ${name} was closed: its work is on main and it sat idle for ${idleFor} minutes.${keptSaid(closed, name)}`, now);
-  return true;
+  return closed;
 }
 
 const isStillOpen = async (repo: Repo, name: string): Promise<boolean> => (await readTracks(repo.recordsDir)).tracks.some((one) => one.name === name && isOpen(one));
@@ -115,7 +116,7 @@ export type IdleOptions = DiskOptions;
 async function passOver(repo: Repo, tracks: readonly OpenedTrack[], track: OpenedTrack, now: Date, options: IdleOptions): Promise<IdleResult> {
   const problem = (error: unknown): string => `${track.name}: ${messageOf(error)}`;
   const outcome = await closeOne(repo, tracks, track, now, options).catch(problem);
-  if (outcome === true) return { closed: [track.name], problems: [] };
+  if (typeof outcome === "object") return { closed: [track.name], problems: outcome.unchecked === undefined ? [] : [`${track.name}: ${outcome.unchecked}`] };
   const before = typeof outcome === "string" ? [outcome] : [];
   const failed = await standing(repo, track.name).catch((error: unknown) => [problem(error)]);
   return { closed: [], problems: [...before, ...failed] };

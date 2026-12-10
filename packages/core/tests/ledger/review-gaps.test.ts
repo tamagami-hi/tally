@@ -18,7 +18,7 @@ describe("the review gaps", () => {
     const after = (await checkLedger(repo, await new Records(repo).readLedger())).check.gaps;
 
     expect(none).toContain(NONE);
-    expect(after).toContain(`B2 'done' has ${open.review.id} with 1 blocking finding and no later review: record the follow-up with review_record (follows: ${open.review.id})`);
+    expect(after).toContain(`B2 'done' has ${open.review.id} with 1 blocking finding and no later review: record a follow-up review of this task with review_record (follows: ${open.review.id}), or, where the fix landed as another task, name ${open.review.id} in clears on that task's land review`);
     expect(after).not.toContain(NONE);
   });
 

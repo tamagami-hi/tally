@@ -63,6 +63,6 @@ export async function checkLedger(repo: Repo, ledger: Ledger, track?: string): P
   const gaps = [...gapsOf(ledger, track), ...reviewed.filter((gap) => gap.track === track)].map((gap) => gap.text);
   const paths = config.tracks.find((one) => one.name === track)?.paths;
   const parked = parkedIn(ledger, track);
-  if (paths === undefined) return answer(found, gaps, parked, COVERED, `track ${track} has no paths in the config, so missing lists every commit on main no record names, not only ${track}'s`);
+  if (paths === undefined || paths.length === 0) return answer(found, gaps, parked, COVERED, `track ${track} has no paths in the config, so missing lists every commit on main no record names, not only ${track}'s`);
   return answer({ ...found, missing: await changingOnly(root, owed.missing, paths) }, gaps, parked, `${COVERED} that changes only ${paths.join(", ")}`);
 }

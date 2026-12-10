@@ -34,6 +34,7 @@ export interface TrackClosed {
   kept?: string;
   skipped?: Skipped;
   leftOut?: string;
+  unchecked?: string;
 }
 
 export interface CloseBy {

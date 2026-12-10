@@ -32,8 +32,8 @@ async function recordsSaid(repo: Repo, commit: string | null, othersOpen: boolea
 
 async function kept(repo: Repo, session: Session, why: EndWhy, now: Date): Promise<{ problem?: string }> {
   try {
-    await keepEnded(repo, { id: session.id, agent: session.agent, track: session.track, at: now.toISOString(), ...why });
-    return {};
+    const unread = await keepEnded(repo, { id: session.id, agent: session.agent, track: session.track, at: now.toISOString(), ...why });
+    return unread === undefined ? {} : { problem: `the session is closed; ${unread}` };
   } catch (error: unknown) {
     return { problem: `the session is closed, but it was not kept among the ended sessions, so a later call on it is told only that it is unknown: ${messageOf(error)}` };
   }

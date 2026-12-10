@@ -29,8 +29,13 @@ export interface TrackOpened {
 
 const PATTERN = "*";
 
+const leavesWorktree = (given: string): boolean => {
+  const path = given.trim();
+  return isAbsolute(path) || path.split("/").includes("..");
+};
+
 function assertRelative(paths: readonly string[]): void {
-  const outside = paths.find((path) => isAbsolute(path) || path.split("/").includes(".."));
+  const outside = paths.find(leavesWorktree);
   if (outside !== undefined) throw new TallyError(`a track's paths are relative to its worktree: ${outside}`);
 }
 
@@ -88,7 +93,7 @@ async function undone(repo: Repo, branch: string, folder: string): Promise<void>
 
 export async function openTrack(repo: Repo, session: Session, input: OpenTrackInput, now = new Date()): Promise<TrackOpened> {
   checkedInput(input);
-  const asked = input.paths === undefined ? undefined : trackPaths(input.paths);
+  const asked = input.paths === undefined || input.paths.length === 0 ? undefined : trackPaths(input.paths);
   const parent = parentFor(repo, session, input.parent);
   const paths = pathsFor(await reopenRepo(repo), input.name, parent, asked);
   const record: OpenedTrack = {

@@ -48,8 +48,10 @@ export async function closeIdleSessions(repo: Repo, now = new Date()): Promise<I
     const landing = (await queueFile(repo).read()).tickets.some((ticket) => ticket.sessionId === id && isActive(ticket));
     if (landing) continue;
     const problem = await logExpiry(repo, still, now);
-    closed.push((await endSession(repo, id, now, { why: "expired", idleMinutes: idleMinutes(still, now) })).session);
+    const ended = await endSession(repo, id, now, { why: "expired", idleMinutes: idleMinutes(still, now) });
+    closed.push(ended.session);
     if (problem !== undefined) problems.push(problem);
+    if (ended.problem !== undefined) problems.push(`${still.agent}'s session on track ${still.track} was ended as idle; ${ended.problem}`);
   }
   return { closed, problems };
 }
