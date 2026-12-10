@@ -62,7 +62,7 @@ describe("a file not found from a relative path", () => {
     const refused = await call("review_record", { sessionId: data, ...REVIEW, commit: head, report: ".temp/reviews/r1.md" });
 
     expect(refused.isError).toBe(true);
-    expect(refused.text).toBe(`the report does not exist: ${join(trees["data"]!, ".temp/reviews/r1.md")}; a relative path is read against the session's worktree, ${trees["data"]!}; an absolute path under ${join(root, ".temp")} is accepted too`);
+    expect(refused.text).toBe(`the report does not exist: ${join(trees["data"]!, ".temp/reviews/r1.md")}; a relative path is read against the session's worktree, ${trees["data"]!}; an absolute path under the main checkout's .temp/, ${join(root, ".temp")}, is accepted too`);
   });
 
   test("is accepted from a lane session when it is an absolute path under the repository's .temp/", async () => {
@@ -75,12 +75,12 @@ describe("a file not found from a relative path", () => {
     expect(recorded.isError).toBe(false);
   });
 
-  test("names the log folder for evidence_record", async () => {
+  test("names the same two places for evidence_record", async () => {
     const { call, data, root, trees } = await serving();
 
     const refused = await call("evidence_record", { sessionId: data, milestone: "B2", task: "4 manifest", kind: "green", command: ["true"], cwd: ".", started: "", seconds: 0, exit: 0, logPath: "green.log" });
 
-    expect(refused.text).toBe(`the log does not exist: ${join(trees["data"]!, "green.log")}; a relative path is read against the session's worktree, ${trees["data"]!}; an absolute path under ${join(root, ".temp/tally/logs")} is accepted too`);
+    expect(refused.text).toBe(`the log does not exist: ${join(trees["data"]!, "green.log")}; a relative path is read against the session's worktree, ${trees["data"]!}; an absolute path under the main checkout's .temp/, ${join(root, ".temp")}, is accepted too`);
   });
 
   test("is refused as before when the path given is absolute", async () => {

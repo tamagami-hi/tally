@@ -10,7 +10,7 @@ async function builder() {
   const { repo, trees } = await makeTracked();
   const { call } = await connect(repo);
   const data = await opened(call, trees["data"]!, "claude");
-  return { repo, call, data };
+  return { repo, call, data, tree: trees["data"]! };
 }
 
 describe("a check made by hand", () => {
@@ -35,13 +35,13 @@ describe("a check made by hand", () => {
     expect((await call("evidence_list", { milestone: "B2" })).structured).not.toHaveProperty("manual");
   });
 
-  test("refuses an attachment outside the repository's .temp/, and records nothing", async () => {
-    const { repo, call, data } = await builder();
+  test("refuses an attachment outside the session's worktree and the main checkout's .temp/, and records nothing", async () => {
+    const { repo, call, data, tree } = await builder();
 
     const refused = await call("evidence_manual", { sessionId: data, ...CHECK, attachments: [join(repo.root, "README.md")] });
 
     expect(refused.isError).toBe(true);
-    expect(refused.text).toContain("an attachment must be a file under the repository's .temp/");
+    expect(refused.text).toBe(`an attachment must be inside the session's worktree, ${tree}, or the main checkout's .temp/, ${join(repo.root, ".temp")}: ${join(repo.root, "README.md")}`);
     expect((await call("evidence_list", { milestone: "B2", kind: "manual" })).structured).toEqual({ checks: [], matched: 0 });
   });
 });
