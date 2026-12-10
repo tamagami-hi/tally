@@ -1444,3 +1444,53 @@ The planner's review of 0.11.0, with an independent reader, ran the suite and th
 Not changed, though the reader named them: the suffix `withoutTaskList` strips, a log read from anywhere under the main checkout's `.temp/`, the unbounded read of a log, the gap between checking a kept file's real path and reading it, an imported build log whose `built` becomes Markdown, and the instant between a close and its kept ending, all as before this release.
 
 What was measured: the tool list did not change in this round (75 tools and 76,764 characters where commands run, 73 and 74,068 where none runs, the builder's 26,877, the reviewer's 18,252; the four fingerprints hold). **The suite:** 2,514 tests passed and one gated check in 368 files (2,488 in 360 at 0.11.0). Each item's tests were seen failing on their assertions first, or, for a control, passing before and after. In the built image the private end-to-end driver passed 151 steps (148 at 0.11.0): among them a commit on a lane under a folder whose name begins with a space is refused and named as git has it, a lane that cherry-picked a commit of main outside its paths joins the queue and lands its own commits with main holding that commit once, and a lane's session clearing another track's task's review is refused while an operator session's is accepted and the cleared review carries `clearedBy`.
+
+## 30. The second trim of the tool list (0.12.0, built 2026-12-11)
+
+Built from section 11 of the plan of 2026-12-10, added on 2026-12-11 when the operator asked for a trim by the count of calls and left the choice of what goes to the planner. The count, read from the running service that day: 5,794 calls in the 19 days from 2026-11-21, 62 of the 73 tools that 0.11.0 lists where no command runs called, 11 never (10,729 characters of the list). The tool list changes in three ways only: `checks_set` leaves it, `milestone_deliver` leaves it and `milestone_edit` gains `delivers` in its place, and `milestone_edit`'s description says so. No stored record changes.
+
+### 30.1 The rule
+
+A tool leaves the list when another door that is in use does the same thing, or when it folds into a tool that stays. A tool that is the only door to something a repository was promised stays, called or not: a wrong removal stops a session's work until the next release, and a wrong keep costs one entry in a list that the clients in use load on demand. The whole list's limit comes down from 77,000 to 75,000 characters where commands run (`MOST_TOOLS_LIST`, `mcp/tests/meta.test.ts`); it is lowered by the planner and never raised.
+
+### 30.2 What goes, and where it is done now
+
+- **`checks_set`.** One call in 19 days, and the largest entry in the list (2,476 characters). `tally checks set --file <record.json>` writes the same record through the same function (`setChecks`), with the same refusal when the record's fingerprint is not what `tally checks fingerprint` prints for main; it is the door the first tracked repository's scripts use. Its registration, its entry in the tool table, its parameter text and the MCP tool's tests are gone; `setChecks`, the verb, `checks_fingerprint` and their tests stay.
+- **`milestone_deliver`.** Never called. `milestone_edit` takes `delivers` (`core/src/ledger/milestone-edit.ts`): the shape `milestone_add` takes, `[{ id, what, paths? }]`, added to the milestone through the same check (`distinctDeliverables`), so an id the milestone already has is refused in the same words; `drop` and `delivers` in one call are both applied, an id in both is refused, a built milestone is refused as before, and an edit that gives nothing names `delivers` among what it takes. The answer says what was added ("M2: delivers 2 more: json, xml"). It is an operator session's, as `milestone_deliver` was, so no session loses the verb. The refusal for a cover a milestone does not deliver (`ledger/details.ts`) and the guide name `milestone_edit`. The activity log records the write under `milestone_edit`, as it records every tool by its name; a `milestone_deliver` line of an older log reads as any other. The core function `deliver` stays, as 0.10.0 kept the core functions of the tools it removed.
+- **A call to either** is the SDK's own error for an unknown tool, `-32602 Tool <name> not found`, on both protocol revisions (`server/tests/removed-tools.test.ts`).
+- **No sentence an agent reads names either:** the descriptions, the server's instructions, the role protocols and lists, the briefs, the work order and the refusals held none but the one in `ledger/details.ts`; `GUIDE.md` named both and names the doors that stay; `README.md` and `RULES.md` named neither. This design keeps them as history.
+
+### 30.3 Never called, and kept
+
+| Tools | Why they stay |
+|---|---|
+| `phase_close` | Phases are in use, and the one open has not ended. It is also what commits the records where they wait for the phase. |
+| `rulebook_adopt`, `rule_tailor`, `project_set` | The only way to set a repository up or to change a rule, written on the operator's word and logged. Two listed repositories have not started. |
+| `context_put`, `context_retire` | The only way to write what `context_pack`, the briefs and `covering` read; the reviewer's protocol names `context_put`. |
+| `covering` | Named in both role protocols. The first tracked repository could not use a role address before 0.10.0, which the service did not run during the count. |
+| `trial_start`, `trial_end` | The second tracked repository planned them for its next cycle, which has not run. |
+| `milestone_remove` | The one repair for a milestone added by mistake. |
+
+Called little, and kept: `checks_fingerprint` (4 calls) and `views_claude` (10) each have a command-line verb and were called over MCP this month, so a session's habit depends on them; `note_reply` (1), `context_get` (1), `task_unwait` (2), `deferred_list` (2), `cycle_close` (2) and `phase_add` (2) are each the only tool for what they do. The next candidates, if a harder cut is wanted: the trial pair once the second repository's cycle has run without them, and the three setup tools if they get a command-line verb that is logged as the tools are.
+
+### 30.4 What was measured
+
+| The list | 0.11.1 | 0.12.0 | Its limit |
+|---|---|---|---|
+| Whole, where commands run | 75 tools, 76,764 characters | 73 tools, 73,795 characters | 75,000 (77,000 before) |
+| Whole, where none runs | 73 tools, 74,068 characters | 71 tools, 71,099 characters | |
+| The builder's | 27 tools, 26,877 characters | 27 tools, 26,877 characters | 30,000 |
+| The reviewer's | 15 tools, 18,252 characters | 15 tools, 18,252 characters | 22,000 |
+
+The builder's and the reviewer's lists held neither tool and are the same where no command runs. On the way: `checks_set`'s removal took 2,476 characters from the whole list in both places; `milestone_deliver`'s removal with `milestone_edit`'s `delivers` and its longer description took 493 more.
+
+**The suite:** 2,521 tests passed and one gated check in 369 files (2,514 in 368 at 0.11.1). Each item's tests were seen failing on their assertions first. DRIVER_120
+
+### 30.5 The surface
+
+- **MCP tools:** 73 (71 where the service runs no command). Removed: `checks_set`, `milestone_deliver`. The fingerprints of `server/tests/surface.test.ts` moved with `checks_set`'s removal (the whole list in both places) and with `milestone_deliver`'s removal and `milestone_edit`'s `delivers` (the whole list in both places).
+- **Parameters added:** `milestone_edit.delivers`.
+- **Answers:** `milestone_edit`'s `message` names what it added.
+- **Stored:** nothing new. **Going back:** 0.11.1 and older still list both tools; a config or a record written by either reads the same to 0.12.0, and what 0.12.0 writes reads the same to them (a deliverable added by `milestone_edit` is the same deliverable `milestone_deliver` adds).
+- **The command line:** unchanged; `tally checks set` is the door for the code-check record.
+- **What changes for a caller:** a session that calls `checks_set` or `milestone_deliver` after the upgrade gets the protocol's error for an unknown tool; `checks_set` was last called on 2026-11-23. A client keeps the list it loaded and sees the new one at its next connection.

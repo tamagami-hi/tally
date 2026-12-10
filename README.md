@@ -47,6 +47,8 @@ A tracked repository gets `docs/records/config.json` and `docs/records/ledger.js
 
 **0.11.1** (2026-12-11, [DESIGN.md](DESIGN.md) §29.10): the fix round after the review of 0.11.0. A file's name is compared as git gives it, so a folder whose name begins with a space no longer passes for the track's folder; the join and `land_run` count only the changes a branch would bring, so a cherry-picked commit of main or another track's landed commits refuse nothing, and `land_run` checks what it fast-forwards; a clearing is kept on the cleared review (`clearedBy`) and survives a cycle's close, and clearing a review takes the right to write its task's track; and seven small things, among them an empty list of paths read as none, an unreadable free space said when a track's notes are kept, and the gap of a blocking review naming both ways to close it. The tool list is 0.11.0's byte for byte: 75 tools, 73 where the service runs no command.
 
+**0.12.0** (2026-12-11, [DESIGN.md](DESIGN.md) §30): the second trim of the tool list, by the count of calls. `checks_set` leaves the list, and `tally checks set --file` writes the same record; `milestone_deliver` folds into `milestone_edit`, which adds deliverables with `delivers` beside `drop`. The other ten tools never called stay, each the only door to what it does. The list is 73 tools and 73,795 characters where commands run, within a limit lowered to 75,000, and 71 tools where none runs.
+
 ```bash
 cp .env.example .env        # your uid and gid, the workspace folder, your git config
 docker compose up -d --build
