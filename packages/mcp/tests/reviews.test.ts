@@ -104,4 +104,17 @@ describe("ledger_check where reviews are required", () => {
 
     expect((await call("ledger_check")).structured["gaps"]).toEqual(expect.arrayContaining([expect.stringContaining("B2 'done' landed with no review")]));
   });
+
+  test("a land review with clears empties state open of the task it clears, and names the clearing review", async () => {
+    const { call, data, head } = await serving();
+    await call("review_record", { sessionId: data, ...FIX, commit: head });
+
+    const recorded = await call("review_record", { sessionId: data, ...FIX, task: "5 transcoder", verdict: "land", blocking: 0, findings: {}, commit: head, clears: ["review-1"] });
+    const open = await call("review_list", { state: "open" });
+    const clear = await call("review_list", { state: "clear", fields: ["id", "task"] });
+
+    expect(recorded.structured).toMatchObject({ review: { id: "review-2", clears: ["review-1"] }, cleared: [{ review: "review-1", milestone: "B2", task: "done" }] });
+    expect(open.structured).toEqual({ reviews: [], matched: 0, needing: { tasks: [], total: 0 } });
+    expect(clear.structured).toMatchObject({ reviews: [{ id: "review-2", task: "5 transcoder" }, { id: "review-1", task: "done", clearedBy: "review-2" }], matched: 2 });
+  });
 });

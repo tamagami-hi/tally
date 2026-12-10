@@ -16,6 +16,7 @@ export const reviewSchema = z.looseObject({
   findings: z.record(z.string(), z.number().int().nonnegative()).optional(),
   summary: z.string().min(1),
   follows: z.string().min(1).optional(),
+  clears: z.array(z.string().min(1)).optional(),
   report: keptFileSchema.optional(),
   by: z.object({ track: z.string().min(1), agent: z.string().min(1) }),
   at: z.string(),

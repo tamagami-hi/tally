@@ -63,7 +63,7 @@ describe("a review that is refused", () => {
     const mine = await recordReview(repo, data, { ...REVIEW, commit: head });
     await recordReview(repo, operator, { ...REVIEW, task: "4 manifest", commit: head });
 
-    await expect(recordReview(repo, data, { ...REVIEW, commit: head, follows: "review-2" })).rejects.toThrow(`review-2 is not a review of B2 'done'; its reviews: ${mine.review.id}`);
+    await expect(recordReview(repo, data, { ...REVIEW, commit: head, follows: "review-2" })).rejects.toThrow(`review-2 is a review of B2 '4 manifest', not of B2 'done' (its reviews: ${mine.review.id}); to close another task's findings, give it in clears on a land review`);
     await expect(recordReview(repo, operator, { ...REVIEW, task: "5 transcoder", commit: head, follows: "review-9" })).rejects.toThrow("review-9 is not a review of B2 '5 transcoder'; its reviews: none yet");
   });
 

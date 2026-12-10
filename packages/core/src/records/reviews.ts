@@ -10,6 +10,7 @@ import { assertMayWrite, isOperator, type Session } from "../state/sessions.ts";
 import { readJson, writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { Records, assertCurrent, type Repo } from "../store/records.ts";
+import { assertClearsFit, clearedBy, clearingOf, type Cleared } from "./clears.ts";
 import { commitRecords } from "./commit.ts";
 import { keptFile, missingFile } from "./kept-file.ts";
 import { assertStillPlanned } from "./still-planned.ts";
@@ -33,6 +34,7 @@ export interface ReviewInput {
   findings?: Record<string, number> | undefined;
   summary: string;
   follows?: string | undefined;
+  clears?: readonly string[] | undefined;
   report?: string | undefined;
   text?: string | undefined;
 }
@@ -40,12 +42,14 @@ export interface ReviewInput {
 export interface ReviewRecorded {
   review: Review;
   state: ReviewState;
+  cleared?: Cleared[];
   commit: string | null;
 }
 
 export interface TaskReviews {
   state: ReviewState;
   latest?: Review;
+  clearedBy?: string;
 }
 
 export const reviewsPath = (repo: Repo): string => join(repo.recordsDir, "reviews.json");
@@ -64,7 +68,9 @@ export const reviewsOf = (reviews: readonly Review[], milestone: string, task: s
 export function reviewStateOf(reviews: readonly Review[], milestone: string, task: string): TaskReviews {
   const latest = reviewsOf(reviews, milestone, task).at(-1);
   if (latest === undefined) return { state: "none" };
-  return { state: NO_BLOCKING.includes(latest.verdict) ? "clear" : "open", latest };
+  if (NO_BLOCKING.includes(latest.verdict)) return { state: "clear", latest };
+  const clearing = clearingOf(reviews, latest);
+  return clearing === undefined ? { state: "open", latest } : { state: "clear", latest, clearedBy: clearing.id };
 }
 
 const findings = (count: number): string => `${count} blocking finding${count === 1 ? "" : "s"}`;
@@ -98,7 +104,10 @@ function assertFollows(reviews: readonly Review[], input: ReviewInput): void {
   if (own.some((review) => review.id === input.follows && review.verdict === "waived")) throw new TallyError(`${input.follows} is a waiver, and a waiver is not followed up; record the review without follows`);
   if (own.some((review) => review.id === input.follows && review.verdict !== "waived")) return;
   const named = own.filter((review) => review.verdict !== "waived").map((review) => review.id).join(", ");
-  throw new TallyError(`${input.follows} is not a review of ${input.milestone} '${input.task}'; its reviews: ${named === "" ? "none yet" : named}`);
+  const its = `its reviews: ${named === "" ? "none yet" : named}`;
+  const other = reviews.find((review) => review.id === input.follows);
+  if (other !== undefined) throw new TallyError(`${input.follows} is a review of ${other.milestone} '${other.task}', not of ${input.milestone} '${input.task}' (${its}); to close another task's findings, give it in clears on a land review`);
+  throw new TallyError(`${input.follows} is not a review of ${input.milestone} '${input.task}'; ${its}`);
 }
 
 async function shortCommit(session: Session, commit: string): Promise<string> {
@@ -139,23 +148,26 @@ export async function recordReview(repo: Repo, session: Session, input: ReviewIn
   assertFits(input);
   assertText(input);
   assertWaiver(repo, session, input);
+  const clears = [...new Set(input.clears ?? [])];
+  assertClearsFit(input.verdict, clears);
   const commit = await shortCommit(session, input.commit);
   const report = await reportOf(repo, session, input.report);
   const path = reviewsPath(repo);
-  const { review, reviews } = await withLock(path, async () => {
+  const { review, reviews, cleared } = await withLock(path, async () => {
     await assertStillPlanned(repo, input.milestone, input.task);
     const file = await readReviews(repo);
     assertFollows(file.reviews, input);
+    const named = await clearedBy(repo, file.reviews, file.nextId, clears);
     const id = `review-${file.nextId}`;
     const kept = input.text === undefined ? report : await textKept(repo, id, input.text);
     const made: Review = {
       id, milestone: input.milestone, task: input.task, track: task.track, commit, reviewer: input.reviewer, verdict: input.verdict, blocking: input.blocking,
-      ...(input.findings === undefined ? {} : { findings: { ...input.findings } }), summary: input.summary, ...(input.follows === undefined ? {} : { follows: input.follows }),
+      ...(input.findings === undefined ? {} : { findings: { ...input.findings } }), summary: input.summary, ...(input.follows === undefined ? {} : { follows: input.follows }), ...(clears.length === 0 ? {} : { clears }),
       ...(kept === undefined ? {} : { report: kept }), by: { track: session.track, agent: session.agent }, at: now.toISOString(),
     };
     const next = { ...file, nextId: file.nextId + 1, reviews: [...file.reviews, made] };
     await writeJsonAtomic(path, reviewsFileSchema.parse(next));
-    return { review: made, reviews: next.reviews };
+    return { review: made, reviews: next.reviews, cleared: named };
   });
-  return { review, state: reviewStateOf(reviews, input.milestone, input.task).state, commit: await commitRecords(repo, told(review)) };
+  return { review, state: reviewStateOf(reviews, input.milestone, input.task).state, ...(cleared.length === 0 ? {} : { cleared }), commit: await commitRecords(repo, told(review)) };
 }

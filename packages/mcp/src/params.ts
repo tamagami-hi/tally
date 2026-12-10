@@ -155,6 +155,7 @@ const OWN: Readonly<Record<string, string>> = {
   "review_record.findings": "counts in your words, such as {medium: 1, low: 7}; at most 8",
   "review_record.summary": "what it found; for waived, why no review is needed",
   "review_record.follows": "the review this one follows up, such as review-7",
+  "review_record.clears": "on a land review: the blocking reviews of other tasks it closes, at most 10",
   "review_record.report": "the full review as a file in your worktree or under .temp/, kept by hash",
   "review_record.text": "the full review, at most 20,000 characters, in place of report; tally keeps it as a file",
   "review_list.state": "open or clear: the reviewed task's state",
