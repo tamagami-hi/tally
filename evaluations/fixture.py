@@ -136,7 +136,7 @@ m.call("context_put", sessionId=data, kind="finding", title="fsync on tmpfs is a
 m.call("context_put", sessionId=data, kind="convention", title="Offsets are u64", text="A position in the log is a u64 byte offset, never a record count.", paths=["crates/store"])
 m.call("question_add", sessionId=data, group="store", question="Should snapshot files be compressed?", meanwhile="They are written uncompressed.")
 m.call("question_add", sessionId=data, group="store", question="How many segments are kept before compaction?", meanwhile="Every segment is kept.")
-m.call("question_edit", sessionId=data, id="Q-2", question="How many segments are kept before compaction runs?", why="say when it runs")
+tally("question", "edit", "Q-2", "--question", "How many segments are kept before compaction runs?", "--why", "say when it runs")
 m.call("question_add", sessionId=op, group="exports", question="Which export format comes after csv?", meanwhile="Csv only.", number=7)
 m.call("handoff_write", sessionId=data, task="3 recovery", lines=["The segment index lives in crates/store/src/index.rs.", "Recovery reads the newest snapshot first, then the log from its position."])
 exports = commit("exports/csv.py", "# csv\n", "feat(exports): csv export")

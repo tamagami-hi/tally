@@ -232,6 +232,10 @@ Set `TALLY_URL=http://127.0.0.1:47560` for CLI operations on service-managed rep
 | `npm run build` | Web assets, compiled packages and the CLI version stamp |
 | `npm run smoke` | Built MCP server over stdio using protocol revisions 2025-03-26 and 2026-07-28 |
 
-The [smoke test](scripts/smoke.mjs) checks tool discovery, a board read, invalid input and shutdown. The separate [evaluation suite](evaluations/tally.xml) uses a synthetic repository. In v0.12.1 its [fixture script](evaluations/fixture.py) still calls the removed `question_edit` tool and stops before setup completes. Use the local demo above for a working introduction.
+The [smoke test](scripts/smoke.mjs) checks tool discovery, a board read, invalid input and shutdown. The separate [evaluation suite](evaluations/tally.xml) asks 18 questions about a synthetic repository. After `npm run build`, its [fixture script](evaluations/fixture.py) builds that repository in an empty folder through the MCP tools and the CLI, then prints the command that serves it over MCP:
+
+```bash
+python3 evaluations/fixture.py "$(mktemp -d)/lumen"
+```
 
 For implementation history and compatibility details, see [DESIGN.md](DESIGN.md). For migration, track configuration, check selection and service operation, see [GUIDE.md](GUIDE.md). Contributors should read [RULES.md](RULES.md) before changing the harness.
