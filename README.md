@@ -15,7 +15,7 @@
 
 Tally gives developers and agents a shared view of who owns a task, what changed, which checks ran and what reached `main`. Agents work in parallel. Each repository has one queue for integrating changes. You can follow the work from the terminal, a live board or a Model Context Protocol (MCP) client.
 
-[Try it locally](#try-it-locally) · [Two-agent walkthrough](#two-agents-one-main-branch) · [Connect an agent](#connect-an-agent) · [User guide](GUIDE.md) · [Design history](DESIGN.md)
+[Try it locally](#try-it-locally) · [Two-agent walkthrough](#two-agents-one-main-branch) · [Use it from Claude Code](#quick-start-with-claude-code) · [Connect an agent](#connect-an-agent) · [User guide](GUIDE.md) · [Design history](DESIGN.md)
 
 ## Two agents, one main branch
 
@@ -166,6 +166,29 @@ The service watches repositories for changes and sends updates through server-se
 - **Decisions** allow an operator to confirm or dispute the wording an agent recorded on their behalf.
 
 ## Connect an agent
+
+### Quick start with Claude Code
+
+Build Tally once, from its checkout, and remember where it is:
+
+```bash
+npm ci && npm run build
+export TALLY="$PWD"
+```
+
+Then, in the same shell, go to the repository you want to track. It needs at least one commit. Create its records, commit them and register Tally as an MCP server:
+
+```bash
+cd /path/to/your/project
+node "$TALLY/packages/cli/dist/main.js" init --name "My project" --baseline "$(git rev-parse HEAD)"
+git add docs/records && git commit -m "records: start tracking"
+claude mcp add tally -- node "$TALLY/packages/cli/dist/main.js" --repo "$PWD" mcp
+claude mcp list
+```
+
+The last command should show `tally` as connected. The server is registered for you in this project only. Start Claude Code there and ask it to open a Tally session and show the board.
+
+### Other clients and endpoints
 
 Tally supports MCP over stdio and Streamable HTTP. For stdio, configure the client to launch this command with absolute paths:
 
