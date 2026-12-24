@@ -45,6 +45,7 @@ const OWN: Readonly<Record<string, string>> = {
   "covering.paths": "files or folders, from the repository's root",
   "covering.range": "<base>..<head>: the files these commits change",
   "covering.task": "MILESTONE:TASK, whose cited records join the answer",
+  "covering.full": "true gives each text whole",
   "milestone_add.id": "the new milestone's id, for example B3",
   "milestone_add.stage": "the stage's id, one the config lists",
   "milestone_add.name": "the milestone's name, a few words",

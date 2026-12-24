@@ -20,4 +20,19 @@ describe("covering", () => {
     expect(refused.text).toContain("'--output=/tmp/x' is not a commit");
     expect(listed?.annotations).toMatchObject({ readOnlyHint: true });
   });
+
+  test("takes full, and answers the tasks that touched the files and the tracks that change them", async () => {
+    const made = await cycling();
+    const long = `${"word ".repeat(40)}end`;
+    await addDecision(made.repo, { id: "DEC-1", group: "core", text: long, since: "2026-11-20", status: "in force" }, { operator: true });
+    const { changeDecisions } = await import("../../core/src/records/decisions.ts");
+    await changeDecisions(made.repo, (file) => ({ file: { ...file, decisions: file.decisions.map((one) => ({ ...one, paths: ["a.txt"] })) }, result: undefined }));
+    const { call } = await connect(made.repo);
+
+    const cut = await call("covering", { paths: ["a.txt"] });
+    const whole = await call("covering", { paths: ["a.txt"], full: true });
+
+    expect(cut.structured).toMatchObject({ tasks: [{ task: "A1:1 read", commit: made.landed }], tasksTotal: 1, tracks: [], whole: "a text cut at 160 characters ends in …; give full: true for the whole" });
+    expect((whole.structured["decisions"] as { text: string }[])[0]?.text).toBe(long);
+  });
 });

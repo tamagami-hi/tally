@@ -17,8 +17,11 @@ import { isInForce } from "./find.ts";
 import { overlaps } from "./match.ts";
 import { inRulebookOrder } from "./rulebook.ts";
 import { isWithdrawn, marksOf } from "../records/decision-record.ts";
+import { historyOf, type HistoryRow } from "./history.ts";
 
 export const ORDER_ROOM = 20_000;
+export const ORDER_HISTORY = 8;
+const READ_HISTORY = "covering with the track's paths answers them";
 
 export const COORDINATOR_LANDS = "The coordinator lands this track after review, so the builder's work ends at its hand-off.";
 
@@ -49,6 +52,8 @@ export interface OrderBrief {
   citedLeftOut?: { ids: string[]; read: string };
   rules: BriefRule[];
   rulesLeftOut?: { ids: string[]; read: string };
+  history?: HistoryRow[];
+  historyLeftOut?: { count: number; read: string };
   entries: { id: string; kind: EntryKind; title: string }[];
   working: Working[];
   others: number;
@@ -120,13 +125,23 @@ interface Fitted {
   leftOut: string[];
   rules: BriefRule[];
   rulesLeftOut: string[];
+  history: HistoryRow[];
+  historyLeftOut: number;
 }
 
-function fitted(cited: readonly OrderCited[], rules: readonly BriefRule[], room: number): Fitted {
+function fitted(cited: readonly OrderCited[], rules: readonly BriefRule[], history: readonly HistoryRow[], room: number): Fitted {
   const ruleCount = prefixWithin(rules, 2, room);
   const keptRules = rules.slice(0, ruleCount);
-  const citedCount = prefixWithin(cited, JSON.stringify(keptRules).length + 2, room);
-  return { cited: cited.slice(0, citedCount), leftOut: [...new Set(cited.slice(citedCount).map((one) => one.id))], rules: keptRules, rulesLeftOut: rules.slice(ruleCount).map((rule) => rule.id) };
+  const citedUsed = JSON.stringify(keptRules).length + 2;
+  const citedCount = prefixWithin(cited, citedUsed, room);
+  const keptCited = cited.slice(0, citedCount);
+  const historyCount = prefixWithin(history, citedUsed + JSON.stringify(keptCited).length, room);
+  return { cited: keptCited, leftOut: [...new Set(cited.slice(citedCount).map((one) => one.id))], rules: keptRules, rulesLeftOut: rules.slice(ruleCount).map((rule) => rule.id), history: history.slice(0, historyCount), historyLeftOut: history.length - historyCount };
+}
+
+async function historyFor(repo: Repo, track: string): Promise<HistoryRow[] | undefined> {
+  const paths = repo.config.tracks.find((one) => one.name === track)?.paths ?? [];
+  return paths.length === 0 ? undefined : (await historyOf(repo, paths, ORDER_HISTORY)).rows;
 }
 
 async function changedFiles(repo: Repo, rows: Awaited<ReturnType<typeof branches>>, branch: string): Promise<Set<string>> {
@@ -163,7 +178,8 @@ export async function orderBrief(repo: Repo, session: Session, options: OrderOpt
   const citedIds = new Set(ids);
   const ruleEntries = inRulebookOrder(inForce.filter((entry) => entry.kind === RULE));
   const rules = ruleEntries.map(({ id, section, title, text }): BriefRule => ({ id, ...(section === undefined ? {} : { section }), title, ...(WITH_TEXT.includes(section ?? "") || citedIds.has(id) ? { text } : {}) }));
-  const fit = fitted(await citedRecords(repo, ids), rules, options.room ?? ORDER_ROOM);
+  const history = await historyFor(repo, session.track);
+  const fit = fitted(await citedRecords(repo, ids), rules, history ?? [], options.room ?? ORDER_ROOM);
   const handoff = await readHandoff(repo, session.track);
   const near = await overlapping(repo, session, claims);
   const lands = buildersLand(repo.config);
@@ -177,6 +193,8 @@ export async function orderBrief(repo: Repo, session: Session, options: OrderOpt
     ...(fit.leftOut.length === 0 ? {} : { citedLeftOut: { ids: fit.leftOut, read: READ_WHOLE } }),
     rules: fit.rules,
     ...(fit.rulesLeftOut.length === 0 ? {} : { rulesLeftOut: { ids: fit.rulesLeftOut, read: READ_RULES } }),
+    ...(history === undefined ? {} : { history: fit.history }),
+    ...(fit.historyLeftOut === 0 ? {} : { historyLeftOut: { count: fit.historyLeftOut, read: READ_HISTORY } }),
     entries: applying(repo, session.track, inForce).filter((entry) => !citedIds.has(entry.id)).map(({ id, kind, title }) => ({ id, kind, title })),
     ...near,
     rulebook: rulebookOf(all, ruleEntries.length),
