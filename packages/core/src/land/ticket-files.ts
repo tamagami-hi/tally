@@ -48,10 +48,17 @@ async function activeFiles(repo: Repo, ticket: Ticket, now: Date): Promise<void>
   await written(files.alive, now.toISOString());
 }
 
-async function endedFiles(ticket: Ticket): Promise<void> {
+export const RECORDING_WAIT_MS = 30_000;
+
+function awaitsRecording(ticket: Ticket, now: Date): boolean {
+  if (ticket.state !== "landed" || ticket.target === undefined || (ticket.landed?.commits.length ?? 0) === 0 || ticket.landed?.recording !== undefined) return false;
+  return now.getTime() - Date.parse(ticket.endedAt ?? ticket.since) < RECORDING_WAIT_MS;
+}
+
+async function endedFiles(ticket: Ticket, now: Date): Promise<void> {
   const files = ticketFiles(ticket.worktree, ticket.id);
   const text = endText(ticket);
-  if (text === undefined || !(await isThere(files.script)) || (await isThere(files.end))) return;
+  if (text === undefined || awaitsRecording(ticket, now) || !(await isThere(files.script)) || (await isThere(files.end))) return;
   await written(files.end, text);
 }
 
@@ -66,7 +73,7 @@ export async function writeTicketFiles(repo: Repo, now = new Date()): Promise<st
   for (const ticket of tickets) {
     if (!(await isThere(ticket.worktree))) continue;
     try {
-      await (isActive(ticket) ? activeFiles(repo, ticket, now) : endedFiles(ticket));
+      await (isActive(ticket) ? activeFiles(repo, ticket, now) : endedFiles(ticket, now));
     } catch (error: unknown) {
       problems.push(`the files of landing ticket ${ticket.id} in ${ticket.worktree} could not be written: ${messageOf(error)}`);
     }
