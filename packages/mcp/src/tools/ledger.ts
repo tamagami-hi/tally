@@ -71,7 +71,7 @@ export function registerLedgerTools(server: ToolHost, source: RepoSource): void 
   );
   server.registerTool(
     "ledger_check",
-    { description: "The commits on main no record names (`missing`) and the `gaps`, each a sentence: a deliverable no task covers, a wait on a task not in the ledger, a deferred part neither placed nor parked, and, where reviews are required, a landed task with no clear review. `passed`: commits changing only records (count, newest ten). scope 'mine' (with sessionId) keeps the track's gaps and, if it has paths, the commits wholly under them (else `note`). `checkout`: what is uncommitted in the operator checkout outside the records; `parked`: the parked count.", inputSchema: { scope: SCOPE, ...WHERE } },
+    { description: "Commits on main no record names (`missing`) and `gaps`, each a sentence: a deliverable no task covers, a wait on a task not in the ledger, a deferred part neither placed nor parked, and, where reviews are required, a landed task with no clear review. `passed` (records-only commits) and `named` (commits whose Task trailer names what the ledger lacks): count, newest ten. scope 'mine' (with sessionId) keeps the track's gaps and, if it has paths, the commits wholly under them (else `note`). `checkout`: the operator checkout's uncommitted files outside the records; `parked`: the parked count.", inputSchema: { scope: SCOPE, ...WHERE } },
     ({ scope, sessionId, repo: name }) => reading(source, { sessionId, repo: name }, async (repo) => {
       const track = scope === "all" ? undefined : (await own(repo, sessionId)).track;
       const ledger = await new Records(repo).readLedger();

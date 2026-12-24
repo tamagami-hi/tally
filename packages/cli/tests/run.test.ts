@@ -164,6 +164,18 @@ describe("the command line", () => {
     expect(console.lines.slice(2)).toEqual([`${code} feat: a`, passedOver]);
   });
 
+  test("ledger check prints, after what is missing, the commits whose Task trailer names what the ledger lacks", async () => {
+    const repo = await initialised();
+    await writeFile(join(repo.root, "docs", "records", "ledger.json"), JSON.stringify({ schema: 1, baseline: (await repo.head()).slice(0, 7), other: [], milestones: [] }));
+    await sh(repo.root, ["commit", "-q", "-am", "records: baseline"]);
+    await sh(repo.root, ["commit", "-q", "--allow-empty", "-m", "feat: elsewhere", "-m", "Task: M9:1"]);
+    const commit = await sh(repo.root, ["rev-parse", "--short=7", "HEAD"]);
+    const console = io(repo.root);
+
+    expect(await run(["ledger", "check"], console)).toBe(1);
+    expect(console.lines).toEqual([`${commit} feat: elsewhere`, `1 commit on main names in a Task trailer what the ledger does not have: ${commit} 'feat: elsewhere': no milestone 'M9'`]);
+  });
+
   test("imports a board, reports the status as markdown and refuses a second import without --force", async () => {
     const repo = await initialised();
     const board = readFileSync(new URL("../../core/tests/fixtures/board.json", import.meta.url), "utf8");

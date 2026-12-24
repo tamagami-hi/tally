@@ -41,6 +41,8 @@ export { COVERED, unrecorded } from "./ledger/check.ts";
 export { findGaps, gapsOf, uncovered, unfinished } from "./ledger/gaps.ts";
 export type { Gap } from "./ledger/gaps.ts";
 export { checkLedger } from "./ledger/audit.ts";
+export { MOST_NAMED_SHOWN, namedLeft, namedLine } from "./ledger/named.ts";
+export type { NamedCommits, NamedLeft } from "./ledger/named.ts";
 export { MOST_PASSED_SHOWN, RECORDS_ONLY, filesOn, owedCommits, passedLine } from "./ledger/owed.ts";
 export type { FilesOf, Owed, PassedCommit } from "./ledger/owed.ts";
 export { needingReview, needingText, reviewGaps, reviewNote } from "./ledger/review-gaps.ts";

@@ -7,6 +7,7 @@ import { sh } from "../support/repo.ts";
 import { makeTracked } from "../support/tracked.ts";
 
 const NONE_PASSED = { total: 0, shown: [] };
+const NONE_NAMED = { total: 0, shown: [] };
 const WAIT_GAP = "B2 'T9 store' waits on B7:grid, which is not a task in the ledger: plan it with task_plan, or clear the wait with task_unwait";
 const OWED_GAP = "B2 delivers 'manifest' (the manifest file), and no task covers it: plan a task that covers it with task_plan";
 const DEFERRED_GAP = "B2 'done' landed without 'the docs' and names no task to finish it: leave it to a task, or park it, with deferred_set";
@@ -49,7 +50,7 @@ describe("checking the ledger", () => {
 
     const { check, text } = await checkLedger(repo, await new Records(repo).readLedger());
 
-    expect(check).toStrictEqual({ missing: [], covered: true, passed: NONE_PASSED, gaps: [], parked: 0 });
+    expect(check).toStrictEqual({ missing: [], covered: true, passed: NONE_PASSED, named: NONE_NAMED, gaps: [], parked: 0 });
     expect(text).toBe("the ledger covers every commit on main");
   });
 
@@ -58,7 +59,7 @@ describe("checking the ledger", () => {
 
     const { check, text } = await checkLedger(repo, await records.readLedger());
 
-    expect(check).toStrictEqual({ missing: [lines.near, lines.both, lines.engine, lines.data], covered: false, passed: NONE_PASSED, gaps: [OWED_GAP, WAIT_GAP, DEFERRED_GAP], parked: 0 });
+    expect(check).toStrictEqual({ missing: [lines.near, lines.both, lines.engine, lines.data], covered: false, passed: NONE_PASSED, named: NONE_NAMED, gaps: [OWED_GAP, WAIT_GAP, DEFERRED_GAP], parked: 0 });
     expect(text).toBe([lines.near, lines.both, lines.engine, lines.data, OWED_GAP, WAIT_GAP, DEFERRED_GAP].join("\n"));
   });
 
@@ -80,7 +81,7 @@ describe("checking only what is one track's", () => {
 
     const { check, text } = await checkLedger(repo, await records.readLedger(), "data");
 
-    expect(check).toStrictEqual({ missing: [lines.data], covered: false, passed: NONE_PASSED, gaps: [OWED_GAP, DEFERRED_GAP], parked: 0 });
+    expect(check).toStrictEqual({ missing: [lines.data], covered: false, passed: NONE_PASSED, named: NONE_NAMED, gaps: [OWED_GAP, DEFERRED_GAP], parked: 0 });
     expect(text).toBe([lines.data, OWED_GAP, DEFERRED_GAP].join("\n"));
   });
 
@@ -99,7 +100,7 @@ describe("checking only what is one track's", () => {
 
     const { check, text } = await checkLedger(repo, await records.readLedger(), "engine");
 
-    expect(check).toStrictEqual({ missing: [lines.near, lines.both, lines.engine, lines.data], covered: false, passed: NONE_PASSED, gaps: [OWED_GAP, WAIT_GAP], parked: 0, note });
+    expect(check).toStrictEqual({ missing: [lines.near, lines.both, lines.engine, lines.data], covered: false, passed: NONE_PASSED, named: NONE_NAMED, gaps: [OWED_GAP, WAIT_GAP], parked: 0, note });
     expect(text.split("\n").at(-1)).toBe(note);
   });
 
@@ -110,7 +111,7 @@ describe("checking only what is one track's", () => {
 
     const { check, text } = await checkLedger(repo, await new Records(repo).readLedger(), "data");
 
-    expect(check).toStrictEqual({ missing: [], covered: true, passed: NONE_PASSED, gaps: [], parked: 0 });
+    expect(check).toStrictEqual({ missing: [], covered: true, passed: NONE_PASSED, named: NONE_NAMED, gaps: [], parked: 0 });
     expect(text).toBe("the ledger covers every commit on main that changes only src/data, docs/data.md");
   });
 });
