@@ -3,7 +3,7 @@ import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 import { TallyError } from "../../src/errors.ts";
 import { findMilestone, findTask } from "../../src/ledger/items.ts";
-import { other, wait } from "../../src/ledger/ops.ts";
+import { other, plan, wait } from "../../src/ledger/ops.ts";
 import { readNotes } from "../../src/records/notes.ts";
 import { claimTask, listClaims } from "../../src/state/claims.ts";
 import { openSession } from "../../src/state/sessions.ts";
@@ -111,6 +111,23 @@ describe("the commits on main that name their task, picked up", () => {
     expect(await everyFile(repo.recordsDir)).toEqual(files);
     expect(await sh(tracked.root, ["rev-parse", "HEAD"])).toBe(head);
     expect(await sh(tracked.root, ["status", "--porcelain"])).toBe("");
+  });
+
+  test("the records commit names the first three records and how many more, and its body lists every one", async () => {
+    const tracked = await makeTracked({ commit: true });
+    const ids = ["a1", "a2", "a3", "a4", "a5"];
+    await new Records(tracked.repo).update((ledger) => plan(ledger, { milestone: "B2", track: "data", tasks: ids }));
+    await sh(tracked.root, ["add", "-A"]);
+    await sh(tracked.root, ["commit", "-q", "-m", "records: the ledger"]);
+    for (const id of ids) await named(tracked, `feat: ${id}`, `Task: B2:${id}`);
+
+    const picked = await pickUpCommits(tracked.repo);
+
+    const message = await sh(tracked.root, ["log", "-1", "--format=%B"]);
+    expect(picked.recorded).toHaveLength(5);
+    expect(message).toContain(`${picked.recorded.slice(0, 3).join("; ")}; and 2 more`);
+    expect(message).not.toContain(picked.recorded.join("; "));
+    expect(message.split("\n").filter((line) => picked.recorded.includes(line))).toHaveLength(5);
   });
 
   test("at most the number asked are recorded, oldest first, and more says the rest wait", async () => {

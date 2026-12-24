@@ -101,10 +101,10 @@ async function leftWhenBusy(committing: Promise<Staged>): Promise<Staged> {
 
 export const commitWhenFree = (repo: Repo, subject: Subject, body?: string): Promise<Staged> => leftWhenBusy(commitStaged(repo, subject, body));
 
-export async function commitRecords(repo: Repo, message: string): Promise<string | null> {
+export async function commitRecords(repo: Repo, message: string, body?: string): Promise<string | null> {
   assertCurrent(repo);
   if (recordsMode(repo.config) !== "each") return null;
-  return (await commitWhenFree(repo, () => message)).commit;
+  return (await commitWhenFree(repo, () => message, body)).commit;
 }
 
 export async function flushRecords(repo: Repo): Promise<string | null> {

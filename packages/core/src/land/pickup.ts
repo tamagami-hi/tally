@@ -53,10 +53,17 @@ async function decided(repo: Repo, now: Date, most: number, between: Between): P
   return plansOf(ledger, read.filter((one) => !flyingAfterTheOwedRead.has(shortOf(one.commit))), most);
 }
 
+const SAID_IN_SUBJECT = 3;
+
+function subjectOf(messages: readonly string[]): string {
+  const more = messages.length - SAID_IN_SUBJECT;
+  return `${SUBJECT}: ${messages.slice(0, SAID_IN_SUBJECT).join("; ")}${more > 0 ? `; and ${more} more` : ""}`;
+}
+
 export async function committedRecords(repo: Repo, messages: readonly string[]): Promise<{ commit: string | null; problem?: string }> {
   if (messages.length === 0) return { commit: null };
   try {
-    const commit = await commitRecords(repo, `${SUBJECT}: ${messages.join("; ")}`);
+    const commit = await commitRecords(repo, subjectOf(messages), messages.length > SAID_IN_SUBJECT ? messages.join("\n") : undefined);
     if ((await listSessions(repo)).length === 0) await flushWhenFree(repo);
     return { commit };
   } catch (error: unknown) {
