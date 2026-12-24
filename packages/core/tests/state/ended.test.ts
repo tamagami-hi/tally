@@ -33,7 +33,7 @@ describe("a call that names a session that ended", () => {
 
     await closeIdleSessions(repo, later(241));
 
-    await expect(getSession(repo, data.id)).rejects.toThrow(`session ${data.id} (claude on data) expired at 2026-12-10 09:01 UTC after 241 idle minutes; open a new one with session_open`);
+    await expect(getSession(repo, data.id)).rejects.toThrow(`session ${data.id} (claude on data) expired at 2026-12-10 09:01 UTC after 241 idle minutes, past its limit of 240 (sessions.idleMinutes); open a new one with session_open`);
   });
 
   test("an id never seen is answered as before", async () => {
@@ -84,7 +84,7 @@ describe("a call that names a session that ended", () => {
 
     await closeIdleSessions(await openRepo(root, { name: "alpha", stateDir: stateDirOf(home, "alpha") }), later(241));
 
-    await expect(repos.ofSession(data.id)).rejects.toThrow(`session ${data.id} (claude on data) expired at 2026-12-10 09:01 UTC after 241 idle minutes; open a new one with session_open`);
+    await expect(repos.ofSession(data.id)).rejects.toThrow(`session ${data.id} (claude on data) expired at 2026-12-10 09:01 UTC after 241 idle minutes, past its limit of 240 (sessions.idleMinutes); open a new one with session_open`);
     await expect(repos.ofSession("nobody")).rejects.toThrow(/^no session nobody; open one with session_open$/);
   });
 });

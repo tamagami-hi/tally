@@ -7,6 +7,8 @@ import type { Repo } from "../store/records.ts";
 import { StateFile } from "./file.ts";
 
 export const MOST_ENDED = 200;
+export const LIMIT_KEYS = ["sessions.idleMinutes", "sessions.operatorIdleMinutes"] as const;
+export type LimitKey = (typeof LIMIT_KEYS)[number];
 export const ENDED_FILE = "ended.json";
 
 const endedSchema = z.object({
@@ -16,12 +18,14 @@ const endedSchema = z.object({
   at: z.string(),
   why: z.enum(["closed", "expired"]),
   idleMinutes: z.number().int().nonnegative().optional(),
+  limitMinutes: z.number().positive().optional(),
+  limitKey: z.enum(LIMIT_KEYS).optional(),
 });
 
 const endedFileSchema = z.object({ sessions: z.array(endedSchema) });
 
 export type EndedSession = z.infer<typeof endedSchema>;
-export type EndWhy = { why: "closed" } | { why: "expired"; idleMinutes: number };
+export type EndWhy = { why: "closed" } | { why: "expired"; idleMinutes: number; limitMinutes?: number; limitKey?: LimitKey };
 
 export const CLOSED: EndWhy = { why: "closed" };
 
@@ -53,7 +57,8 @@ const minutes = (count: number): string => `${count} idle minute${count === 1 ? 
 
 function endedSentence(one: EndedSession): string {
   const who = `session ${one.id} (${one.agent} on ${one.track})`;
-  const what = one.why === "expired" ? `expired at ${shownTime(one.at)} after ${minutes(one.idleMinutes ?? 0)}` : `was closed at ${shownTime(one.at)}`;
+  const limit = one.limitMinutes === undefined || one.limitKey === undefined ? "" : `, past its limit of ${one.limitMinutes} (${one.limitKey})`;
+  const what = one.why === "expired" ? `expired at ${shownTime(one.at)} after ${minutes(one.idleMinutes ?? 0)}${limit}` : `was closed at ${shownTime(one.at)}`;
   return `${who} ${what}; open a new one with session_open`;
 }
 

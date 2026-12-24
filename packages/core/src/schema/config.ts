@@ -100,7 +100,7 @@ export const configSchema = z.object({
     })
     .default({ dir: "docs/records", commitPrefix: "records:", commit: true }),
   locks: z.array(z.string().min(1)).default(["landing"]),
-  sessions: z.object({ idleMinutes: z.number().positive() }).optional(),
+  sessions: z.object({ idleMinutes: z.number().positive(), operatorIdleMinutes: z.number().positive().optional() }).optional(),
   worktrees: z.object({ idleMinutes: z.number().positive().optional(), keep: z.boolean().optional() }).optional(),
   context: z.literal(CONTEXT_AS_RECORDS).optional(),
   reviews: z.object({ required: z.boolean(), from: z.iso.datetime({ offset: true }).optional() }).optional(),

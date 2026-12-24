@@ -4,7 +4,8 @@ import { logActivity, readActivity } from "../records/activity.ts";
 import { keepsContextAsRecords } from "../schema/config.ts";
 import type { Repo } from "../store/records.ts";
 import { endSession } from "./end.ts";
-import { listSessions, type Session } from "./sessions.ts";
+import type { LimitKey } from "./ended.ts";
+import { isOperator, listSessions, type Session } from "./sessions.ts";
 
 export const DEFAULT_IDLE_MINUTES = 240;
 
@@ -37,9 +38,19 @@ async function logExpiry(repo: Repo, session: Session, now: Date): Promise<strin
   }
 }
 
+interface IdleLimit {
+  minutes: number;
+  key: LimitKey;
+}
+
+export function idleLimitOf(repo: Repo, session: Pick<Session, "track">): IdleLimit {
+  const own = repo.config.sessions?.operatorIdleMinutes;
+  if (own !== undefined && isOperator(repo, session)) return { minutes: own, key: "sessions.operatorIdleMinutes" };
+  return { minutes: repo.config.sessions?.idleMinutes ?? DEFAULT_IDLE_MINUTES, key: "sessions.idleMinutes" };
+}
+
 export async function closeIdleSessions(repo: Repo, now = new Date()): Promise<IdleSessions> {
-  const limit = (repo.config.sessions?.idleMinutes ?? DEFAULT_IDLE_MINUTES) * MS_PER_MINUTE;
-  const isQuiet = (session: Session): boolean => now.getTime() - Date.parse(session.lastSeenAt) > limit;
+  const isQuiet = (session: Session): boolean => now.getTime() - Date.parse(session.lastSeenAt) > idleLimitOf(repo, session).minutes * MS_PER_MINUTE;
   const closed: Session[] = [];
   const problems: string[] = [];
   for (const { id } of (await listSessions(repo)).filter(isQuiet)) {
@@ -48,7 +59,8 @@ export async function closeIdleSessions(repo: Repo, now = new Date()): Promise<I
     const landing = (await queueFile(repo).read()).tickets.some((ticket) => ticket.sessionId === id && isActive(ticket));
     if (landing) continue;
     const problem = await logExpiry(repo, still, now);
-    const ended = await endSession(repo, id, now, { why: "expired", idleMinutes: idleMinutes(still, now) });
+    const limit = idleLimitOf(repo, still);
+    const ended = await endSession(repo, id, now, { why: "expired", idleMinutes: idleMinutes(still, now), limitMinutes: limit.minutes, limitKey: limit.key });
     closed.push(ended.session);
     if (problem !== undefined) problems.push(problem);
     if (ended.problem !== undefined) problems.push(`${still.agent}'s session on track ${still.track} was ended as idle; ${ended.problem}`);
