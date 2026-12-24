@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { standsOn } from "../../src/tracks/on.ts";
+import { assertBaseLanded, standsOn } from "../../src/tracks/on.ts";
 import { listTracks } from "../../src/tracks/list.ts";
 import { openSession } from "../../src/state/sessions.ts";
 import { openTrack } from "../../src/tracks/open.ts";
@@ -76,6 +76,20 @@ describe("a track on a base that has not landed", () => {
 
     expect(await standsOn(closed, "web")).toEqual({ notice: "web stood on data, which is no longer open, so it lands as any track: every commit of its branch that main does not already hold lands with it" });
     expect(root).toBeDefined();
+  });
+});
+
+describe("a base that cannot be read", () => {
+  test("holds the landing back and says what could not be read", async () => {
+    const { repo } = await opening();
+    const ghost = { name: "ghost", worktree: ".temp/worktrees/ghost", branch: "track/ghost" };
+    const web = { name: "web", worktree: ".temp/worktrees/web", branch: "track/web", on: "ghost" };
+    const odd = { ...repo, config: { ...repo.config, tracks: [...repo.config.tracks, ghost, web] } };
+
+    const read = await standsOn(odd, "web");
+
+    expect(read.refusal).toMatch(/^web stands on ghost, and ghost's commits that main has not could not be read: /);
+    await expect(assertBaseLanded(odd, "web")).rejects.toThrow("web stands on ghost, and ghost's commits that main has not could not be read");
   });
 });
 
