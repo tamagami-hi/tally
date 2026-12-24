@@ -28,6 +28,26 @@ function init(revision: Revision, name: string, args: Record<string, unknown>, s
   return { method: "POST", headers: BARE_HEADERS, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }), ...(signal === undefined ? {} : { signal }) };
 }
 
+async function recordsOf(root: string, task: string): Promise<unknown[]> {
+  const file = await readFile(join(root, "docs", "records", "evidence", "B2.json"), "utf8").catch(() => "{\"records\": []}");
+  return (JSON.parse(file) as { records: { task: string }[] }).records.filter((record) => record.task === task);
+}
+
+async function serving(revision: Revision, lines: unknown) {
+  const home = await tmpDir("tally-home-");
+  const tracked = await makeTracked();
+  const path = join(tracked.root, "docs", "records", "config.json");
+  const config = JSON.parse(await readFile(path, "utf8")) as { commands: Record<string, unknown> };
+  await writeFile(path, `${JSON.stringify({ ...config, commands: { ...config.commands, lines } })}\n`);
+  await addRepo(home, { root: tracked.root, name: "alpha" });
+  const service = await startService({ home, workspace: await tmpDir("tally-workspace-"), port: 0, host: "127.0.0.1", webDir: tracked.root, intervalMs: 50 });
+  running.push(service);
+  const repo = await new Repos(home).get("alpha");
+  const call = (name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<Response> => fetch(new URL("mcp", service.url), init(revision, name, args, signal));
+  const data = ((await (await call("session_open", { worktree: tracked.trees["data"], agent: "a" })).json()) as { result: { structuredContent: { id: string } } }).result.structuredContent.id;
+  return { tracked, repo, call, data };
+}
+
 async function within(ms: number, seen: () => Promise<boolean>): Promise<boolean> {
   const deadline = Date.now() + ms;
   while (Date.now() < deadline) {
@@ -39,17 +59,7 @@ async function within(ms: number, seen: () => Promise<boolean>): Promise<boolean
 
 describe.each(REVISIONS)("evidence_run whose client gives up while it waits in the line, on %s", (revision) => {
   test("leaves the line, so its ticket goes and the holder keeps its place", async () => {
-    const home = await tmpDir("tally-home-");
-    const tracked = await makeTracked();
-    const path = join(tracked.root, "docs", "records", "config.json");
-    const config = JSON.parse(await readFile(path, "utf8")) as { commands: Record<string, unknown> };
-    await writeFile(path, `${JSON.stringify({ ...config, commands: { ...config.commands, lines: [{ name: "build", places: 1, kinds: ["green"] }] } })}\n`);
-    await addRepo(home, { root: tracked.root, name: "alpha" });
-    const service = await startService({ home, workspace: await tmpDir("tally-workspace-"), port: 0, host: "127.0.0.1", webDir: tracked.root, intervalMs: 50 });
-    running.push(service);
-    const repo = await new Repos(home).get("alpha");
-    const call = (name: string, args: Record<string, unknown>, signal?: AbortSignal): Promise<Response> => fetch(new URL("mcp", service.url), init(revision, name, args, signal));
-    const data = ((await (await call("session_open", { worktree: tracked.trees["data"], agent: "a" })).json()) as { result: { structuredContent: { id: string } } }).result.structuredContent.id;
+    const { tracked, repo, call, data } = await serving(revision, [{ name: "build", places: 1, kinds: ["green"] }]);
     const engine = tracked.trees["engine"] ?? "";
     await writeRunner(repo, engine, "engine", { timing: FAST });
     const holder = startRun(engine, ["green", "--task", "B2:T9 store", "--", ...holding(join(tracked.root, "held"), join(tracked.root, "go"))]);
@@ -60,6 +70,18 @@ describe.each(REVISIONS)("evidence_run whose client gives up while it waits in t
     await release(join(tracked.root, "go"));
     await holder.done;
 
+    await until(async () => (await lineTickets(tracked.root)).length === 0, "the line to empty");
+
     expect(left).toBe(true);
+    expect(await recordsOf(tracked.root, "4 manifest")).toEqual([]);
+  }, LIMIT_MS);
+
+  test("a call given up after its command has started is still recorded", async () => {
+    const { tracked, call, data } = await serving(revision, [{ name: "build", places: 1, kinds: ["green"] }]);
+
+    await call("evidence_run", { sessionId: data, milestone: "B2", task: "4 manifest", kind: "green", command: ["sh", "-c", "sleep 2"] }, AbortSignal.timeout(GIVES_UP_MS)).catch((error: unknown) => error);
+    await until(async () => (await recordsOf(tracked.root, "4 manifest")).length === 1, "the run to be recorded");
+
+    expect(await lineTickets(tracked.root)).toEqual([]);
   }, LIMIT_MS);
 });

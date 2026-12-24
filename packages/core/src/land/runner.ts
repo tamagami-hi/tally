@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { chmod, mkdir, rename, writeFile } from "node:fs/promises";
+import { chmod, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { TallyError } from "../errors.ts";
 import type { Repo } from "../store/records.ts";
@@ -116,9 +116,14 @@ export async function writeRunner(repo: Repo, worktree: string, track: string, o
   const path = join(worktree, RUNNER);
   const temporary = `${path}.${randomUUID().slice(0, 8)}.tmp`;
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(temporary, runnerScript(repo, worktree, track, options));
-  await chmod(temporary, 0o755);
-  await rename(temporary, path);
+  try {
+    await writeFile(temporary, runnerScript(repo, worktree, track, options));
+    await chmod(temporary, 0o755);
+    await rename(temporary, path);
+  } catch (error: unknown) {
+    await rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
   return path;
 }
 

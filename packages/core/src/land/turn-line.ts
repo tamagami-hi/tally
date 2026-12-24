@@ -43,7 +43,7 @@ export function turnLineWait(repo: Repo, track: Track, stoppedExit: number): str
     `printf '%s 0\\n' "$line_from" > "$out/${WAITING_FILE}"`,
     `line_wait ${command.map(quoted).join(" ")}`,
     "line_rc=$?",
-    `if [ "$line_rc" -eq 0 ]; then printf '%s\\n' "$(( $(date +%s) - line_from ))" > "$out/${WAITED_FILE}.tmp" && mv -f "$out/${WAITED_FILE}.tmp" "$out/${WAITED_FILE}"; fi`,
+    `printf '%s\\n' "$(( $(date +%s) - line_from ))" > "$out/${WAITED_FILE}.tmp" && mv -f "$out/${WAITED_FILE}.tmp" "$out/${WAITED_FILE}"`,
     `rm -f "$out/${WAITING_FILE}"`,
     ...stopped(stoppedExit),
     ...unusable,

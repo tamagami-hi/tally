@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { TallyError, messageOf } from "../errors.ts";
 import { LANDING_KIND, type Line } from "../schema/lines.ts";
@@ -42,12 +42,13 @@ export interface Waiter {
 export async function inLine(repo: Pick<Repo, "root">, line: Line, waiter: Waiter, command: readonly string[]): Promise<string[]> {
   const dir = lineFolder(repo.root, line.name);
   const path = join(dir, WRAPPER);
+  const temporary = `${path}.${randomUUID().slice(0, 8)}.tmp`;
   try {
     await mkdir(dir, { recursive: true });
-    const temporary = `${path}.${randomUUID().slice(0, 8)}.tmp`;
     await writeFile(temporary, wrapperScript(dir, line, waiter.timing));
     await rename(temporary, path);
   } catch (error: unknown) {
+    await rm(temporary, { force: true }).catch(() => undefined);
     throw new TallyError(`the ${line.name} line's folder ${dir} could not be written: ${messageOf(error)}`);
   }
   return ["sh", path, waiter.track, waiter.kind, waiter.waited ?? TO_STDERR, waiter.told ?? TO_STDERR, ...command];

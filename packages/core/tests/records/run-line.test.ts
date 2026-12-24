@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
 import { lineFolder } from "../../src/land/line-shell.ts";
 import { listEvidence } from "../../src/records/evidence.ts";
-import { runEvidence } from "../../src/records/run.ts";
+import { ownSeconds, runEvidence } from "../../src/records/run.ts";
 import { openSession } from "../../src/state/sessions.ts";
 import { Records } from "../../src/store/records.ts";
 import { FAST, nowSeconds } from "../support/line-sh.ts";
@@ -27,7 +27,8 @@ describe("evidence_run and the build line", () => {
     const session = await openSession(tracked.repo, { worktree: tracked.other, agent: "claude" });
     const ledger = await new Records(tracked.repo).readLedger();
 
-    const called = new Date();
+    const called = new Date(Date.now() - 60_000);
+    const before = Date.now();
     const running = runEvidence(tracked.repo, session, ledger, { milestone: "B2", task: "T9 store", kind: "green", command: ["sh", "-c", "echo ran"], lineTiming: FAST }, called);
     await until(async () => (await lineTickets(tracked.root)).length === 2, "the run to join the line");
     const kinds = await ticketKinds(tracked.root);
@@ -41,7 +42,9 @@ describe("evidence_run and the build line", () => {
     expect(kept.recorded).toBe(true);
     expect(kept.record.waited).toBeGreaterThanOrEqual(2);
     expect(kept.record.seconds).toBeLessThan(kept.record.waited ?? 0);
-    expect(kept.record.started).toBe(new Date(called.getTime() + (kept.record.waited ?? 0) * 1000).toISOString());
+    expect(Date.parse(kept.record.started)).toBeGreaterThanOrEqual(before + (kept.record.waited ?? 0) * 1000);
+    expect(Date.parse(kept.record.started)).toBeLessThanOrEqual(Date.now());
+    expect(String(kept.record.seconds)).toMatch(/^\d+(\.\d{1,3})?$/);
     expect(await readFile(kept.logPath, "utf8")).toBe("ran\n");
     expect(await isThere(`${kept.logPath}.waited`)).toBe(false);
     expect(await lineTickets(tracked.root)).toEqual([]);
@@ -95,3 +98,9 @@ describe("evidence_run and the build line", () => {
   }, LIMIT_MS);
 });
 
+
+describe("a waited run's own seconds", () => {
+  test("are its time less its wait, counted in milliseconds, with the three decimals of a run that did not wait", () => {
+    expect([ownSeconds(4087, 2), ownSeconds(4087, 0), ownSeconds(1500, 2)]).toEqual([2.087, 4.087, 0]);
+  });
+});

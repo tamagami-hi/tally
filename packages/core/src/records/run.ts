@@ -109,6 +109,8 @@ function ran(session: Session, input: RunInput, line: InTheLine, logPath: string
 
 const MS_PER_SECOND = 1000;
 
+export const ownSeconds = (elapsedMs: number, waitedSeconds: number): number => Math.max(0, elapsedMs - waitedSeconds * MS_PER_SECOND) / MS_PER_SECOND;
+
 export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, input: RunInput, now = new Date(), signal?: AbortSignal): Promise<Kept & { logPath: string }> {
   if (input.command[0] === undefined) throw new TallyError("the command is empty");
   const stored = storedKind(input.kind);
@@ -134,8 +136,8 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     ...stored,
     command: input.command,
     cwd: session.worktree,
-    started: new Date(now.getTime() + (waited.waited ?? 0) * MS_PER_SECOND).toISOString(),
-    seconds: Math.max(0, (Date.now() - started) / MS_PER_SECOND - (waited.waited ?? 0)),
+    started: new Date(started + (waited.waited ?? 0) * MS_PER_SECOND).toISOString(),
+    seconds: ownSeconds(Date.now() - started, waited.waited ?? 0),
     exit,
     logPath,
     ...(input.note === undefined ? {} : { note: input.note }),
