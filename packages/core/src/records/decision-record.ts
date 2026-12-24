@@ -3,7 +3,7 @@ import { isOperator, type Session } from "../state/sessions.ts";
 import type { Repo } from "../store/records.ts";
 import { commitRecords } from "./commit.ts";
 import { checkedAccept } from "./accept.ts";
-import { nextFree, nextFreeSaid } from "./decision-ids.ts";
+import { heldByAnotherGroup, nextFreeSaid } from "./decision-ids.ts";
 import { changeDecisions, isWithdrawn, knownIn, stateFor, type Decision, type DecisionState, type DecisionsFile, type Replaced } from "./decisions.ts";
 
 export { isWithdrawn };
@@ -95,11 +95,6 @@ function nextId(file: DecisionsFile, group: string): string {
   return `DEC-${highest + 1}`;
 }
 
-function heldElsewhere(file: DecisionsFile, held: Decision): string {
-  const [free] = nextFree([held.id], file.decisions.map((one) => one.id));
-  return `${held.id} is already a decision of ${held.group}${free === undefined ? "; give another id" : `; the next free id is ${free}`}`;
-}
-
 function written(input: RecordInput, id: string, old: Decision | undefined, session: Session, now: Date): Decision {
   const status = input.status ?? input.state ?? IN_FORCE;
   const section = input.section ?? old?.section;
@@ -116,8 +111,8 @@ function placed(file: DecisionsFile, input: RecordInput, session: Session, now: 
   const old = file.decisions.find((one) => one.group === input.group && one.id === id);
   const alike = file.decisions.find((one) => one.group === input.group && one.id !== id && one.id.toLowerCase() === id.toLowerCase());
   if (alike !== undefined) throw new TallyError(`${input.group} already has decision ${alike.id}, which ${id} differs from only by letter case; give ${alike.id} with replaces to replace it, or another id`);
-  const elsewhere = old === undefined ? file.decisions.find((one) => one.group !== input.group && one.id.toLowerCase() === id.toLowerCase()) : undefined;
-  if (elsewhere !== undefined) throw new TallyError(heldElsewhere(file, elsewhere));
+  const elsewhere = old === undefined ? heldByAnotherGroup(file.decisions, input.group, id) : undefined;
+  if (elsewhere !== undefined) throw new TallyError(elsewhere);
   if (old !== undefined && input.replaces === undefined) throw new TallyError(`${input.group} already has decision ${id}; give replaces with why to replace it`);
   if (old === undefined && input.replaces !== undefined) throw new TallyError(`${input.group} has no decision ${id} to replace; its decisions are ${knownIn(file, input.group)}`);
   const decision = written(input, id, old, session, now);

@@ -1,9 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { answerWithDecision, setStatusBySession } from "../../src/records/decision-status.ts";
 import { recordDecision } from "../../src/records/decision-record.ts";
-import { addDecision, readDecisions } from "../../src/records/decisions.ts";
+import { readDecisions } from "../../src/records/decisions.ts";
 import { addQuestion, readQuestions } from "../../src/records/questions.ts";
 import { opening } from "../support/opening.ts";
+import { heldTwice } from "../support/twins.ts";
 
 const NOW = new Date("2026-11-21T09:00:00.000Z");
 
@@ -25,7 +26,7 @@ describe("decision_status", () => {
 
   test("names the groups when an id is in more than one, and the ids when it is in none", async () => {
     const { repo, operator } = await withDecision();
-    await addDecision(repo, { id: "DEC-1", group: "web", text: "also", since: "2026-11-01", status: "in force" }, { operator: true });
+    await heldTwice(repo, "DEC-1", "web");
 
     await expect(setStatusBySession(repo, operator, { id: "DEC-1", status: "built" }, NOW)).rejects.toThrow("DEC-1 is a decision of core and web; give group");
     await expect(setStatusBySession(repo, operator, { id: "DEC-5", status: "built" }, NOW)).rejects.toThrow("no decision DEC-5; the decisions are DEC-1");

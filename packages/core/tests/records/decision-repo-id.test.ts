@@ -3,6 +3,7 @@ import { recordDecision } from "../../src/records/decision-record.ts";
 import { addDecision, readDecisions } from "../../src/records/decisions.ts";
 import type { Repo } from "../../src/store/records.ts";
 import { opening } from "../support/opening.ts";
+import { heldTwice } from "../support/twins.ts";
 
 const NOW = new Date("2026-11-21T09:00:00.000Z");
 
@@ -38,7 +39,7 @@ describe("a decision id belongs to the repository", () => {
   test("an id held twice already stays readable, and each is replaced within its own group", async () => {
     const { repo, operator } = await opening();
     await decided(repo, "platform", ["API-11"]);
-    await decided(repo, "plans", ["API-11"]);
+    await heldTwice(repo, "API-11", "plans", "about API-11");
 
     await recordDecision(repo, operator, { group: "plans", id: "API-11", text: "plans' new", said: "yes", replaces: { why: "changed" } }, NOW);
     await recordDecision(repo, operator, { group: "platform", id: "API-11", text: "platform's new", said: "yes", replaces: { why: "changed" } }, NOW);

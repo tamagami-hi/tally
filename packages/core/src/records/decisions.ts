@@ -8,6 +8,7 @@ import { withLock } from "../store/lock.ts";
 import { commitRecords } from "./commit.ts";
 import { parseTables, renderRow } from "./markdown.ts";
 import type { Exact } from "../schema/kept.ts";
+import { heldByAnotherGroup } from "./decision-ids.ts";
 
 export const DECISION_STATES = ["in force", "built", "partly built", "decided, not built", "other"] as const;
 
@@ -161,6 +162,8 @@ export async function addDecision(repo: Repo, input: DecisionInput, authority: {
   const decision: Decision = { ...input, state: stateFor(input), by: "operator", on: now.toISOString() };
   await changeDecisions(repo, (file) => {
     if (file.decisions.some((d) => d.group === input.group && d.id === input.id)) throw new TallyError(`${input.group} already has decision ${input.id}; replace it instead`);
+    const elsewhere = heldByAnotherGroup(file.decisions, input.group, input.id);
+    if (elsewhere !== undefined) throw new TallyError(elsewhere);
     return { file: { ...file, decisions: [...file.decisions, decision] }, result: undefined };
   });
   const commit = await commitRecords(repo, `decision ${input.id} (${input.group}) added`);

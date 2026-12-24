@@ -220,6 +220,18 @@ describe("the operator's actions in one repository", () => {
     expect((await readDecisions(repo)).decisions.map((d) => [d.id, d.by])).toEqual([["OPS-1", "operator"]]);
   });
 
+  test("adding a decision whose id another group holds is refused with decision_record's sentence, and writes nothing", async () => {
+    const { app, hub } = await service();
+    const repo = await hub.repos.get("alpha");
+    await act(app, "POST", "/api/r/alpha/operator/decisions", { id: "OPS-1", group: "platform", text: "One service for every repository.", since: "2026-11-12", status: "in force" });
+
+    const response = await act(app, "POST", "/api/r/alpha/operator/decisions", { id: "ops-1", group: "web", text: "Another.", since: "2026-11-12", status: "in force" });
+
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { error: string }).error).toBe("OPS-1 is already a decision of platform; the next free id is OPS-2");
+    expect((await readDecisions(repo)).decisions.map((d) => [d.group, d.id])).toEqual([["platform", "OPS-1"]]);
+  });
+
   test("an action in one repository leaves the other alone", async () => {
     const { app, hub } = await service();
     await addQuestion(await hub.repos.get("beta"), { group: "platform", question: "Beta's question?", meanwhile: "wait" });

@@ -34,3 +34,15 @@ export function nextFreeSaid(groupIds: readonly string[], allIds: readonly strin
   if (free.length === 0) return "";
   return free.length === 1 ? `; the next free is ${free[0] ?? ""}` : `; the next free are ${free.join(", ")}`;
 }
+
+export interface GroupedId {
+  group: string;
+  id: string;
+}
+
+export function heldByAnotherGroup(decisions: readonly GroupedId[], group: string, id: string): string | undefined {
+  const held = decisions.find((one) => one.group !== group && one.id.toLowerCase() === id.toLowerCase());
+  if (held === undefined) return undefined;
+  const [free] = nextFree([held.id], decisions.map((one) => one.id));
+  return `${held.id} is already a decision of ${held.group}${free === undefined ? "; give another id" : `; the next free id is ${free}`}`;
+}
