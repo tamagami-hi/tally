@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { LINE_TIMING, lineFunctions } from "../../src/land/line-shell.ts";
 import { SLEEPY, hall, holderOfPlace, lineProc, signalGroup, ticketOf, ticketsIn, type LineProc } from "../support/line-proc.ts";
 import { isThere, until } from "../support/running.ts";
@@ -11,23 +11,7 @@ const MS = 1000;
 const PAUSED_MS = (SLEEPY.quietSeconds + 1.5) * MS;
 const ROUNDS_TO_JUDGE = SLEEPY.holdOffSeconds + 2 * SLEEPY.pollSeconds + 1;
 
-const started: LineProc[] = [];
-
-afterEach(() => {
-  for (const proc of started.splice(0)) {
-    try {
-      process.kill(-proc.pid, "SIGKILL");
-    } catch {
-      continue;
-    }
-  }
-});
-
-function begun(at: Awaited<ReturnType<typeof hall>>, name: string): LineProc {
-  const proc = lineProc(at, name);
-  started.push(proc);
-  return proc;
-}
+const begun = (at: Awaited<ReturnType<typeof hall>>, name: string): LineProc => lineProc(at, name);
 
 async function roundsPast(proc: LineProc, more: number): Promise<void> {
   const from = await proc.rounds();

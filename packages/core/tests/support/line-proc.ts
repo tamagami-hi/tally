@@ -3,6 +3,8 @@ import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lineFunctions, lineState, lineTraps, type LineTiming } from "../../src/land/line-shell.ts";
 import { quoted } from "../../src/land/runner.ts";
+import { ownGroup } from "./groups.ts";
+import { boundedWait } from "./running.ts";
 import { tmpDir } from "./tmp.ts";
 
 export const SLEEPY: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1, lateSeconds: 2, holdOffSeconds: 3 };
@@ -40,7 +42,7 @@ export function lineScript(at: Hall, name: string): string {
     ...lineTraps,
     "line_wait sh -c work || exit 1",
     `: > ${quoted(took)}`,
-    `while [ ! -e ${quoted(go)} ]; do sleep 0.1; done`,
+    boundedWait(go, "0.1"),
   ].join("\n");
 }
 
@@ -49,6 +51,7 @@ export function lineProc(at: Hall, name: string): LineProc {
   const go = join(at.root, `${name}.go`);
   const rounds = join(at.root, `${name}.rounds`);
   const child = spawn("sh", ["-c", lineScript(at, name)], { detached: true, stdio: "ignore" });
+  ownGroup(child.pid);
   return {
     name,
     pid: child.pid ?? 0,

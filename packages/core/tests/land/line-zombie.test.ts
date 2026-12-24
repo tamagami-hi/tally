@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { afterEach, describe, expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
+import { ownGroup } from "../support/groups.ts";
 import { aliveFunction } from "../../src/land/alive.ts";
 import { beaterLines, stopFunctions } from "../../src/land/land-stop.ts";
 import { lineFunctions } from "../../src/land/line-shell.ts";
@@ -12,17 +13,6 @@ import { isThere, until } from "../support/running.ts";
 const LIMIT_MS = 90_000;
 const MS = 1000;
 const BOUND_MS = (SLEEPY.quietSeconds + SLEEPY.holdOffSeconds + 2 * SLEEPY.pollSeconds + 2) * MS;
-const groups: number[] = [];
-
-afterEach(() => {
-  for (const pid of groups.splice(0)) {
-    try {
-      process.kill(-pid, "SIGKILL");
-    } catch {
-      continue;
-    }
-  }
-});
 
 async function within(ms: number, seen: () => Promise<boolean>): Promise<boolean> {
   const deadline = Date.now() + ms;
@@ -39,10 +29,9 @@ describe("a holder's shell killed under a parent that never reaps it", () => {
     const script = join(at.root, "holder.sh");
     await writeFile(script, `${lineScript(at, "holder")}\n`);
     const parent = spawn("sh", ["-c", `sh ${script} & exec sleep 300`], { detached: true, stdio: "ignore" });
-    groups.push(parent.pid ?? 0);
+    ownGroup(parent.pid);
     await until(() => isThere(join(at.root, "holder.took")), "the holder to take the place");
     const waiter: LineProc = lineProc(at, "waiter");
-    groups.push(waiter.pid);
     await until(async () => (await waiter.rounds()) > SLEEPY.holdOffSeconds + 1, "the waiter to be past its hold-off");
     const held = await ticketOf(at, "holder");
     const shell = Number((await readFile(join(at.dir, "tickets", held ?? "", "pid"), "utf8")).trim());

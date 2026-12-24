@@ -1,12 +1,13 @@
 import { spawn } from "node:child_process";
 import { readFile, readdir, stat, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import type { Line } from "../../src/schema/lines.ts";
 import { RESULTS, RUNNER, writeRunner } from "../../src/land/runner.ts";
 import { lineFolder } from "../../src/land/line-shell.ts";
 import type { Repo } from "../../src/store/records.ts";
 import { FAST } from "./line-sh.ts";
+import { ownGroup } from "./groups.ts";
 import { makeTracked, type Tracked } from "./tracked.ts";
 
 export interface LiveRun {
@@ -44,6 +45,7 @@ export function startRun(tree: string, args: readonly string[]): LiveRun {
   let out = "";
   let err = "";
   const child = spawn("sh", [join(tree, RUNNER), ...args], { cwd: tree, detached: true });
+  ownGroup(child.pid);
   child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
   child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
   return {
@@ -65,7 +67,11 @@ export async function until(seen: () => boolean | Promise<boolean>, what: string
 
 export const isThere = (path: string): Promise<boolean> => stat(path).then(() => true, () => false);
 
-export const holding = (marker: string, release: string): string[] => ["sh", "-c", `: > '${marker}'; while [ ! -e '${release}' ]; do sleep 0.05; done`];
+export const BOUND_SECONDS = 60;
+
+export const boundedWait = (release: string, every: string): string => `at=$(date +%s); while [ ! -e '${release}' ]; do [ -d '${dirname(release)}' ] || exit 0; [ $(( $(date +%s) - at )) -lt ${BOUND_SECONDS} ] || exit 0; sleep ${every}; done`;
+
+export const holding = (marker: string, release: string): string[] => ["sh", "-c", `: > '${marker}'; ${boundedWait(release, "0.05")}`];
 
 export async function release(path: string): Promise<void> {
   await writeFile(path, "");

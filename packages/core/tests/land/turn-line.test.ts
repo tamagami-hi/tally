@@ -9,6 +9,7 @@ import { writeRunner } from "../../src/land/runner.ts";
 import { advance, ownerFile } from "../../src/land/turn.ts";
 import type { Repo } from "../../src/store/records.ts";
 import { FAST } from "../support/line-sh.ts";
+import { ownGroup } from "../support/groups.ts";
 import { edit } from "../support/landing.ts";
 import { landing, ready, type Queued } from "../support/queue.ts";
 import { LANDING_BUILD, holding, isThere, linePlaces, lineTickets, release, startRun, until, withLines, type LiveRun } from "../support/running.ts";
@@ -40,7 +41,8 @@ async function holder(q: AtTurn): Promise<LiveRun> {
 
 function script(path: string): { err: () => string; done: Promise<number> } {
   let err = "";
-  const child = spawn("sh", [path]);
+  const child = spawn("sh", [path], { detached: true });
+  ownGroup(child.pid);
   child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
   return { err: () => err, done: new Promise((finished) => child.on("close", (code) => finished(code ?? -1))) };
 }
