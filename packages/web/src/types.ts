@@ -162,11 +162,31 @@ export interface LiveTicket {
   running?: string;
 }
 
+export interface LivePlace {
+  place: number;
+  track: string;
+  kind: string;
+  command: string;
+  since: string;
+  pid?: number;
+  quiet: boolean;
+  ticket: string;
+}
+
+export interface LiveLine {
+  name: string;
+  places: number;
+  held: LivePlace[];
+  waiting: number;
+  problem?: string;
+}
+
 export interface LiveState {
   sessions: LiveSession[];
   claims: LiveClaim[];
   locks: LiveLock[];
   queue?: LiveTicket[];
+  lines?: LiveLine[];
 }
 
 export interface EvidenceRecord {

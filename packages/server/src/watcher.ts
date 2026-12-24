@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { CONTEXT_DIR, CloseBusy, LEDGER_FILE, Records, advance, pickUpCommits, type PickedUp, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
+import { CONTEXT_DIR, CloseBusy, LEDGER_FILE, Records, advance, pickUpCommits, type PickedUp, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, linesPrint, readLines, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type LineView, type Repo, type Session, type StatusData } from "@tally/core";
 import { commitCount, commitGraph, graphBranches, type LaidCommit } from "./graph.ts";
 
 export interface QueuedLanding {
@@ -18,6 +18,7 @@ export interface LiveState {
   claims: Claim[];
   locks: HeldLock[];
   queue: QueuedLanding[];
+  lines?: LineView[];
 }
 
 export interface Snapshot {
@@ -62,6 +63,7 @@ export async function fingerprint(repo: Repo, now = new Date()): Promise<string>
   for (const path of [...records, ...(await evidenceFiles(repo)), ...(await manualFiles(repo))]) parts.push(path, await stamp(path));
   for (const name of ["sessions.json", "claims.json", "locks.json", "queue.json"]) parts.push(await stamp(statePath(repo, name)));
   parts.push(...(await turnsRunning(repo, now)));
+  if ((repo.config.commands.lines ?? []).length > 0) parts.push(await linesPrint(repo, now));
   return createHash("sha256").update(parts.join("\u0000")).digest("hex");
 }
 
@@ -79,7 +81,8 @@ export async function snapshot(repo: Repo): Promise<Snapshot> {
   const branches = graphBranches(repo.config);
   const graph = await commitGraph(repo.root, branches);
   const graphTotal = await commitCount(repo.root, branches);
-  const state: LiveState = { sessions: await listSessions(repo), claims: await listClaims(repo), locks: await listLocks(repo), queue: await landings(repo) };
+  const lines = await readLines(repo);
+  const state: LiveState = { sessions: await listSessions(repo), claims: await listClaims(repo), locks: await listLocks(repo), queue: await landings(repo), ...(lines === undefined ? {} : { lines }) };
   return { status, graph, graphTotal, state, takenAt: new Date().toISOString() };
 }
 

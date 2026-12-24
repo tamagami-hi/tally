@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   oldestQuestion, underOf, addMilestone, assertMovable, askOf, assertCited, decisionsToMark, assertNewMilestone, isComplete, readCycles, needingReview, reviewsWhenRequired, assertMayPark, assertMayWrite, checkoutLine, checkoutState, assertMilestoneOpen, assertStageOpen, checkLedger, claimTask, collect, commitRecords, deliverableInputSchema, entriesAbout, findMilestone, findTask, getSession, isOperator, listClaims,
-  listLocks, other, plan, plannedOnMainNotice, Records, recordTask, recordsWaiting, releaseClaim, removeTask, resolveOnMain, rowsOf, TallyError, unwait, wait, type Ledger, type MilestoneRow, type Repo, type Session,
+  listLocks, other, plan, plannedOnMainNotice, readLines, Records, recordTask, recordsWaiting, releaseClaim, removeTask, resolveOnMain, rowsOf, TallyError, unwait, wait, type Ledger, type MilestoneRow, type Repo, type Session,
 } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
 import { FIELDS, pickKnown } from "../filters.ts";
@@ -62,7 +62,8 @@ export function registerLedgerTools(server: ToolHost, source: RepoSource): void 
       const session = scope === "all" ? undefined : await own(repo, sessionId);
       const status = await collect(repo, ledger, new Date(), session?.track);
       const oldest = await oldestQuestion(repo);
-      const board = { ...status, claims: await listClaims(repo), locks: await listLocks(repo), ...(await cycleOf(repo, ledger)), ...(oldest === undefined ? {} : { oldestQuestion: oldest }) };
+      const lines = await readLines(repo);
+      const board = { ...status, claims: await listClaims(repo), ...(lines === undefined ? {} : { lines }), locks: await listLocks(repo), ...(await cycleOf(repo, ledger)), ...(oldest === undefined ? {} : { oldestQuestion: oldest }) };
       if (session === undefined) return ok(boardOf(board, rows, fields));
       const needing = needingReview(ledger, await reviewsWhenRequired(repo), repo.config.reviews);
       const mine = { ...board, rows: rowsOf(board.rows, session.track, needing), tracks: board.tracks.filter((t) => t.isMain || t.branch === session.branch), claims: board.claims.filter((c) => c.track === session.track) };

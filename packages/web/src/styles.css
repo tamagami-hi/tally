@@ -168,6 +168,17 @@ h1, h2, h3, p { margin: 0; }
 .shared-file { display: grid; font-family: var(--mono); font-size: 12px; }
 .shared-path { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
 .shared-tracks { color: var(--faint); }
+.build-lines { display: grid; gap: var(--gap-s); min-width: 0; }
+.line-box { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--gap-s) var(--pad-s); background: var(--panel); min-width: 0; }
+.line-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--gap-s); font-size: 12px; font-weight: 700; text-transform: uppercase; }
+.line-count { font-family: var(--mono); font-weight: 400; text-transform: none; color: var(--muted); overflow-wrap: anywhere; }
+.line-places { display: grid; gap: var(--gap-s); margin: var(--gap-s) 0 0; padding: 0; list-style: none; }
+.line-place { display: grid; gap: 1px; min-width: 0; font-size: 12px; }
+.line-who { min-width: 0; overflow-wrap: anywhere; }
+.line-quiet .line-who { color: var(--warn); }
+.line-command { font-family: var(--mono); color: var(--muted); white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.line-since { color: var(--faint); }
+.line-problem { color: var(--warn); font-size: 12px; overflow-wrap: anywhere; margin: var(--gap-s) 0 0; }
 .track { border: 1px solid var(--line); border-left: 4px solid var(--branch); border-radius: var(--radius); padding: var(--gap-s) var(--pad-s); background: var(--panel); min-width: 0; overflow: hidden; }
 .track.main { border: 2px solid var(--accent); padding-top: 0; }
 .track-top { display: flex; align-items: center; justify-content: space-between; gap: var(--pad-s); }

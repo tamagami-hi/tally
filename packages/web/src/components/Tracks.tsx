@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { branchColours, paintOf, rankBranches } from "../branches.ts";
 import { statusClass } from "../format.ts";
+import { Lines } from "./Lines.tsx";
 import type { EvidenceIndex, LiveState, Overlaps, StatusData, TrackRow } from "../types.ts";
 
 function Changes({ track }: { track: TrackRow }) {
@@ -92,6 +93,7 @@ export function Tracks({ status, state, evidence }: TracksProps) {
   const dirty = status.tracks.filter((t) => t.dirty > 0).length;
   return (
     <section className="tracks" aria-label="Tracks" data-summary={`${status.tracks.length} · ${dirty} with uncommitted work`}>
+      <Lines lines={state?.lines} />
       <Shared overlaps={status.overlaps} />
       {rankBranches(status.tracks, state, evidence).map((track) => <Track key={track.branch} track={track} state={state} paint={paintOf(colours, track.branch)} />)}
     </section>
