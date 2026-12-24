@@ -1,6 +1,6 @@
 import { TallyError, messageOf } from "../errors.ts";
 import { resolveOnMain } from "../git/refs.ts";
-import { findMilestone, findTask } from "../ledger/items.ts";
+import { SHORT, findMilestone, findTask, knownCommits } from "../ledger/items.ts";
 import { assertLandable, land, type LandInput } from "../ledger/ops.ts";
 import { refOf } from "../ledger/refs.ts";
 import { waitersOn, type Waiter } from "../ledger/waits.ts";
@@ -95,4 +95,37 @@ export async function recordLanding(repo: Repo, landed: Landed, target: LandingT
   } catch (error: unknown) {
     return { recorded: false, message: `landed at ${head}, but recording ${milestone} '${task}' failed: ${messageOf(error)}; finish it with tally task land ${milestone} '${task}' ${head}${checked === "tip" ? " --checked tip" : ""}`, commit: null };
   }
+}
+
+const shortOf = (commit: string): string => commit.slice(0, SHORT);
+
+export function unseenOf(ledger: Ledger, input: LandInput, own: ReadonlySet<string>): LandInput | undefined {
+  const known = knownCommits(ledger);
+  const kept = [...(input.also ?? []), input.commit].filter((commit) => !known.has(shortOf(commit)) || own.has(shortOf(commit)));
+  const newest = kept.at(-1);
+  return newest === undefined ? undefined : { ...input, commit: newest, also: kept.slice(0, -1) };
+}
+
+export interface RecordedUnseen extends RecordedTask {
+  commits: string[];
+}
+
+export async function recordUnseen(repo: Repo, input: LandInput, own: ReadonlySet<string>, now = new Date()): Promise<RecordedUnseen | undefined> {
+  const records = new Records(repo);
+  let waiters: Waiter[] = [];
+  let unseen: LandInput | undefined;
+  const message = await records.locked(async () => {
+    const ledger = await records.readLedger();
+    unseen = unseenOf(ledger, input, own);
+    if (unseen === undefined) return undefined;
+    waiters = waitersOn(ledger, refOf(unseen.milestone, unseen.task));
+    const changed = await land(ledger, { ...unseen, at: now.toISOString() }, resolveOnMain(repo.root, repo.config.mainBranch));
+    await records.writeLedger(changed.ledger);
+    return changed.message;
+  });
+  if (message === undefined || unseen === undefined) return undefined;
+  const untold = await tellingWaiters(repo, unseen, waiters, undefined);
+  const { released, problem } = await releasing(repo, unseen);
+  const problems = [problem, untold].filter((one): one is string => one !== undefined);
+  return { message, released, commits: [...(unseen.also ?? []), unseen.commit].map(shortOf), ...(problems.length === 0 ? {} : { problem: problems.join("; ") }) };
 }

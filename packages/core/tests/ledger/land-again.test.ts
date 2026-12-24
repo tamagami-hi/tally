@@ -36,6 +36,13 @@ describe("a second landing on a landed task", () => {
     expect(taskOf(result.ledger).also).toEqual(["aaa1111", "ccc3333"]);
   });
 
+  test("an earlier commit the landing itself names in also is no earlier landing, so nothing is said of it", async () => {
+    const result = await land(ledgerWith(landedTask("aaa1111")), { milestone: "M2", task: "5 the fix", commit: "bbb2222", also: ["aaa1111"] }, resolve);
+
+    expect(taskOf(result.ledger)).toMatchObject({ commit: "bbb2222", also: ["aaa1111"], landedAt: "2026-12-01T10:00:00.000Z" });
+    expect(result.message).toBe("M2 '5 the fix': landed at bbb2222");
+  });
+
   test("the same commit twice changes nothing", async () => {
     const before = ledgerWith(landedTask("aaa1111", ["ccc3333"]));
 
