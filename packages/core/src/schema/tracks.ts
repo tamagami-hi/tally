@@ -10,6 +10,7 @@ export const openedTrackSchema = z.looseObject({
   branch: z.string().min(1),
   worktree: z.string().min(1),
   parent: z.string().min(1).optional(),
+  on: z.string().min(1).optional(),
   purpose: z.string().min(1),
   paths: z.array(z.string().min(1)).optional(),
   openedBy: whoSchema,

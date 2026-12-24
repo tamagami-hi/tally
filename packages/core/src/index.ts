@@ -61,6 +61,8 @@ export { readJson, writeJsonAtomic } from "./store/json.ts";
 export { LockBusy, LockLost, withLock } from "./store/lock.ts";
 export { CONFIG_FILE, LEDGER_FILE, RECORDS_DIR, Records, findRepoRoot, initRecords, openRepo, reopenRepo } from "./store/records.ts";
 export { isOpen, readTracks, tracksPath } from "./tracks/file.ts";
+export { assertBaseLanded, standsOn } from "./tracks/on.ts";
+export type { StandsOn } from "./tracks/on.ts";
 export { openTrack } from "./tracks/open.ts";
 export type { OpenTrackInput, TrackOpened } from "./tracks/open.ts";
 export { noPathsNotice, openTrackWithPlan, plannedOnMainNotice } from "./tracks/plan.ts";

@@ -5,6 +5,7 @@ import { asIdentity, gitMust } from "../git/run.ts";
 import type { Landing, Track } from "../schema/config.ts";
 import type { Repo } from "../store/records.ts";
 import { LANDING_RETRIES, withLock } from "../store/lock.ts";
+import { assertBaseLanded } from "../tracks/on.ts";
 import { assertLinksFound } from "./checkout.ts";
 import { checkArguments, checkTrackPaths, checkWorktree, type LandOptions } from "./checks.ts";
 import { testCommits, undoCommit } from "./clean.ts";
@@ -130,6 +131,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
   const track = trackOf(config, options.track);
   const tree = worktreeOf(repo, track);
   return withLock(statePath(repo, "locks", "landing.lock"), async () => {
+    await assertBaseLanded(repo, track.name);
     const committed = await branchChanges(repo, track.branch);
     checkTrackPaths(track, { files: options.files, committed: await branchBrings(repo, track.branch, committed) });
     if (options.verifiedCode === undefined) await assertLinksFound(tree, root, config.commands.landing?.link ?? []);

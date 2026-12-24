@@ -8,6 +8,7 @@ export interface ListedTrack {
   branch: string;
   worktree: string;
   parent?: string;
+  on?: string;
   purpose?: string;
   paths?: string[];
   source: "config" | "opened";
@@ -24,6 +25,7 @@ export async function listTracks(repo: Repo): Promise<ListedTrack[]> {
       branch: track.branch,
       worktree: worktreeOf(repo, track),
       ...(track.parent === undefined ? {} : { parent: track.parent }),
+      ...(track.on === undefined ? {} : { on: track.on }),
       ...(record === undefined ? {} : { purpose: record.purpose }),
       ...(track.paths === undefined ? {} : { paths: [...track.paths] }),
       source: record === undefined ? "config" : "opened",

@@ -1,7 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { z } from "zod";
-import { COORDINATOR_LANDS, TallyError, advance, buildersLand, cancelLanding, joinQueue, landingTarget, ticketStates, ticketView, underOf, waitForTicket, writeTicketFiles, type LandingTarget, type Repo } from "@tally/core";
+import { COORDINATOR_LANDS, TallyError, advance, standsOn, buildersLand, cancelLanding, joinQueue, landingTarget, ticketStates, ticketView, underOf, waitForTicket, writeTicketFiles, type LandingTarget, type Repo } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
 import { ok } from "../respond.ts";
 import { inSession, type RepoSource } from "../source.ts";
@@ -54,9 +54,10 @@ export function registerLandTools(server: ToolHost, source: RepoSource, role?: R
       const target = withAdd(built.target, add);
       const text = await messageOfLanding(session.worktree, message, messageFile);
       const ticket = await joinQueue(repo, session, { files, deferred, check, ...(text === undefined ? {} : { message: text }), ...(target === undefined ? {} : { target }), ...(built.under === undefined ? {} : { under: built.under }) });
+      const { notice } = await standsOn(repo, session.track);
       await advance(repo, new Date(), moving);
       if (moving) await writeTicketFiles(repo);
-      return ok(await ticketView(repo, ticket.id, moving));
+      return ok({ ...(await ticketView(repo, ticket.id, moving)), ...(notice === undefined ? {} : { notice }) });
     }),
   );
   server.registerTool(

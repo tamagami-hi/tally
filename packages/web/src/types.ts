@@ -40,6 +40,7 @@ export interface TrackRow {
   dirty: number;
   files: ChangedFile[];
   isMain: boolean;
+  on?: string;
 }
 
 export interface StageRow {

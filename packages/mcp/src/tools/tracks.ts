@@ -9,18 +9,19 @@ export function registerTrackTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "track_open",
     {
-      description: "Open a track: the branch track/<name> at main's tip, its worktree and runner, recording who opened it and why. Its session opens in the answer's `worktree`; `scratch` is its notes folder. An operator session opens any track; a track's session only a child of its own, whose tasks, evidence and hand-offs it may write. `plan` plans its tasks too (`planned`): refused first if it cannot be made; if it fails after, the track stays open with `planProblem`. Every track lands via land_start.",
+      description: "Open a track: the branch track/<name> at main's tip (or `on`'s), its worktree and runner, recording who opened it and why. Its session opens in the answer's `worktree`; `scratch` is its notes folder. An operator session opens any track; a track's session only a child of its own, whose tasks, evidence and hand-offs it may write. `plan` plans its tasks too (`planned`): refused first if it cannot be made; if it fails after, the track stays open with `planProblem`. Every track lands via land_start.",
       inputSchema: {
         sessionId: z.string(),
         name: z.string().describe("lowercase letters, digits, - and _; it names the branch track/<name> and the worktree's folder"),
         purpose: z.string().describe("one line on what the track is for; track_list shows it"),
         parent: z.string().optional().describe("the track this one helps; a track's session leaves it out or names its own track"),
+        on: z.string().optional().describe("an open track whose head the branch starts at; it lands once that one has, and a track's session names its own"),
         paths: z.array(z.string()).optional().describe("the only folders or files it may land, from the worktree; left out, any"),
         plan: z.strictObject({ milestone: z.string(), tasks: plannedTasks }).optional().describe("tasks to plan on the new track at once, as task_plan takes them"),
       },
     },
-    ({ sessionId, name, purpose, parent, paths, plan }) => inSession(source, sessionId, async (repo, session) => {
-      const input = { name, purpose, ...(parent === undefined ? {} : { parent }), ...(paths === undefined ? {} : { paths }) };
+    ({ sessionId, name, purpose, parent, on, paths, plan }) => inSession(source, sessionId, async (repo, session) => {
+      const input = { name, purpose, ...(parent === undefined ? {} : { parent }), ...(on === undefined ? {} : { on }), ...(paths === undefined ? {} : { paths }) };
       const { track, runner, scratch, commit, ...planned } = await openTrackWithPlan(repo, session, input, plan);
       const notice = noPathsNotice(track);
       return ok({ ...track, runner, scratch, commit, ...planned, declared: await declaredOverlaps(repo, track.name, track.paths), ...(notice === undefined ? {} : { notice }) });

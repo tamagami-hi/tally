@@ -63,7 +63,9 @@ async function liveState(repo: Repo, now: Date): Promise<GitState> {
   const origin = await gitOut(root, ["rev-parse", "--short", `origin/${main}`]);
   const unpushed = origin === null ? 0 : Number((await gitOut(root, ["rev-list", "--count", `origin/${main}..${main}`])) ?? "0");
   const today = ((await gitOut(root, ["log", "--since=midnight", "--format=%h", main])) ?? "").split("\n").filter((l) => l.length > 0).length;
-  return { time: now, tracks: await branches(root, main, now.getTime() / 1000), main: (await gitOut(root, ["log", "-1", "--format=%h %s", main])) ?? "", origin, unpushed, today };
+  const on = new Map(repo.config.tracks.flatMap((track) => (track.on === undefined ? [] : [[track.branch, track.on] as const])));
+  const tracks = (await branches(root, main, now.getTime() / 1000)).map((row) => (on.has(row.branch) ? { ...row, on: on.get(row.branch) ?? "" } : row));
+  return { time: now, tracks, main: (await gitOut(root, ["log", "-1", "--format=%h %s", main])) ?? "", origin, unpushed, today };
 }
 
 export async function collect(repo: Repo, ledger: Ledger, now = new Date(), track?: string): Promise<StatusData> {

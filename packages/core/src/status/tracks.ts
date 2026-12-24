@@ -26,6 +26,7 @@ export interface TrackRow {
   files: ChangedFile[];
   isMain: boolean;
   closedAt?: string;
+  on?: string;
 }
 
 export async function changes(tree: string): Promise<ChangedFile[]> {

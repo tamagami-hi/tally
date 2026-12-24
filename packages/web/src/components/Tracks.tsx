@@ -40,6 +40,7 @@ function Track({ track, state, paint }: { track: TrackRow; state: LiveState | un
         {condition}
       </div>
       <div className="path">{track.isMain ? "the operator's checkout" : track.path}</div>
+      {track.on === undefined ? null : <div className="stands-on">stands on <b>{track.on}</b></div>}
       {sessions.length + locks.length > 0 || landing !== null ? (
         <div className="chips">
           {landing}

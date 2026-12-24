@@ -16,6 +16,7 @@ import { assertTargetLandable } from "./record.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
 import { assertNamedAtJoin } from "./named-join.ts";
+import { assertBaseLanded } from "../tracks/on.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { runningOf } from "./running.ts";
 import { shellWord } from "./runner.ts";
@@ -125,6 +126,7 @@ export async function swapTicket(repo: Repo, read: Ticket, next: Ticket): Promis
 
 export async function joinQueue(repo: Repo, session: Session, input: JoinInput, now = new Date()): Promise<Ticket> {
   const track = trackOf(repo.config, session.track);
+  await assertBaseLanded(repo, track.name);
   if ((input.message !== undefined) !== (input.files.length > 0)) throw new TallyError("a new commit needs both a message and explicit files");
   for (const name of input.files) {
     if (isAbsolute(name) || name.split("/").includes("..")) throw new TallyError(`file must be relative to the worktree: ${name}`);

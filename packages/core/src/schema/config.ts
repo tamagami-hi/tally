@@ -10,6 +10,7 @@ export const trackSchema = z.object({
   test: z.array(z.string()).min(1).optional(),
   paths: z.array(z.string().min(1)).optional(),
   parent: z.string().min(1).optional(),
+  on: z.string().min(1).optional(),
 });
 
 export const checkSchema = z.object({

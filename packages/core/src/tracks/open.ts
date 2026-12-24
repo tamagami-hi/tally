@@ -5,6 +5,7 @@ import { isUnder, normalPath, worktreeOf } from "../land/paths.ts";
 import { writeRunner } from "../land/runner.ts";
 import { commitRecords } from "../records/commit.ts";
 import { REPO_NAME } from "../repos/name.ts";
+import type { Track } from "../schema/config.ts";
 import { DEFAULT_WORKTREE_ROOT, TRACK_BRANCH_PREFIX, type OpenedTrack } from "../schema/tracks.ts";
 import { openScratch } from "../state/scratch.ts";
 import { isOperator, type Session } from "../state/sessions.ts";
@@ -17,6 +18,7 @@ export interface OpenTrackInput {
   name: string;
   purpose: string;
   parent?: string;
+  on?: string;
   paths?: readonly string[];
 }
 
@@ -52,6 +54,14 @@ function checkedInput(input: OpenTrackInput): void {
   if (!REPO_NAME.test(input.name)) throw new TallyError(`a track's name is lowercase letters, digits, - and _, and starts with a letter or a digit: '${input.name}'`);
   if (input.name === TALLY_FOLDER) throw new TallyError(`the name ${TALLY_FOLDER} is tally's own folder under .temp/; pick another name`);
   if (input.purpose.trim() === "") throw new TallyError("a track needs a purpose: say in a line what it is for");
+}
+
+function baseFor(repo: Repo, session: Session, on: string | undefined): Track | undefined {
+  if (on === undefined) return undefined;
+  if (!isOperator(repo, session) && on !== session.track) throw new TallyError(`session ${session.id} is bound to track ${session.track} and may open a track only on ${session.track}, not on ${on}`);
+  const base = repo.config.tracks.find((track) => track.name === on);
+  if (base === undefined) throw new TallyError(`no open track '${on}' to stand on; the tracks are ${repo.config.tracks.map((track) => track.name).join(", ") || "none"}`);
+  return base;
 }
 
 function parentFor(repo: Repo, session: Session, asked: string | undefined): string | undefined {
@@ -94,13 +104,16 @@ async function undone(repo: Repo, branch: string, folder: string): Promise<void>
 export async function openTrack(repo: Repo, session: Session, input: OpenTrackInput, now = new Date()): Promise<TrackOpened> {
   checkedInput(input);
   const asked = input.paths === undefined || input.paths.length === 0 ? undefined : trackPaths(input.paths);
+  const current = await reopenRepo(repo);
+  const base = baseFor(current, session, input.on);
   const parent = parentFor(repo, session, input.parent);
-  const paths = pathsFor(await reopenRepo(repo), input.name, parent, asked);
+  const paths = pathsFor(current, input.name, parent, asked);
   const record: OpenedTrack = {
     name: input.name,
     branch: `${TRACK_BRANCH_PREFIX}${input.name}`,
     worktree: join(repo.config.worktreeRoot ?? DEFAULT_WORKTREE_ROOT, input.name),
     ...(parent === undefined ? {} : { parent }),
+    ...(base === undefined ? {} : { on: base.name }),
     purpose: input.purpose,
     ...(paths === undefined ? {} : { paths: [...paths] }),
     openedBy: { track: session.track, agent: session.agent },
@@ -109,7 +122,7 @@ export async function openTrack(repo: Repo, session: Session, input: OpenTrackIn
   const folder = worktreeOf(repo, record);
   const runner = await changeTracks(repo.recordsDir, async (file) => {
     await assertFree(repo, record, folder);
-    await gitMust(repo.root, [...OWN_COMMIT, "worktree", "add", "--quiet", "-b", record.branch, folder, repo.config.mainBranch]);
+    await gitMust(repo.root, [...OWN_COMMIT, "worktree", "add", "--quiet", "-b", record.branch, folder, base === undefined ? repo.config.mainBranch : `refs/heads/${base.branch}`]);
     try {
       const written = await writeRunner(repo, folder, record.name);
       return { file: { ...file, tracks: [...file.tracks, record] }, result: written };

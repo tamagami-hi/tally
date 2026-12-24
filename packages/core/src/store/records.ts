@@ -58,11 +58,12 @@ export async function findRepoRoot(from: string): Promise<string | undefined> {
   }
 }
 
-const asTrack = ({ name, worktree, branch, parent, paths }: OpenedTrack): Track => ({
+const asTrack = ({ name, worktree, branch, parent, on, paths }: OpenedTrack): Track => ({
   name,
   worktree,
   branch,
   ...(parent === undefined ? {} : { parent }),
+  ...(on === undefined ? {} : { on }),
   ...(paths === undefined ? {} : { paths }),
 });
 
