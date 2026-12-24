@@ -129,11 +129,22 @@ describe("a landing link", () => {
     expect(await readFile(join(f.tree, "ui", "deps", "tool"), "utf8")).toBe("kept");
   });
 
-  test("refuses what the worktree does not have", async () => {
+  test("refuses what neither the worktree nor the main checkout has", async () => {
     const f = await fixture();
     const path = await openLandingCheckout(f.tree, "data");
 
-    await expect(moveLandingCheckout(path, f.head, f.tree, ["deps"])).rejects.toThrow("the landing cannot link deps: the worktree has none");
+    await expect(moveLandingCheckout(path, f.head, f.tree, ["deps"], f.root)).rejects.toThrow("the landing links deps for its checks, and neither the worktree nor the main checkout has one: install it in either, then land again");
+  });
+
+  test("links the main checkout's copy when the worktree has none, and says so", async () => {
+    const f = await fixture();
+    await mkdir(join(f.root, "deps"));
+    const path = await openLandingCheckout(f.tree, "data");
+
+    const told = await moveLandingCheckout(path, f.head, f.tree, ["deps"], f.root);
+
+    expect(await readlink(join(path, "deps"))).toBe(join(f.root, "deps"));
+    expect(told).toEqual(["linked deps from the main checkout: the worktree has none"]);
   });
 
   test("refuses to hide a path the commit carries, since the tests would not see what lands", async () => {

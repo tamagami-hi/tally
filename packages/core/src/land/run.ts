@@ -5,6 +5,7 @@ import { asIdentity, gitMust } from "../git/run.ts";
 import type { Landing, Track } from "../schema/config.ts";
 import type { Repo } from "../store/records.ts";
 import { LANDING_RETRIES, withLock } from "../store/lock.ts";
+import { assertLinksFound } from "./checkout.ts";
 import { checkArguments, checkTrackPaths, checkWorktree, type LandOptions } from "./checks.ts";
 import { testCommits, undoCommit } from "./clean.ts";
 import { branchBrings, branchChanges, checkCheckout, filesChanged } from "./operator.ts";
@@ -93,6 +94,7 @@ async function testWhatLands(attempt: Attempt, landing: Landing, tip: string): P
   const { repo, deps, track, tree, main } = attempt;
   await testCommits({
     tree,
+    root: repo.root,
     track: track.name,
     range: `${main}..${tip}`,
     command: track.test ?? repo.config.commands.test,
@@ -129,6 +131,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
   return withLock(statePath(repo, "locks", "landing.lock"), async () => {
     const committed = await branchChanges(repo, track.branch);
     checkTrackPaths(track, { files: options.files, committed: await branchBrings(repo, track.branch, committed) });
+    await assertLinksFound(tree, root, config.commands.landing?.link ?? []);
     await checkCheckout(repo, [...options.files, ...committed]);
     await checkWorktree(tree, track.branch, options, config);
     if (options.verifiedCode !== undefined && (await fingerprint(root, config)) !== options.verifiedCode) {

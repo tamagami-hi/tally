@@ -1,4 +1,4 @@
-import { lstat, readFile, realpath, writeFile } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { landTrack, type LandDeps } from "../../src/land/run.ts";
@@ -266,12 +266,15 @@ describe("a clean landing that fails after its commit", () => {
     expect(await sh(f.tree, ["status", "--porcelain"])).toBe("A  src/new.rs");
   });
 
-  test("a link it cannot lay undoes it", async () => {
+  test("a link that went away while it tested undoes it", async () => {
     const f = await landingFixture("true", { link: ["deps"] });
+    await mkdir(join(f.root, "deps"));
+    await commitOn(f.tree, "src/one.rs", "feat: one");
     await edit(f.tree, "src/new.rs");
     const before = await f.head();
+    const removing: LandDeps = { ...f.deps, runTests: async () => { await rm(join(f.root, "deps"), { recursive: true, force: true }); } };
 
-    await expect(landTrack(f.repo, { track: "data", files: ["src/new.rs"], messageFile: f.message }, f.deps)).rejects.toThrow("the landing cannot link deps: the worktree has none");
+    await expect(landTrack(f.repo, { track: "data", files: ["src/new.rs"], messageFile: f.message }, removing)).rejects.toThrow("the landing links deps for its checks, and neither the worktree nor the main checkout has one");
 
     expect(await f.head()).toBe(before);
     expect(await sh(f.tree, ["status", "--porcelain"])).toBe("A  src/new.rs");

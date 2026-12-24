@@ -10,6 +10,7 @@ import { deferredSchema, type Deferred } from "../schema/ledger.ts";
 import { StateFile } from "../state/file.ts";
 import { isOperator, type Session } from "../state/sessions.ts";
 import type { Repo } from "../store/records.ts";
+import { assertLinksFound } from "./checkout.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
@@ -119,6 +120,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
   }
   const committed = await branchChanges(repo, track.branch);
   checkTrackPaths(track, { files: input.files, committed: await branchBrings(repo, track.branch, committed) });
+  await assertLinksFound(session.worktree, repo.root, repo.config.commands.landing?.link ?? []);
   if (input.verified !== undefined && input.files.some((name) => !isDocumentation(name, repo.config))) throw new TallyError("--verified-code is only for documentation/evidence on already checked code");
   if (input.check === "tip" && repo.config.commands.landing?.tip === "never") throw new TallyError("this repository checks each commit alone (commands.landing.tip is never), so a landing cannot ask to check its tip only");
   if (input.check === "tip" && input.target === undefined) throw new TallyError("a landing that checks its tip only is recorded on a task: give the landing its milestone and task");

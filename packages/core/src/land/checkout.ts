@@ -31,19 +31,45 @@ async function statOrNull(read: Promise<Stats>): Promise<Stats | null> {
   }
 }
 
-async function linkFromWorktree(tree: string, checkout: string, path: string): Promise<void> {
-  const source = resolve(tree, path);
+export const missingLink = (path: string): string => `the landing links ${path} for its checks, and neither the worktree nor the main checkout has one: install it in either, then land again`;
+
+export const linkedFromMain = (path: string): string => `linked ${path} from the main checkout: the worktree has none`;
+
+export interface LinkSource {
+  source: string;
+  fromMain: boolean;
+}
+
+export async function linkSource(tree: string, root: string, path: string): Promise<LinkSource> {
+  const own = resolve(tree, path);
+  if ((await statOrNull(stat(own))) !== null) return { source: own, fromMain: false };
+  const main = resolve(root, path);
+  if ((await statOrNull(stat(main))) !== null) return { source: main, fromMain: true };
+  throw new TallyError(missingLink(path));
+}
+
+export async function assertLinksFound(tree: string, root: string, link: readonly string[]): Promise<void> {
+  for (const path of link) await linkSource(tree, root, path);
+}
+
+async function linkInto(tree: string, root: string, checkout: string, path: string): Promise<string | undefined> {
   const target = resolve(checkout, path);
   const present = await statOrNull(lstat(target));
   if (present !== null && !present.isSymbolicLink()) throw new TallyError(`the landing cannot link ${path}: the checkout has its own, and the tests must see that`);
-  if ((await statOrNull(stat(source))) === null) throw new TallyError(`the landing cannot link ${path}: the worktree has none`);
+  const { source, fromMain } = await linkSource(tree, root, path);
   if (present !== null) await unlink(target);
   await mkdir(dirname(target), { recursive: true });
   await symlink(source, target);
+  return fromMain ? linkedFromMain(path) : undefined;
 }
 
-export async function moveLandingCheckout(checkout: string, commit: string, tree: string, link: readonly string[]): Promise<void> {
+export async function moveLandingCheckout(checkout: string, commit: string, tree: string, link: readonly string[], root = tree): Promise<string[]> {
   await gitMust(checkout, ["checkout", "--quiet", "--detach", "--force", commit]);
   await gitMust(checkout, ["clean", "--quiet", "-fd"]);
-  for (const path of link) await linkFromWorktree(tree, checkout, path);
+  const told: string[] = [];
+  for (const path of link) {
+    const line = await linkInto(tree, root, checkout, path);
+    if (line !== undefined) told.push(line);
+  }
+  return told;
 }

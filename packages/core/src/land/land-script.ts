@@ -1,6 +1,7 @@
 import type { Track } from "../schema/config.ts";
 import type { Repo } from "../store/records.ts";
 import type { CommitChecks, TurnCheck } from "./path-checks.ts";
+import { linkedFromMain, missingLink } from "./checkout.ts";
 import { CANCELLED_EXIT, beaterLines, cancelledEnd, stopFunctions } from "./land-stop.ts";
 import { environmentLines, quoted, variable } from "./runner.ts";
 
@@ -47,6 +48,7 @@ export function landScript(input: LandScriptInput): string {
   return [
     "#!/bin/sh",
     "set -u",
+    `root=${quoted(repo.root)}`,
     `tree=${quoted(tree)}`,
     `checkout=${quoted(checkout)}`,
     `final=${quoted(resultDir)}`,
@@ -68,12 +70,17 @@ export function landScript(input: LandScriptInput): string {
     "beater=$!",
     ...environmentLines(repo, tree, track.name),
     ...landingEnvironment(input),
+    "told=' '",
     "link() {",
-    '  if [ ! -e "$tree/$1" ]; then echo "the landing cannot link $1: the worktree has none"; return 1; fi',
     '  if [ -e "$checkout/$1" ] && [ ! -L "$checkout/$1" ]; then echo "the landing cannot link $1: the checkout has its own, and the tests must see that"; return 1; fi',
+    '  if [ -e "$tree/$1" ]; then from="$tree/$1"',
+    '  elif [ -e "$root/$1" ]; then',
+    '    from="$root/$1"',
+    `    case "$told" in *" $1 "*) ;; *) echo "${linkedFromMain("$1")}"; told="$told$1 " ;; esac`,
+    `  else echo "${missingLink("$1")}"; return 1; fi`,
     '  rm -f "$checkout/$1"',
     '  mkdir -p "$(dirname "$checkout/$1")"',
-    '  ln -s "$tree/$1" "$checkout/$1"',
+    '  ln -s "$from" "$checkout/$1"',
     "}",
     "code=0",
     `for commit in ${plan.map(({ commit }) => quoted(commit)).join(" ")}; do`,
