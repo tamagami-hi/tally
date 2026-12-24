@@ -73,13 +73,16 @@ export async function pickUpCommits(repo: Repo, now = new Date(), most = MOST_PI
 
 const leftSaid = (left: number): string[] => (left === 0 ? [] : [`${left === 1 ? "1 commit names" : `${left} commits name`} what the ledger does not have, so ledger_check lists ${left === 1 ? "it" : "them"} in named`]);
 
+const unnamedSaid = (count: number): string[] => (count === 0 ? [] : [`${count === 1 ? "1 commit" : `${count} commits`} named no task, so ledger_check lists ${count === 1 ? "it" : "them"} in missing`]);
+
 export async function recordTicketCommits(repo: Repo, ticket: Ticket, now = new Date()): Promise<string | undefined> {
   const commits = ticket.landed?.commits ?? [];
   try {
-    const planned = plansOf(await new Records(repo).readLedger(), await trailersOfCommits(repo.root, commits));
+    const named = await trailersOfCommits(repo.root, commits);
+    const planned = plansOf(await new Records(repo).readLedger(), named);
     const done = await recordNamed(repo, planned, { checked: ticket.check === "tip" ? "tip" : undefined, under: ticket.under }, now);
     const said = [...done.recorded, ...leftSaid(planned.left), ...done.problems];
-    return said.length === 0 ? undefined : said.join("; ");
+    return said.length === 0 ? undefined : [...said, ...unnamedSaid(named.filter((one) => one.names.length === 0).length)].join("; ");
   } catch (error: unknown) {
     return `landed at ${ticket.landed?.head ?? "?"}, but recording its commits from their Task trailers failed: ${messageOf(error)}; record each with tally task land`;
   }

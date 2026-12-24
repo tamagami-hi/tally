@@ -61,6 +61,18 @@ describe("a landing with no task, recorded from its commits' trailers", () => {
     expect(awaitsRecording(after, later(2))).toBe(false);
   });
 
+  test("whose commits name tasks only in part says how many named none, and where they are listed", async () => {
+    const q = await ready();
+    await planned(q);
+    const first = await onBranch(q, "src/a.rs", "feat: a", "Task: M2:5 the fix");
+    const bare = await onBranch(q, "src/b.rs", "feat: b");
+    const ticket = await landedBy(q, [first, bare], {});
+
+    await recordLanded(q.repo, ticket, later(1));
+
+    expect(await recordingOf(q.repo, ticket.id)).toBe(`M2 '5 the fix': landed at ${first}; 1 commit named no task, so ledger_check lists it in missing`);
+  });
+
   test("whose commit names what the ledger lacks says where it is listed", async () => {
     const q = await ready();
     await planned(q);

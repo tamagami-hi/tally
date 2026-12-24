@@ -93,6 +93,22 @@ describe("a landing with no task that checks its tip only, or is built under que
     expect(await sh(q.root, ["log", "--format=%s", "-2", "main"])).toBe("feat: b\nfeat: a");
   });
 
+  test("a commit made after the join that names nothing fails the turn of a tip-only landing, with the join's words, and main does not move", async () => {
+    const q = await ready();
+    await planned(q);
+    await named(q, "src/a.rs", "feat: a", "Task: M2:5 the fix");
+    const ticket = await joinQueue(q.repo, q.session, { files: [], check: "tip" });
+    const late = await named(q, "src/b.rs", "feat: b, late");
+    const main = await sh(q.root, ["rev-parse", "main"]);
+
+    await advance(q.repo);
+
+    const failed = (await tickets(q)).find((one) => one.id === ticket.id);
+    expect(failed?.state).toBe("failed");
+    expect(failed?.problem).toContain(`a landing that checks its tip only is recorded on a task: give the landing its milestone and task, or end each commit's message with a trailer that names a planned task (Task: MILESTONE:TASK): ${late} 'feat: b, late' names no task`);
+    expect(await sh(q.root, ["rev-parse", "main"])).toBe(main);
+  });
+
   test("a landing with no task that checks each commit lands as before, whatever its commits name", async () => {
     const q = await ready();
     await planned(q);
