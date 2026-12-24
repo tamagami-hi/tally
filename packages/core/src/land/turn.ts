@@ -21,6 +21,7 @@ import { recordLanding } from "./record.ts";
 import { stageNamed } from "./stage.ts";
 import { LANDING_FOLDER } from "./wait-script.ts";
 import { turnLogPath } from "./running.ts";
+import { lineWaitOfTurn } from "./turn-wait.ts";
 
 export const LANDING_DIR = LANDING_FOLDER;
 
@@ -161,7 +162,7 @@ const RUN_AT_JOIN = "; run the ticket's run when you join the queue, and it star
 
 async function stalled(result: string, startedAt: string, now: Date, moving: boolean): Promise<string | undefined> {
   const waited = now.getTime() - new Date(startedAt).getTime();
-  if (waited > LIMIT_MS) return `it passed the turn's limit of ${LIMIT_MS / 60_000} minutes`;
+  if (waited - (await lineWaitOfTurn(result, now)).ms > LIMIT_MS) return `it passed the turn's limit of ${LIMIT_MS / 60_000} minutes`;
   const beat = await stat(`${result}.beat`).catch(() => undefined);
   if (beat === undefined) return waited > START_MS ? `the script was not started within ${START_MS / 60_000} minutes${moving ? RUN_AT_JOIN : ""}` : undefined;
   return now.getTime() - beat.mtimeMs > STALL_MS ? "the script stopped and left no result" : undefined;

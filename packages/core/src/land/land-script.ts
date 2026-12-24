@@ -4,6 +4,8 @@ import type { CommitChecks, TurnCheck } from "./path-checks.ts";
 import { linkedFromMain, missingLink } from "./checkout.ts";
 import { CANCELLED_EXIT, beaterLines, cancelledEnd, stopFunctions } from "./land-stop.ts";
 import { environmentLines, quoted, variable } from "./runner.ts";
+import type { LineTiming } from "./line-shell.ts";
+import { turnLineFunctions, turnLineWait } from "./turn-line.ts";
 
 export interface LandScriptInput {
   repo: Repo;
@@ -15,6 +17,7 @@ export interface LandScriptInput {
   log: string;
   name: string;
   owner: string;
+  timing?: LineTiming;
 }
 
 const BEAT_SECONDS = 5;
@@ -57,6 +60,7 @@ export function landScript(input: LandScriptInput): string {
     `owner=${quoted(owner)}`,
     'out="$final.tmp"',
     'beat="$final.beat"',
+    ...turnLineFunctions(repo, input.timing),
     'owns() { [ "$(cat "$owner" 2>/dev/null)" = "$name" ]; }',
     'if [ -e "$final/exit" ]; then echo "tally: the checks of this turn already ran; call land_wait" >&2; exit "$(cat "$final/exit")"; fi',
     ...stopFunctions(repo.config.commands.landing?.stop),
@@ -82,6 +86,7 @@ export function landScript(input: LandScriptInput): string {
     '  mkdir -p "$(dirname "$checkout/$1")"',
     '  ln -s "$from" "$checkout/$1"',
     "}",
+    ...turnLineWait(repo, track, CANCELLED_EXIT),
     "code=0",
     `for commit in ${plan.map(({ commit }) => quoted(commit)).join(" ")}; do`,
     "  if cancelled; then break; fi",
