@@ -9,7 +9,7 @@ export function registerTrackTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "track_open",
     {
-      description: "Open a track: the branch track/<name> at main's tip (or `on`'s), its worktree and runner, recording who opened it and why. Its session opens in the answer's `worktree`; `scratch` is its notes folder. An operator session opens any track; a track's session only a child of its own, whose tasks, evidence and hand-offs it may write. `plan` plans its tasks too (`planned`): refused first if it cannot be made; if it fails after, the track stays open with `planProblem`. Every track lands via land_start.",
+      description: "Open a track: the branch track/<name> at main's tip (or `on`'s), its worktree and runner, recording who opened it and why. Its session opens in the answer's `worktree`; `scratch` is its notes folder. An operator session opens any track; a track's session only a child of its own, whose records it may write. `plan` plans its tasks too (`planned`): refused first if it cannot be made; if it fails after, the track stays open with `planProblem`. Every track lands via land_start.",
       inputSchema: {
         sessionId: z.string(),
         name: z.string().describe("lowercase letters, digits, - and _; it names the branch track/<name> and the worktree's folder"),
