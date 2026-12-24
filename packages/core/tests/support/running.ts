@@ -22,10 +22,11 @@ export interface Lined extends Tracked {
 
 export const BUILD: Line = { name: "build", places: 1, kinds: ["green", "build"] };
 
-export function withLines(repo: Repo, lines: readonly Line[] | undefined, landingLine?: string): Repo {
+export const LANDING_BUILD: Line = { ...BUILD, kinds: [...BUILD.kinds, "landing"] };
+
+export function withLines(repo: Repo, lines: readonly Line[] | undefined): Repo {
   const { commands } = repo.config;
-  const landing = landingLine === undefined ? commands.landing : { ...commands.landing, line: landingLine };
-  return { ...repo, config: { ...repo.config, commands: { ...commands, ...(lines === undefined ? {} : { lines: [...lines] }), ...(landing === undefined ? {} : { landing }) } } };
+  return { ...repo, config: { ...repo.config, commands: { ...commands, ...(lines === undefined ? {} : { lines: [...lines] }) } } };
 }
 
 export async function lined(lines?: readonly Line[]): Promise<Lined> {

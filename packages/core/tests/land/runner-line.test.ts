@@ -122,5 +122,16 @@ describe("the runner and the build line", () => {
     expect([waitedBehindTheBuild, linted.code]).toEqual([false, 0]);
     expect(await lineTickets(root, "lint")).toEqual([]);
   }, LIMIT_MS);
+
+  test("holds no branch for landing, the landing's own checks, and with only a landing line it holds no line at all", async () => {
+    const { repo, tree } = await lined([{ name: "build", places: 1, kinds: ["green", "land", "landing"] }]);
+    const landingOnly = { ...repo, config: { ...repo.config, commands: { ...repo.config.commands, lines: [{ name: "build", places: 1, kinds: ["landing" as const] }] } } };
+
+    const script = runnerScript(repo, tree, "data");
+
+    expect(script).toContain("  'green'|'land') line_name='build'; line_places=1;");
+    expect(script).not.toContain("'landing'");
+    expect(runnerScript(landingOnly, tree, "data").includes("line_")).toBe(false);
+  });
 });
 

@@ -11,7 +11,7 @@ import type { Repo } from "../../src/store/records.ts";
 import { FAST } from "../support/line-sh.ts";
 import { edit } from "../support/landing.ts";
 import { landing, ready, type Queued } from "../support/queue.ts";
-import { BUILD, holding, isThere, linePlaces, lineTickets, release, startRun, until, withLines, type LiveRun } from "../support/running.ts";
+import { LANDING_BUILD, holding, isThere, linePlaces, lineTickets, release, startRun, until, withLines, type LiveRun } from "../support/running.ts";
 
 const LIMIT_MS = 60_000;
 const MINUTE_MS = 60_000;
@@ -22,7 +22,7 @@ interface AtTurn extends Queued {
 
 async function atTurn(lines = true): Promise<AtTurn> {
   const q = await ready();
-  const repo: Repo = lines ? withLines(q.repo, [BUILD], "build") : q.repo;
+  const repo: Repo = lines ? withLines(q.repo, [LANDING_BUILD]) : q.repo;
   await edit(q.tree, "src/a.rs");
   const joined = await joinQueue(repo, q.session, landing(["src/a.rs"]));
   await advance(repo);

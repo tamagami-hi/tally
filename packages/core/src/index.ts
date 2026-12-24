@@ -1,7 +1,7 @@
 export { TallyError, messageOf } from "./errors.ts";
 export { CONTEXT_AS_RECORDS, MOST_TOTALS, MOST_TOTALS_PATTERN, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, totalsSchema, trackSchema, unusedKeysNote } from "./schema/config.ts";
 export type { Check, Config, OwnTotals, Stage, Track } from "./schema/config.ts";
-export { LANDING_KIND, MOST_LINES, MOST_PLACES, lineNamed, lineOfKind, lineSchema } from "./schema/lines.ts";
+export { LANDING_KIND, MOST_LINES, MOST_PLACES, lineOfKind, lineSchema, runnerKindsOf } from "./schema/lines.ts";
 export type { Line } from "./schema/lines.ts";
 export { linesPrint, readLines } from "./land/line-view.ts";
 export type { LineView, PlaceView } from "./land/line-view.ts";

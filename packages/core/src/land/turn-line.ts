@@ -1,4 +1,4 @@
-import { LANDING_KIND, lineNamed, type Line } from "../schema/lines.ts";
+import { LANDING_KIND, lineOfKind, type Line } from "../schema/lines.ts";
 import type { Track } from "../schema/config.ts";
 import type { Repo } from "../store/records.ts";
 import { lineFolder, lineFunctions, lineState, lineTraps, lineVariables, type LineTiming } from "./line-shell.ts";
@@ -7,7 +7,7 @@ import { quoted } from "./quote.ts";
 export const WAITING_FILE = "waiting";
 export const WAITED_FILE = "waited";
 
-export const landingLineOf = (repo: Pick<Repo, "config">): Line | undefined => lineNamed(repo.config.commands.lines, repo.config.commands.landing?.line);
+export const landingLineOf = (repo: Pick<Repo, "config">): Line | undefined => lineOfKind(repo.config.commands.lines, LANDING_KIND);
 
 export function turnLineFunctions(repo: Repo, timing?: LineTiming): string[] {
   const line = landingLineOf(repo);
