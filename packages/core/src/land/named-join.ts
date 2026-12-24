@@ -2,8 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { TallyError } from "../errors.ts";
-import { gitOut } from "../git/run.ts";
-import { judgeNames, messageNames, trailersOfRange, type NamedCommit } from "../ledger/trailers.ts";
+import { judgeNames, messageNames, trailersIfThere, type NamedCommit } from "../ledger/trailers.ts";
 import type { Ledger } from "../schema/ledger.ts";
 import type { Track } from "../schema/config.ts";
 import { Records, type Repo } from "../store/records.ts";
@@ -13,10 +12,7 @@ export const NAME_EACH = "or end each commit's message with a trailer that names
 
 export const ownCommits = (repo: Repo, branch: string): string[] => ["--right-only", "--cherry-pick", "--no-merges", `${repo.config.mainBranch}...refs/heads/${branch}`];
 
-export async function branchNames(repo: Repo, branch: string): Promise<NamedCommit[]> {
-  if ((await gitOut(repo.root, ["rev-parse", "--verify", "-q", `refs/heads/${branch}`])) === null) return [];
-  return trailersOfRange(repo.root, ownCommits(repo, branch));
-}
+export const branchNames = (repo: Repo, branch: string): Promise<NamedCommit[]> => trailersIfThere(repo.root, ownCommits(repo, branch));
 
 async function namesOfMessage(repo: Repo, message: string): Promise<string[]> {
   const file = statePath(repo, "landing", `names-${randomUUID().slice(0, 8)}.txt`);

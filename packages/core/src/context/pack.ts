@@ -4,6 +4,9 @@ import { join } from "node:path";
 import { readReviews, reviewsOf } from "../records/reviews.ts";
 import { TallyError } from "../errors.ts";
 import { findMilestone, taskIn } from "../ledger/items.ts";
+import { refOf } from "../ledger/refs.ts";
+import { builtTasks, type Built } from "../status/built.ts";
+import type { RowTask } from "../status/summary.ts";
 import { listEvidence, type RunRecord } from "../records/evidence.ts";
 import { readHandoff, type Handoff } from "../records/handoffs.ts";
 import { keepsContextAsRecords } from "../schema/config.ts";
@@ -55,11 +58,20 @@ function tasksOf(ledger: Ledger, track: string): { milestone: string; task: Task
   return ledger.milestones.flatMap((m) => m.tasks.filter((t) => t.track === track).map((task) => ({ milestone: m.id, task })));
 }
 
-function taskLine(milestone: string, task: Task, claims: Claim[]): string {
+function stateOf(milestone: string, task: RowTask, claims: Claim[]): string {
   const claim = claims.find((c) => c.milestone === milestone && c.task === task.id);
-  const state = task.commit !== undefined ? `landed ${task.commit}` : waitsOf(task).length > 0 ? `waits for ${waitsOf(task).join("; ")}` : claim !== undefined ? `claimed by ${claim.agent} since ${claim.since}` : "planned";
-  return `- ${milestone} / ${task.id}: ${state}`;
+  if (task.commit !== undefined) return `landed ${task.commit}`;
+  if (task.built !== undefined) return `built at ${task.built.commit} on ${task.built.track}, not landed`;
+  if (waitsOf(task).length > 0) return `waits for ${waitsOf(task).join("; ")}`;
+  return claim !== undefined ? `claimed by ${claim.agent} since ${claim.since}` : "planned";
 }
+
+const taskLine = (milestone: string, task: RowTask, claims: Claim[]): string => `- ${milestone} / ${task.id}: ${stateOf(milestone, task, claims)}`;
+
+const withTaskBuilt = (milestone: string, task: Task, built: ReadonlyMap<string, Built>): RowTask => {
+  const one = built.get(refOf(milestone, task.id));
+  return one === undefined ? task : { ...task, built: one };
+};
 
 export async function contextPack(repo: Repo, input: PackInput): Promise<Pack> {
   const ledger = await new Records(repo).readLedger();
@@ -73,13 +85,15 @@ export async function contextPack(repo: Repo, input: PackInput): Promise<Pack> {
       return track(repo, ledger, packTrack(repo, input), claims, locks, sessions);
     case "milestone": {
       if (input.milestone === undefined) throw new TallyError("a milestone pack needs the milestone");
-      return milestone(repo, findMilestone(ledger, input.milestone), claims);
+      const m = findMilestone(ledger, input.milestone);
+      const built = await builtTasks(repo, ledger);
+      return milestone(repo, { ...m, tasks: m.tasks.map((one) => withTaskBuilt(m.id, one, built)) }, claims);
     }
     case "task": {
       if (input.milestone === undefined || input.task === undefined) throw new TallyError("a task pack needs the milestone and the task");
       const m = findMilestone(ledger, input.milestone);
       const t = taskIn(m, input.task);
-      return task(repo, m, t, claims);
+      return task(repo, m, withTaskBuilt(m.id, t, await builtTasks(repo, ledger)), claims);
     }
   }
 }
@@ -114,7 +128,7 @@ async function track(repo: Repo, ledger: Ledger, name: string, claims: Claim[], 
   return { level: "track", parts, text };
 }
 
-async function milestone(repo: Repo, m: Milestone, claims: Claim[]): Promise<Pack> {
+async function milestone(repo: Repo, m: Milestone & { tasks: RowTask[] }, claims: Claim[]): Promise<Pack> {
   const evidence = await listEvidence(repo, m.id);
   const counts = Object.fromEntries(m.tasks.map((t) => [t.id, evidence.filter((e) => e.task === t.id).length]));
   const parts = { milestone: m, evidenceCounts: counts, claims: claims.filter((c) => c.milestone === m.id) };
@@ -126,7 +140,7 @@ async function milestone(repo: Repo, m: Milestone, claims: Claim[]): Promise<Pac
   return { level: "milestone", parts, text };
 }
 
-async function task(repo: Repo, m: Milestone, t: Task, claims: Claim[]): Promise<Pack> {
+async function task(repo: Repo, m: Milestone, t: RowTask, claims: Claim[]): Promise<Pack> {
   const evidence: RunRecord[] = await listEvidence(repo, m.id, t.id);
   const handoff = await readHandoff(repo, t.track);
   const reviews = reviewsOf((await readReviews(repo)).reviews, m.id, t.id).map(({ id, verdict, blocking, clearedBy }) => ({ id, verdict, blocking, ...(clearedBy === undefined ? {} : { clearedBy }) }));

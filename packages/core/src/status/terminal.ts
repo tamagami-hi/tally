@@ -1,3 +1,4 @@
+import { builtSaid } from "./built.ts";
 import type { StatusData } from "./collect.ts";
 import { BOLD, CYAN, DIM, GREEN, Paint, RED, Raw, YELLOW, bar, clip, fit, pct, pctColour, table, wrap, type Row } from "./table.ts";
 
@@ -23,7 +24,7 @@ export function renderTerminal(s: StatusData, paint: Paint, columns: number): st
     const first = r.stage !== last;
     if (last !== undefined && first) rows.push("---");
     last = r.stage;
-    const stands = r.count === null ? r.notes.join("\n") : `${r.count[0]} of ${r.count[1]} tasks in\n${r.notes.map((n) => `· ${n}`).join("\n")}`;
+    const stands = r.count === null ? r.notes.join("\n") : `${r.count[0]} of ${r.count[1]} tasks in${builtSaid(r)}\n${r.notes.map((n) => `· ${n}`).join("\n")}`;
     const active = r.share > 0 && r.share < 1;
     const done = `${bar(r.share, 10, paint)} ${p(pct(r.share), pctColour(r.share))}`;
     rows.push([

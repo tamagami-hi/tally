@@ -37,6 +37,12 @@ function Milestone({ row, claims }: { row: MilestoneRow; claims: LiveClaim[] }) 
             </li>
           );
         })}
+        {row.tasks.flatMap((task) => (task.built === undefined ? [] : [
+          <li key={`built:${task.id}`} className="built-task" title={`built at ${task.built.at.slice(0, 16)}`}>
+            <span className="chip chip-built">built</span>
+            <span className="built-text">{task.id}, on {task.built.track} at {task.built.commit}</span>
+          </li>,
+        ]))}
         {claims.map((claim) => (
           <li key={`${claim.task}:${claim.agent}`} className="note claim" title={`claimed since ${claim.since}`}>
             <span className="chip chip-accent">{claim.agent}</span>
@@ -47,6 +53,7 @@ function Milestone({ row, claims }: { row: MilestoneRow; claims: LiveClaim[] }) 
       <div className="milestone-done">
         <Progress share={row.share} label={`${row.id} ${row.name}`} />
         <span className="count">{row.count === null ? (row.built === undefined ? "" : "built") : `${row.count[0]}/${row.count[1]}`}</span>
+        {row.builtCount === undefined ? null : <span className="count-built">{row.builtCount} built</span>}
       </div>
     </li>
   );

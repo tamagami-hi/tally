@@ -10,7 +10,14 @@ export interface MilestoneRow {
   count: [number, number] | null;
   notes: string[];
   finished: boolean;
-  tasks: { id: string; track: string; status: string; commit?: string; waits?: string }[];
+  tasks: { id: string; track: string; status: string; commit?: string; waits?: string; built?: Built }[];
+  builtCount?: number;
+}
+
+export interface Built {
+  commit: string;
+  track: string;
+  at: string;
 }
 
 export interface ChangedFile {

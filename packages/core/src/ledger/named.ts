@@ -20,7 +20,7 @@ export async function namedLeft(root: string, ledger: Ledger, missing: readonly 
   const read = await trailersOfCommits(root, missing.map(hashOfLine));
   const left = read.flatMap((one): NamedLeft[] => {
     const verdict = judgeNames(ledger, one.names);
-    return verdict.kind === "left" ? [{ ...one, why: verdict.why }] : [];
+    return verdict.kind === "left" ? [{ commit: one.commit, subject: one.subject, names: one.names, why: verdict.why }] : [];
   });
   return { total: left.length, shown: left.slice(0, MOST_NAMED_SHOWN) };
 }

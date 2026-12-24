@@ -6,16 +6,23 @@ import type { Needing } from "../ledger/review-gaps.ts";
 import type { Stage } from "../schema/config.ts";
 import type { Ledger, Milestone, Task } from "../schema/ledger.ts";
 import type { Known } from "../schema/kept.ts";
+import type { Built } from "./built.ts";
 
 export { ownersOf } from "../ledger/items.ts";
 
 export type OnMain = (commit: string) => Promise<boolean>;
 
+export interface RowTask extends Task {
+  built?: Built;
+}
+
 export interface MilestoneRow extends Milestone {
+  tasks: RowTask[];
   share: number;
   count: [number, number] | null;
   notes: string[];
   finished: boolean;
+  builtCount?: number;
 }
 
 export interface Summary {

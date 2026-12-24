@@ -6,6 +6,8 @@ import { Records } from "../../src/store/records.ts";
 import { sh } from "../support/repo.ts";
 import { makeTracked } from "../support/tracked.ts";
 
+const AT = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/);
+
 async function empty(root: string, ...paragraphs: string[]): Promise<string> {
   await sh(root, ["commit", "-q", "--allow-empty", ...paragraphs.flatMap((text) => ["-m", text])]);
   return sh(root, ["rev-parse", "--short=7", "HEAD"]);
@@ -22,10 +24,10 @@ describe("the Task trailer, read by git", () => {
     const read = await trailersOfCommits(root, [four, one, two, three]);
 
     expect(read).toEqual([
-      { commit: four, subject: "feat: four", names: [] },
-      { commit: one, subject: "feat: one", names: ["B2:4 manifest"] },
-      { commit: two, subject: "feat: two", names: ["B2:5 transcoder", "B2:T9 store"] },
-      { commit: three, subject: "Task: B2:4 manifest", names: [] },
+      { commit: four, subject: "feat: four", names: [], at: AT },
+      { commit: one, subject: "feat: one", names: ["B2:4 manifest"], at: AT },
+      { commit: two, subject: "feat: two", names: ["B2:5 transcoder", "B2:T9 store"], at: AT },
+      { commit: three, subject: "Task: B2:4 manifest", names: [], at: AT },
     ]);
   });
 
@@ -40,8 +42,8 @@ describe("the Task trailer, read by git", () => {
     const two = await empty(root, "feat: two");
 
     expect(await trailersOfRange(root, [`${base}..HEAD`])).toEqual([
-      { commit: two, subject: "feat: two", names: [] },
-      { commit: one, subject: "feat: one", names: ["B2:4 manifest"] },
+      { commit: two, subject: "feat: two", names: [], at: AT },
+      { commit: one, subject: "feat: one", names: ["B2:4 manifest"], at: AT },
     ]);
   });
 

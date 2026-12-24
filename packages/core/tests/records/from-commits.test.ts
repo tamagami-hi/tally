@@ -14,7 +14,7 @@ async function onMain(tracked: Tracked, subject: string): Promise<string> {
   return sh(tracked.root, ["rev-parse", "--short=7", "HEAD"]);
 }
 
-const named = (commit: string, names: string[], subject = `feat: ${commit}`): NamedCommit => ({ commit, subject, names });
+const named = (commit: string, names: string[], subject = `feat: ${commit}`): NamedCommit => ({ commit, subject, names, at: "2026-12-24T10:00:00+00:00" });
 
 describe("what commits' names plan to record", () => {
   test("a task's commits gather under it, oldest first; other stands alone; known and unnamed commits are passed, left ones counted", async () => {

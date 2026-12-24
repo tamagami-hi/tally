@@ -16,6 +16,7 @@ import { branches, type TrackRow } from "./tracks.ts";
 import { trialProblems } from "../trials/file.ts";
 import { archivedMilestones } from "../cycles/archived.ts";
 import { boardOverlaps, type BoardOverlaps } from "./overlaps.ts";
+import { builtTasks, withBuilt } from "./built.ts";
 
 export interface StageRow {
   id: string;
@@ -85,7 +86,7 @@ export async function collect(repo: Repo, ledger: Ledger, now = new Date(), trac
     overall: summary.overall,
     stagePct: summary.stagePct,
     stages: (await phaseRows(repo)).map((row): StageRow => ({ id: row.id, name: row.name, ...(row.goal === undefined ? {} : { goal: row.goal }), state: isClosed(row) ? "closed" : "open", ...(row.closedAt === undefined ? {} : { closedAt: row.closedAt }) })),
-    rows: summary.rows,
+    rows: withBuilt(summary.rows, await builtTasks(repo, ledger)),
     tracks: git.tracks,
     main: git.main,
     origin: git.origin,

@@ -1,3 +1,4 @@
+import { builtSaid } from "./built.ts";
 import type { StatusData } from "./collect.ts";
 
 const percent = (share: number): string => `${Math.round(share * 100)}%`;
@@ -11,7 +12,7 @@ export function renderMarkdown(s: StatusData): string {
   s.rows.forEach((r, i) => {
     const stage = r.stage !== last ? `**${r.stage}**` : "";
     last = r.stage;
-    const stands = [...(r.count === null ? [] : [`${r.count[0]}/${r.count[1]} in`]), ...r.notes].join("; ");
+    const stands = [...(r.count === null ? [] : [`${r.count[0]}/${r.count[1]} in${builtSaid(r)}`]), ...r.notes].join("; ");
     out.push(`| ${stage} | ${r.id} ${r.name} | ${r.track} | ${stands} | ${percent(r.share)} |`);
     const next = s.rows[i + 1];
     if (next === undefined || next.stage !== r.stage) {

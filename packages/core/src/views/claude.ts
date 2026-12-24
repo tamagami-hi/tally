@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { archivedMilestones } from "../cycles/archived.ts";
 import { TallyError } from "../errors.ts";
 import type { Config } from "../schema/config.ts";
+import { builtSaid, builtTasks, withBuilt } from "../status/built.ts";
 import { onMainOf } from "../status/collect.ts";
 import { openQuestions, type OpenQuestions } from "../status/questions.ts";
 import { summarize, type MilestoneRow } from "../status/summary.ts";
@@ -29,7 +30,7 @@ function stands(row: MilestoneRow): string {
   if (row.built !== undefined) return "built";
   if (row.count === null) return row.notes.join("; ");
   const notes = row.notes.length === 0 ? "" : `; ${row.notes.join("; ")}`;
-  return `${row.count[0]} of ${row.count[1]} tasks landed${notes}`;
+  return `${row.count[0]} of ${row.count[1]} tasks landed${builtSaid(row)}${notes}`;
 }
 
 const isFinished = (row: MilestoneRow): boolean => row.finished || row.built !== undefined;
@@ -70,7 +71,7 @@ export function replaceStanding(text: string, block: string): string {
 export async function standingNow(repo: Repo): Promise<string> {
   const ledger = await new Records(repo).readLedger();
   const summary = await summarize(ledger, repo.config.stages, onMainOf(repo), [], (await archivedMilestones(repo)).milestones);
-  return standingBlock({ stages: repo.config.stages, stagePct: summary.stagePct, overall: summary.overall, rows: summary.rows, tracks: repo.config.tracks, mainBranch: repo.config.mainBranch, questions: await openQuestions(repo) });
+  return standingBlock({ stages: repo.config.stages, stagePct: summary.stagePct, overall: summary.overall, rows: withBuilt(summary.rows, await builtTasks(repo, ledger)), tracks: repo.config.tracks, mainBranch: repo.config.mainBranch, questions: await openQuestions(repo) });
 }
 
 export async function writeClaudeView(repo: Repo, options: { check?: boolean } = {}): Promise<{ path: string; changed: boolean }> {

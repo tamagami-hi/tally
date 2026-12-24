@@ -1,4 +1,4 @@
-import { gitMust } from "../git/run.ts";
+import { gitMust, gitOut } from "../git/run.ts";
 import type { Ledger } from "../schema/ledger.ts";
 import { splitRef, type TaskRef } from "./refs.ts";
 
@@ -9,6 +9,7 @@ export interface NamedCommit {
   commit: string;
   subject: string;
   names: string[];
+  at: string;
 }
 
 export type Verdict = { kind: "none" } | { kind: "other" } | { kind: "tasks"; refs: TaskRef[] } | { kind: "left"; why: string };
@@ -16,25 +17,34 @@ export type Verdict = { kind: "none" } | { kind: "other" } | { kind: "tasks"; re
 const END_OF_COMMIT = "\0";
 const END_OF_FIELD = "\u001f";
 const END_OF_NAME = "\u001e";
-const FORMAT = `format:%h${END_OF_FIELD}%s${END_OF_FIELD}%(trailers:key=${TASK_TRAILER},valueonly,unfold,separator=%x1e)`;
+const FORMAT = `format:%h${END_OF_FIELD}%cI${END_OF_FIELD}%s${END_OF_FIELD}%(trailers:key=${TASK_TRAILER},valueonly,unfold,separator=%x1e)`;
 const KEY_END = ":";
 
 function parsed(out: string): NamedCommit[] {
   return out.split(END_OF_COMMIT).filter((entry) => entry !== "").map((entry) => {
-    const [commit = "", subject = "", names = ""] = entry.split(END_OF_FIELD);
-    return { commit: commit.replace(/^\n/, ""), subject, names: names.split(END_OF_NAME).filter((name) => name !== "") };
+    const [commit = "", at = "", subject = "", names = ""] = entry.split(END_OF_FIELD);
+    return { commit: commit.replace(/^\n/, ""), subject, names: names.split(END_OF_NAME).filter((name) => name !== ""), at };
   });
 }
 
-const logged = async (root: string, args: readonly string[]): Promise<NamedCommit[]> => parsed(await gitMust(root, ["log", "-z", "--abbrev=7", `--format=${FORMAT}`, ...args]));
+const logArgs = (args: readonly string[]): string[] => ["log", "-z", "--abbrev=7", `--format=${FORMAT}`, ...args];
+
+const logged = async (root: string, args: readonly string[]): Promise<NamedCommit[]> => parsed(await gitMust(root, logArgs(args)));
 
 export async function trailersOfCommits(root: string, commits: readonly string[]): Promise<NamedCommit[]> {
   if (commits.length === 0) return [];
   return logged(root, ["--no-walk=unsorted", "--end-of-options", ...commits]);
 }
 
+const ranged = (range: readonly string[]): string[] => [...range.slice(0, -1), "--end-of-options", ...range.slice(-1)];
+
 export async function trailersOfRange(root: string, range: readonly string[]): Promise<NamedCommit[]> {
-  return logged(root, [...range.slice(0, -1), "--end-of-options", ...range.slice(-1)]);
+  return logged(root, ranged(range));
+}
+
+export async function trailersIfThere(root: string, range: readonly string[]): Promise<NamedCommit[]> {
+  const out = await gitOut(root, logArgs(ranged(range)));
+  return out === null ? [] : parsed(out);
 }
 
 export async function messageNames(root: string, file: string): Promise<string[]> {
