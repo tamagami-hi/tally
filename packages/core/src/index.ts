@@ -183,7 +183,7 @@ export { MAX_NOTE, doneNote, isFor, listNotes, noteKinds, noteSchema, notesPath,
 export type { Note, NoteFilter, NoteInput } from "./records/notes.ts";
 export { collectInbox, peekInbox } from "./state/inbox.ts";
 export type { InboxItem } from "./state/inbox.ts";
-export { changedFiles, overlaps, overlapsOf } from "./status/overlaps.ts";
+export { boardOverlaps, changedFiles, overlaps, overlapsOf, type BoardOverlaps } from "./status/overlaps.ts";
 export type { Overlap, OverlapWith } from "./status/overlaps.ts";
 export type { Taken } from "./records/results.ts";
 export { LOGS, RESULTS, RUNNER, runnerLine, runnerScript, writeRunner } from "./land/runner.ts";

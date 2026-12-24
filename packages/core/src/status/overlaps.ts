@@ -49,3 +49,16 @@ export async function overlaps(repo: Repo): Promise<Overlap[]> {
 export async function overlapsOf(repo: Repo, name: string): Promise<OverlapWith[]> {
   return (await overlaps(repo)).filter((overlap) => overlap.tracks.includes(name)).map((overlap) => ({ file: overlap.file, with: overlap.tracks.filter((track) => track !== name) }));
 }
+
+export const MOST_OVERLAPS = 20;
+
+export interface BoardOverlaps {
+  files: Overlap[];
+  total: number;
+}
+
+export async function boardOverlaps(repo: Repo, track?: string): Promise<BoardOverlaps> {
+  if (repo.cycle !== undefined) return { files: [], total: 0 };
+  const all = (await overlaps(repo)).filter((overlap) => track === undefined || overlap.tracks.includes(track));
+  return { files: all.slice(0, MOST_OVERLAPS), total: all.length };
+}

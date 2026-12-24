@@ -15,6 +15,7 @@ import { closedState, type GitState } from "./closed.ts";
 import { branches, type TrackRow } from "./tracks.ts";
 import { trialProblems } from "../trials/file.ts";
 import { archivedMilestones } from "../cycles/archived.ts";
+import { boardOverlaps, type BoardOverlaps } from "./overlaps.ts";
 
 export interface StageRow {
   id: string;
@@ -40,6 +41,7 @@ export interface StatusData {
   nextRow: number | null;
   problems: string[];
   toConfirm: ToConfirm[];
+  overlaps: BoardOverlaps;
 }
 
 function stamp(now: Date): string {
@@ -93,5 +95,6 @@ export async function collect(repo: Repo, ledger: Ledger, now = new Date()): Pro
     nextRow: questions.nextRow,
     problems,
     toConfirm: toConfirm(decisions.value),
+    overlaps: await boardOverlaps(repo),
   };
 }

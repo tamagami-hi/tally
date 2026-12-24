@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { branchColours, paintOf, rankBranches } from "../branches.ts";
 import { statusClass } from "../format.ts";
-import type { EvidenceIndex, LiveState, StatusData, TrackRow } from "../types.ts";
+import type { EvidenceIndex, LiveState, Overlaps, StatusData, TrackRow } from "../types.ts";
 
 function Changes({ track }: { track: TrackRow }) {
   const adds = track.files.reduce((n, f) => n + (Number(f.add) || 0), 0);
@@ -57,6 +57,28 @@ function Track({ track, state, paint }: { track: TrackRow; state: LiveState | un
   );
 }
 
+function Shared({ overlaps }: { overlaps: Overlaps | undefined }) {
+  if (overlaps === undefined || overlaps.total === 0) return null;
+  const more = overlaps.total - overlaps.files.length;
+  return (
+    <details className="changes shared" open aria-label="Files two open tracks change">
+      <summary>
+        <span>CHANGED BY TWO TRACKS</span>
+        <span className="mono">{overlaps.total}</span>
+      </summary>
+      <ul>
+        {overlaps.files.map((one) => (
+          <li key={one.file} className="file">
+            <span className="truncate" title={one.file}>{one.file}</span>
+            <span className="diff">{one.tracks.join(", ")}</span>
+          </li>
+        ))}
+        {more > 0 ? <li className="file">and {more} more</li> : null}
+      </ul>
+    </details>
+  );
+}
+
 interface TracksProps {
   status: StatusData;
   state?: LiveState | undefined;
@@ -68,6 +90,7 @@ export function Tracks({ status, state, evidence }: TracksProps) {
   const dirty = status.tracks.filter((t) => t.dirty > 0).length;
   return (
     <section className="tracks" aria-label="Tracks" data-summary={`${status.tracks.length} · ${dirty} with uncommitted work`}>
+      <Shared overlaps={status.overlaps} />
       {rankBranches(status.tracks, state, evidence).map((track) => <Track key={track.branch} track={track} state={state} paint={paintOf(colours, track.branch)} />)}
     </section>
   );

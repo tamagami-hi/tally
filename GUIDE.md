@@ -302,7 +302,7 @@ The list tools take filters, so an answer stays small:
 
 **An answer is never larger than 25,000 characters.**
 - `evidence_list` answers the 20 runs started last unless `limit` says otherwise, and `matched` says how many there are.
-- `board_get` answers every milestone, and a large build's whole board is cut. With `rows: "open"` it answers only the milestones not finished, and `finishedRows` counts the rest: ask for that unless the question is about finished work.
+- `board_get` answers every milestone, and a large build's whole board is cut. With `rows: "open"` it answers only the milestones not finished, and `finishedRows` counts the rest: ask for that unless the question is about finished work. Since 0.13.0 it answers `overlaps`, the files two open tracks change (each with the tracks, at most twenty, and `total`), which `fields` selects or leaves out like any key; with `scope: "mine"`, those of your own track. The board shows the same list at the top of its branches panel.
 - A longer answer from any tool is cut: its longest list keeps its latest items, `truncated` says which part was shortened and from how many, and a last line names the arguments that narrow that tool.
 - Answers are compact JSON.
 

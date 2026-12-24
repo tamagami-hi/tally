@@ -59,6 +59,12 @@ export interface StatusData {
   nextRow: number | null;
   problems: string[];
   toConfirm?: ToConfirmRow[];
+  overlaps?: Overlaps;
+}
+
+export interface Overlaps {
+  files: { file: string; tracks: string[] }[];
+  total: number;
 }
 
 export interface ToConfirmRow {
