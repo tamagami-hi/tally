@@ -18,7 +18,7 @@ tally init --config <a config like examples/three-tracks.config.json> --baseline
 git add docs/records && git commit -m "records: init"
 ```
 
-`docs/records/config.json` names the project, its main branch, its tracks (each a worktree and a branch), its stages and their weights, the test command and environment of a landing, the paths that make the code fingerprint, the identity records commits carry, and, when it wants them, the build lines (part 7a). `docs/records/ledger.json` starts empty. From here every command finds the repository above the current folder or takes `--repo`.
+`docs/records/config.json` names the project, its main branch, its tracks (each a worktree and a branch), its stages and their weights, the test command and environment of a landing, the paths that make the code fingerprint, the identity records commits carry, and, when it wants them, the build lines (10.31). `docs/records/ledger.json` starts empty. From here every command finds the repository above the current folder or takes `--repo`.
 
 If the repository already kept a `board.json` with scripts, `scripts/cutover_from_board.py` moves it over in one locked step (see its docstring).
 
@@ -97,7 +97,7 @@ Bringing an existing repository's Markdown over: `tally import decisions PATH --
 
 ## 7. Parallel tracks
 
-Each track has its worktree and its branch; each session binds to one. A track that only touches part of the repository can name its own `test` command and its `paths` in the config: its landings run that command in place of the repository's, and refuse any file outside those paths, whether the landing names it or the branch already holds it. A path is read without a leading `./` or a closing `/`, so `web/` and `web` are the same folder (since 0.11.0). A track session writes only its track's tasks, evidence and hand-off; it reads everything. A task is held by one session at a time, and a session holds one task at a time. Heavy commands take turns in a build line the config names (`commands.lines`, part 7a): a run of a kind a line names waits for a place before its command starts, and gives it back when the command ends. The named locks and their three tools (`lock_acquire`, `lock_release`, `lock_list`) left in 0.15.0; a call to one is answered "Tool … not found". `board_get` with `scope: "mine"` is your slice of the board: your track's rows, holding only your tasks and notes, with each milestone's whole progress.
+Each track has its worktree and its branch; each session binds to one. A track that only touches part of the repository can name its own `test` command and its `paths` in the config: its landings run that command in place of the repository's, and refuse any file outside those paths, whether the landing names it or the branch already holds it. A path is read without a leading `./` or a closing `/`, so `web/` and `web` are the same folder (since 0.11.0). A track session writes only its track's tasks, evidence and hand-off; it reads everything. A task is held by one session at a time, and a session holds one task at a time. Heavy commands take turns in a build line the config names (`commands.lines`, 10.31): a run of a kind a line names waits for a place before its command starts, and gives it back when the command ends. The named locks and their three tools (`lock_acquire`, `lock_release`, `lock_list`) left in 0.15.0; a call to one is answered "Tool … not found". `board_get` with `scope: "mine"` is your slice of the board: your track's rows, holding only your tasks and notes, with each milestone's whole progress.
 
 When a task of yours waits on another track, `task_wait` names what it waits for and the board draws it; move to a task that does not wait.
 
@@ -168,6 +168,7 @@ The service has git and no toolchain, so you run every command yourself, in your
 - `--task MILESTONE:TASK` ties the run to a task, `--note TEXT` adds a note, and `--scope TEXT` (at most 200 characters) says what ran when it was not the whole, such as "the 31 tests of one module, coverage off". `evidence_record` takes `scope` too.
 - The command runs with the repository's configured environment, in the folder you called the script from. Its output is shown live and kept in a log under the repository's `.temp/tally/logs/<track>/`.
 - The script exits with the command's exit code.
+- A kind a build line names (`commands.lines`, 10.31) waits for a place in that line before the command starts, printing `tally: waiting for the build line, position 2; place 1 is api's green (cargo test), 6 min` when its position or a holder changes, and gives the place back when the command ends, whatever way; the record's `waited` is the whole seconds it waited, apart from `seconds`, the command's own. A kind no line names starts at once.
 
 Within two seconds the service takes the result in as a run record with the log's hash, and your next tool answer says so under `inbox`.
 
@@ -529,3 +530,22 @@ From 0.9.2 tally serves two revisions of MCP at every address and over `tally mc
 ### 10.30 A trial of asking the person (`/mcp/ask`)
 
 `/mcp/ask` serves one tool, `ask_trial`, and nothing else; no other address lists it, and it is not counted. Give it `about`, a question in a sentence, and it asks the person through your client's own dialog, with a yes or no and their own words. It writes nothing and decides nothing. It answers what happened: `asked: true` with `action: "accept"`, `confirmed`, `said` and `waitedMs`; `asked: true` with `action: "decline"` or `"cancel"` and a note that a client with nobody at hand answers cancel at once; or `asked: false` with the reason, where the connection cannot carry a question (a 2025-era request at this stateless address, or a client that declares no form elicitation). A no is an answer, and is not asked again. The answer comes from the question as it was first asked, sealed into the request's state, not from what a second call sends; a state from before a restart, or older than an hour, is refused with a sentence to call again. It exists so the operator can see what each of their clients shows when a tool asks; `cycle_close` and `decision_record` do not ask.
+
+### 10.31 A build line
+
+A line makes heavy commands take turns, so that two builds on one machine do not run at once. Name it in the config, with `repo_configure` from an operator session:
+
+```json
+"commands": {
+  "test": ["cargo", "test"],
+  "lines": [{ "name": "build", "places": 1, "kinds": ["green", "red", "build", "test"] }],
+  "landing": { "line": "build" }
+}
+```
+
+- `name` is a short word (lower-case letters, digits and `-`, at most 24); the line lives in `<the repository>/.temp/tally/lines/<name>/`, shared by every worktree. `places` is how many runs it holds at once, 1 to 16. `kinds` are the runner's kind words; a kind is in one line at most, and a kind no line names (a format check, say) starts at once. At most eight lines.
+- A run of a kind a line names, through the runner (a trial's included) or `evidence_run` on the host, takes a place before its command starts, waits its turn behind older runs if none is free, and gives it back when the command ends: a normal exit, a failure, `INT`, `TERM` or `HUP`. A run that is killed outright cannot give it back; its beat stops, and after 30 seconds the next run in line takes the place. A waiter that is interrupted leaves the line.
+- `commands.landing.line` gives the landing's checks a place in that line: the turn's script takes one place for its whole turn, kind `landing`, beats while it waits, and its turn's hour is counted without the time it waited; `running` says `waits for the build line, position 2, 6 min`, and `land_cancel` while it waits leaves the line and runs nothing. The direct landing (`land_run`, `tally land` without the service) takes a place for each check it runs. Naming the line makes `commands.landing` present, which the direct landing reads as testing each commit in a clean checkout.
+- `board_get` answers `lines` (who holds each place: track, kind, the command cut to 80 characters, since when, its process id, and whether its beat has gone quiet; and how many wait), and the board shows them at the top of the branches panel. A repository whose config names no line answers as before.
+- A worktree's runner is written when its session opens: a session open since before the line was configured runs past the line until it opens again.
+
