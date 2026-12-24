@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { z } from "zod";
-import { KINDS_AND_WORDS, Records, assertTargetLandable, landAndRecord, landingLog, landingTarget, landTrack, loggedTests, runEvidence, trackOf, type CommandPlace } from "@tally/core";
+import { KINDS_AND_WORDS, Records, assertTargetLandable, assertTargetWritable, landAndRecord, landingLog, landingTarget, landTrack, loggedTests, runEvidence, trackOf, type CommandPlace } from "@tally/core";
 import { withAdd } from "./land.ts";
 import { defined } from "../defined.ts";
 import { ok } from "../respond.ts";
@@ -24,6 +24,7 @@ function registerLandRun(server: ToolHost, source: RepoSource): void {
       trackOf(repo.config, session.track);
       const target = withAdd(landingTarget(milestone, task), add);
       await assertTargetLandable(repo, target);
+      await assertTargetWritable(repo, session, target);
       const log = landingLog(session.worktree, session.track);
       const lines: string[] = [];
       const options = { track: session.track, files, ...(messageFile === undefined ? {} : { messageFile: resolve(session.worktree, messageFile) }), ...(verifiedCode === undefined ? {} : { verifiedCode }) };

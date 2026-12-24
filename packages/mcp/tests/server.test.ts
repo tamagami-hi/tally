@@ -190,7 +190,7 @@ describe("the tally MCP server", () => {
     expect((await call("ledger_check")).text).toBe("the ledger covers every commit on main");
   });
 
-  test("land_run that cannot record says so with the commit and is no error, and half a target lands nothing", async () => {
+  test("land_run with half a target, or a target of another track, lands nothing", async () => {
     const { call, trees, root } = await connected();
     const data = (await call("session_open", { worktree: trees["data"]!, track: "data", agent: "a" })).structured!["id"] as string;
     await mkdir(join(trees["data"]!, ".temp"), { recursive: true });
@@ -204,9 +204,9 @@ describe("the tally MCP server", () => {
 
     expect(half.isError).toBe(true);
     expect(moved).toBe(before);
-    expect(foreign.isError).toBe(false);
-    const head = await sh(root, ["rev-parse", "--short=7", "HEAD"]);
-    expect(foreign.structured).toMatchObject({ head, recording: { recorded: false, message: expect.stringContaining(`landed at ${head}`) } });
+    expect(foreign.isError).toBe(true);
+    expect(foreign.text).toContain("may not write track engine's records");
+    expect(await sh(root, ["rev-parse", "main"])).toBe(before);
   });
 
   test("task_land frees the claim whoever holds it, since a landed task cannot be worked", async () => {

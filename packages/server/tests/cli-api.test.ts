@@ -150,4 +150,13 @@ describe("the command line's endpoint", () => {
     expect(response.status).toBe(400);
     expect(await errorOf(response)).toContain("data lands only web, and this landing brings files outside them: already committed on track/data: src/x.rs");
   });
+
+  test("a landing from the command line may name another track's task as its target: it is the operator's door", async () => {
+    const { app, root } = await fixture();
+    await commitOn(join(root, ".temp/worktrees/data"), "src/x.rs", "feat: x");
+
+    const response = await post(app, "/api/cli/land", { cwd: root, track: "data", files: [], milestone: "B2", task: "T9 store" });
+
+    expect(response.status, await response.clone().text()).toBe(200);
+  });
 });

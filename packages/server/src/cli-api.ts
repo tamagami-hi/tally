@@ -103,6 +103,7 @@ export function cliRoutes(hub: Hub, run: CliRunner | undefined, workspace: strin
       ...(message === undefined ? {} : { message }),
       ...(verified === undefined ? {} : { verified }),
       ...(target === undefined ? {} : { target }),
+      fromCommandLine: true,
     });
     await advance(repo, new Date(), QUEUE_MOVES);
     await writeTicketFiles(repo);

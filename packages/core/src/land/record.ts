@@ -25,6 +25,13 @@ export async function assertTargetLandable(repo: Repo, target: LandingTarget | u
   if (target !== undefined) assertLandable(await new Records(repo).readLedger(), target);
 }
 
+export async function assertTargetWritable(repo: Repo, session: Session, target: Pick<LandingTarget, "milestone" | "task"> | undefined): Promise<void> {
+  if (target === undefined) return;
+  const ledger = await new Records(repo).readLedger();
+  const task = ledger.milestones.find((one) => one.id === target.milestone)?.tasks.find((one) => one.id === target.task);
+  if (task !== undefined) assertMayWrite(repo, session, task.track);
+}
+
 export interface RecordedTask {
   message: string;
   released: Claim | null;

@@ -121,7 +121,7 @@ export { blockingChanges, checkoutLine, checkoutState, operatorChanges } from ".
 export type { CheckoutState } from "./land/operator.ts";
 export type { TurnCheck } from "./land/path-checks.ts";
 export type { RunTests } from "./land/run-tests.ts";
-export { assertTargetLandable, landingTarget, recordLanding, recordTask } from "./land/record.ts";
+export { assertTargetLandable, assertTargetWritable, landingTarget, recordLanding, recordTask } from "./land/record.ts";
 export type { LandingRecord, LandingTarget, RecordedTask } from "./land/record.ts";
 export type { LandDeps, LandOptions, Landed } from "./land/run.ts";
 export { STATE_DIR, fingerprint, statePath, trackOf, worktreeOf } from "./land/paths.ts";
