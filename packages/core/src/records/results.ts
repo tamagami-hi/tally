@@ -65,6 +65,19 @@ async function field(folder: string, name: string): Promise<string> {
   }
 }
 
+const WHOLE_SECONDS = /^\d+$/;
+
+async function waitedOf(folder: string): Promise<{ waited?: number }> {
+  const text = await readFile(join(folder, "waited"), "utf8").catch((error: unknown) => {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw new TallyError(`the result's 'waited' in ${folder} could not be read: ${messageOf(error)}`);
+  });
+  if (text === undefined) return {};
+  const said = text.replace(/\n$/, "");
+  if (!WHOLE_SECONDS.test(said)) throw new TallyError(`the result's 'waited' is not whole seconds: '${said}'`);
+  return { waited: Number(said) };
+}
+
 async function ranOn(folder: string): Promise<{ head?: string; dirty?: boolean }> {
   const head = await field(folder, "head").catch(() => "");
   if (head === "") return {};
@@ -108,6 +121,7 @@ async function record(repo: Repo, session: Session, folder: string, trial?: Plac
     ...(note === "" ? {} : { note }),
     ...(scope === "" ? {} : { scope }),
     ...(await ranOn(folder)),
+    ...(await waitedOf(folder)),
     ...(trial === undefined ? {} : { trial }),
   });
   return { record: kept.record, ...(kept.notice === undefined ? {} : { notice: kept.notice }) };

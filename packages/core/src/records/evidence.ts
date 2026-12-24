@@ -38,6 +38,7 @@ export const runRecordSchema = z.looseObject({
   label: z.string().min(1).optional(),
   scope: z.string().min(1).optional(),
   trial: z.looseObject({ name: z.string().min(1), head: z.string().min(1) }).optional(),
+  waited: z.number().int().nonnegative().optional(),
 });
 
 export const evidenceFileSchema = z.looseObject({
@@ -93,6 +94,7 @@ export interface EvidenceInput {
   label?: string | undefined;
   scope?: string | undefined;
   trial?: { name: string; head: string } | undefined;
+  waited?: number | undefined;
 }
 
 async function hashLog(repo: Repo, session: Session, logPath: string): Promise<{ log: RunRecord["log"]; text: string }> {
@@ -178,6 +180,7 @@ function composeRecord(session: Session, track: string, input: EvidenceInput, lo
     ...(input.label === undefined ? {} : { label: input.label }),
     ...(input.scope === undefined ? {} : { scope: input.scope }),
     ...(input.trial === undefined ? {} : { trial: { ...input.trial } }),
+    ...(input.waited === undefined ? {} : { waited: input.waited }),
   };
 }
 

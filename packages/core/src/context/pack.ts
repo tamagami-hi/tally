@@ -140,6 +140,10 @@ async function milestone(repo: Repo, m: Milestone & { tasks: RowTask[] }, claims
   return { level: "milestone", parts, text };
 }
 
+const waitedText = (record: RunRecord): string => (record.waited === undefined || record.waited === 0 ? "" : `, after ${record.waited}s in the line,`);
+
+const evidenceLine = (e: RunRecord): string => `- ${e.kind} exit ${e.exit} in ${e.seconds}s${waitedText(e)} at ${e.started}: ${e.command.join(" ")}${e.summary === undefined ? "" : ` ${JSON.stringify(e.summary)}`}`;
+
 async function task(repo: Repo, m: Milestone, t: RowTask, claims: Claim[]): Promise<Pack> {
   const evidence: RunRecord[] = await listEvidence(repo, m.id, t.id);
   const handoff = await readHandoff(repo, t.track);
@@ -151,7 +155,7 @@ async function task(repo: Repo, m: Milestone, t: RowTask, claims: Claim[]): Prom
     taskLine(m.id, t, claims),
     "",
     "## Evidence",
-    ...(evidence.length === 0 ? ["(none yet)"] : evidence.map((e) => `- ${e.kind} exit ${e.exit} in ${e.seconds}s at ${e.started}: ${e.command.join(" ")}${e.summary === undefined ? "" : ` ${JSON.stringify(e.summary)}`}`)),
+    ...(evidence.length === 0 ? ["(none yet)"] : evidence.map(evidenceLine)),
     "",
     "## Reviews",
     ...(reviews.length === 0 ? ["(none yet)"] : reviews.map((r) => `- ${r.id}: ${r.verdict}${r.blocking === 0 ? "" : `, ${r.blocking} blocking`}${r.clearedBy === undefined ? "" : `, cleared by ${r.clearedBy}`}`)),

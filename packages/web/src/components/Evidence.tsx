@@ -53,6 +53,7 @@ function Run({ record }: { record: EvidenceRecord }) {
       <span className="meta small">
         {record.summary === undefined ? null : <span>{summaryText(record.summary)}</span>}
         {record.scope === undefined ? null : <span>ran: {record.scope}</span>}
+        {record.waited === undefined || record.waited === 0 ? null : <span>waited {secondsText(record.waited)} in the line</span>}
         {head === null ? null : <span className="mono" title={record.cwd}>{head}</span>}
         <LogView record={record} />
       </span>

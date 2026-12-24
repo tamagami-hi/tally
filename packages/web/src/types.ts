@@ -187,6 +187,7 @@ export interface EvidenceRecord {
   dirty?: boolean;
   label?: string;
   scope?: string;
+  waited?: number;
 }
 
 export interface ManualCheck {
