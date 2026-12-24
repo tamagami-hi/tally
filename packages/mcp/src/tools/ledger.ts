@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  oldestQuestion, underOf, addMilestone, askOf, assertCited, decisionsToMark, assertNewMilestone, isComplete, readCycles, needingReview, reviewsWhenRequired, assertMayPark, assertMayWrite, checkoutLine, checkoutState, assertMilestoneOpen, assertStageOpen, checkLedger, claimTask, collect, commitRecords, deliverableInputSchema, entriesAbout, findMilestone, findTask, getSession, isOperator, listClaims,
+  oldestQuestion, underOf, addMilestone, assertMovable, askOf, assertCited, decisionsToMark, assertNewMilestone, isComplete, readCycles, needingReview, reviewsWhenRequired, assertMayPark, assertMayWrite, checkoutLine, checkoutState, assertMilestoneOpen, assertStageOpen, checkLedger, claimTask, collect, commitRecords, deliverableInputSchema, entriesAbout, findMilestone, findTask, getSession, isOperator, listClaims,
   listLocks, other, plan, plannedOnMainNotice, Records, recordTask, recordsWaiting, releaseClaim, removeTask, resolveOnMain, rowsOf, TallyError, unwait, wait, type Ledger, type MilestoneRow, type Repo, type Session,
 } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
@@ -98,14 +98,17 @@ export function registerLedgerTools(server: ToolHost, source: RepoSource): void 
   );
   server.registerTool(
     "task_plan",
-    { description: "Plan tasks in a milestone, the close last; the track defaults to the session's (an operator session's is main: `notice` says so while a lane is open). A task is its name, or {id, brief?, paths?, covers?, cites?, accept?, under?}: what to do, the files it should touch, the deliverables it covers, the ids of the records it is built to, what done looks like, and the open questions whose meanwhile it is built on. Details given for a task the track already planned are set on it.", inputSchema: { sessionId: z.string(), milestone: z.string(), track: z.string().optional(), tasks: plannedTasks } },
-    ({ sessionId, milestone, track, tasks }) => inSession(source, sessionId, async (repo, session) => {
+    { description: "Plan tasks in a milestone, the close last; the track defaults to the session's (an operator session's is main: `notice` says so while a lane is open). A task is its name, or {id, brief?, paths?, covers?, cites?, accept?, under?}: what to do, the files it should touch, the deliverables it covers, the ids of the records it is built to, what done looks like, and the open questions whose meanwhile it is built on. Details given for a task the track already planned are set on it; `move` takes a named task from another track.", inputSchema: { sessionId: z.string(), milestone: z.string(), track: z.string().optional(), tasks: plannedTasks, move: z.boolean().optional() } },
+    ({ sessionId, milestone, track, tasks, move }) => inSession(source, sessionId, async (repo, session) => {
       const records = new Records(repo);
       const scoped = scopedTrack(repo, session, track);
+      if (move === true && !isOperator(repo, session)) throw new TallyError("only an operator session moves a task to another track");
       await assertCited(repo, citedBy(tasks));
-      await assertMilestoneOpen(repo, await records.readLedger(), milestone);
+      const read = await records.readLedger();
+      await assertMilestoneOpen(repo, read, milestone);
       const given = await underIn(repo, tasks);
-      const message = await records.update((ledger) => plan(ledger, { milestone, track: scoped, tasks: given }));
+      await assertMovable(repo, read, { milestone, track: scoped, tasks: given, move });
+      const message = await records.update((ledger) => plan(ledger, { milestone, track: scoped, tasks: given, move }));
       const notice = await plannedOnMainNotice(repo, session, track);
       return ok({ ...(await recorded(repo, message)), ...(notice === undefined ? {} : { notice }) });
     }),
@@ -158,11 +161,11 @@ export function registerLedgerTools(server: ToolHost, source: RepoSource): void 
   );
   server.registerTool(
     "task_land",
-    { description: "Record the commit on main that landed a task (land_start and land_run can do it for you); follow-up commits go in `also`. The task's claim is released, whoever holds it (`problem` if it could not be). `deferred` lists the parts that did not land (parking is an operator session's, or under a decision); until their tasks land the board shows it landed in part. Tasks that waited on it stop waiting, and the message names them.", inputSchema: { sessionId: z.string(), milestone: z.string(), task: z.string(), commit: z.string(), also: z.array(z.string()).optional(), track: z.string().optional(), deferred: z.array(deferredInput).optional(), under: z.array(z.string()).optional() } },
-    ({ sessionId, milestone, task, commit, also, track, deferred, under }) => inSession(source, sessionId, async (repo, session) => {
+    { description: "Record the commit on main that landed a task (land_start and land_run can do it for you); follow-up commits go in `also`. The task's claim is released, whoever holds it (`problem` if it could not be). `deferred` lists the parts that did not land (parking is an operator session's, or under a decision); until their tasks land the board shows it landed in part. Tasks that waited on it stop waiting, and the message names them.", inputSchema: { sessionId: z.string(), milestone: z.string(), task: z.string(), commit: z.string(), also: z.array(z.string()).optional(), track: z.string().optional(), deferred: z.array(deferredInput).optional(), under: z.array(z.string()).optional(), add: z.boolean().optional() } },
+    ({ sessionId, milestone, task, commit, also, track, deferred, under, add }) => inSession(source, sessionId, async (repo, session) => {
       await assertMayPark(repo, session, deferred ?? []);
       const built = under === undefined ? {} : { under: await underOf(repo, under) };
-      const { message, ...outcome } = await recordTask(repo, { milestone, task, commit, deferred, ...built, ...(track === undefined ? {} : { track }), ...(also === undefined ? {} : { also }) }, session);
+      const { message, ...outcome } = await recordTask(repo, { milestone, task, commit, deferred, ...built, ...(track === undefined ? {} : { track }), ...(also === undefined ? {} : { also }), ...(add === true ? { add } : {}) }, session);
       return ok({ ...(await recorded(repo, message)), ...outcome });
     }),
   );

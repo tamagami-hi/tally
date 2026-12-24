@@ -35,6 +35,7 @@ const landSchema = z.object({
   verified: z.string().optional(),
   milestone: z.string().optional(),
   task: z.string().optional(),
+  add: z.boolean().optional(),
 });
 
 function cliOnly(c: Context): void {
@@ -92,9 +93,10 @@ export function cliRoutes(hub: Hub, run: CliRunner | undefined, workspace: strin
   });
   api.post("/cli/land", async (c) => {
     cliOnly(c);
-    const { cwd, repo: named, track, files, message, verified, milestone, task } = await body(c, landSchema);
+    const { cwd, repo: named, track, files, message, verified, milestone, task, add } = await body(c, landSchema);
     const repo = await hub.repos.forPath(resolve(cwd, named ?? "."));
-    const target = landingTarget(milestone, task);
+    const given = landingTarget(milestone, task);
+    const target = given === undefined || add !== true ? given : { ...given, add: true };
     const ticket = await joinQueue(repo, trackSession(repo, track, "cli"), {
       files,
       ...(message === undefined ? {} : { message }),

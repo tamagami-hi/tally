@@ -11,6 +11,7 @@ import { StateFile } from "../state/file.ts";
 import { isOperator, type Session } from "../state/sessions.ts";
 import type { Repo } from "../store/records.ts";
 import { assertLinksFound } from "./checkout.ts";
+import { assertTargetLandable } from "./record.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
@@ -36,7 +37,7 @@ export const ticketSchema = z.object({
   worktree: z.string().min(1),
   files: z.array(z.string()),
   message: z.string().optional(),
-  target: z.object({ milestone: z.string().min(1), task: z.string().min(1), under: z.array(z.string().min(1)).optional() }).optional(),
+  target: z.object({ milestone: z.string().min(1), task: z.string().min(1), under: z.array(z.string().min(1)).optional(), add: z.boolean().optional() }).optional(),
   verified: z.string().optional(),
   deferred: z.array(deferredSchema).optional(),
   check: z.enum(["each", "tip"]).optional(),
@@ -60,7 +61,7 @@ export type Queue = z.infer<typeof queueSchema>;
 export interface JoinInput {
   files: readonly string[];
   message?: string;
-  target?: { milestone: string; task: string; under?: readonly string[] | undefined };
+  target?: { milestone: string; task: string; under?: readonly string[] | undefined; add?: boolean | undefined };
   verified?: string;
   deferred?: readonly Deferred[] | undefined;
   check?: "each" | "tip" | undefined;
@@ -120,6 +121,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
   }
   const committed = await branchChanges(repo, track.branch);
   checkTrackPaths(track, { files: input.files, committed: await branchBrings(repo, track.branch, committed) });
+  await assertTargetLandable(repo, input.target);
   await assertLinksFound(session.worktree, repo.root, repo.config.commands.landing?.link ?? []);
   if (input.verified !== undefined && input.files.some((name) => !isDocumentation(name, repo.config))) throw new TallyError("--verified-code is only for documentation/evidence on already checked code");
   if (input.check === "tip" && repo.config.commands.landing?.tip === "never") throw new TallyError("this repository checks each commit alone (commands.landing.tip is never), so a landing cannot ask to check its tip only");
@@ -138,7 +140,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
     worktree: session.worktree,
     files: [...input.files],
     ...(input.message === undefined ? {} : { message: input.message }),
-    ...(input.target === undefined ? {} : { target: { milestone: input.target.milestone, task: input.target.task, ...(input.target.under === undefined ? {} : { under: [...input.target.under] }) } }),
+    ...(input.target === undefined ? {} : { target: { milestone: input.target.milestone, task: input.target.task, ...(input.target.under === undefined ? {} : { under: [...input.target.under] }), ...(input.target.add === true ? { add: true } : {}) } }),
     ...(input.verified === undefined ? {} : { verified: input.verified }),
     ...(deferred.length === 0 ? {} : { deferred: deferred.map(copyPart) }),
     ...(input.check === "tip" ? { check: "tip" as const } : {}),

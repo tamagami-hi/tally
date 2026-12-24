@@ -34,7 +34,7 @@ describe("work built under a question's meanwhile", () => {
     const { repo, root, call, data, operator } = await serving();
     const head = await sh(root, ["rev-parse", "--short=7", "HEAD"]);
 
-    const landed = await call("task_land", { sessionId: operator, milestone: "B2", task: "landed by hand", track: "data", commit: head, under: ["Q-2"] });
+    const landed = await call("task_land", { sessionId: operator, milestone: "B2", task: "landed by hand", track: "data", commit: head, under: ["Q-2"], add: true });
     const refused = await call("land_start", { sessionId: data, under: ["Q-1"] });
 
     expect(landed.isError, landed.text).toBe(false);

@@ -4,7 +4,8 @@ import { copyFile, mkdir, readFile, realpath, rm, stat } from "node:fs/promises"
 import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { TallyError, findRepoRoot, type TicketView } from "@tally/core";
 import type { CliAnswer } from "@tally/server";
-import { need, parse, splitRepo, text } from "./args.ts";
+import { flag, need, parse, splitRepo, text } from "./args.ts";
+import { LAND_OPTIONS } from "./commands/land.ts";
 import type { IO } from "./io.ts";
 
 const HEADERS = { "content-type": "application/json", "x-tally-cli": "1" };
@@ -118,14 +119,14 @@ function running(command: string, io: IO): Promise<void> {
 }
 
 async function landRemote(repoOption: string | undefined, argv: readonly string[], io: IO, url: string): Promise<number> {
-  const parsed = parse(argv, { message: { type: "string" }, "verified-code": { type: "string" }, milestone: { type: "string" }, task: { type: "string" } });
+  const parsed = parse(argv, LAND_OPTIONS);
   const [, ...files] = parsed.positionals;
   const track = need(parsed, 0, "track");
   const messageFile = text(parsed, "message");
   const message = messageFile === undefined ? undefined : await readFile(resolve(io.cwd, messageFile), "utf8").catch(() => {
     throw new TallyError(`the message file does not exist: ${resolve(io.cwd, messageFile)}`);
   });
-  let view = await call<Landing>(url, "/api/cli/land", { cwd: io.cwd, repo: repoOption ?? io.env["TALLY_REPO"], track, files, message, verified: text(parsed, "verified-code"), milestone: text(parsed, "milestone"), task: text(parsed, "task") });
+  let view = await call<Landing>(url, "/api/cli/land", { cwd: io.cwd, repo: repoOption ?? io.env["TALLY_REPO"], track, files, message, verified: text(parsed, "verified-code"), milestone: text(parsed, "milestone"), task: text(parsed, "task"), ...(flag(parsed, "add") ? { add: true } : {}) });
   let ran: string | undefined;
   for (;;) {
     if (view.state === "landed") {

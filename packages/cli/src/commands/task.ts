@@ -1,5 +1,5 @@
-import { Records, assertMilestoneOpen, commitRecords, other, plan, recordTask, removeTask, resolveOnMain, unwait, wait, type Repo } from "@tally/core";
-import { list, need, parse, text } from "../args.ts";
+import { Records, assertMilestoneOpen, assertMovable, commitRecords, other, plan, recordTask, removeTask, resolveOnMain, unwait, wait, type Repo } from "@tally/core";
+import { flag, list, need, parse, text } from "../args.ts";
 import type { IO } from "../io.ts";
 import { TallyError } from "@tally/core";
 
@@ -15,20 +15,23 @@ export async function taskCommand(repo: Repo, argv: readonly string[], io: IO): 
   const resolve = resolveOnMain(repo.root, repo.config.mainBranch);
   switch (verb) {
     case "plan": {
-      const parsed = parse(rest, { track: { type: "string" } });
+      const parsed = parse(rest, { track: { type: "string" }, move: { type: "boolean" } });
       const track = text(parsed, "track");
       if (track === undefined) throw new TallyError("plan needs --track", 2);
       const [milestone, ...tasks] = parsed.positionals;
       if (milestone === undefined || tasks.length === 0) throw new TallyError("plan needs a milestone and at least one task", 2);
-      await assertMilestoneOpen(repo, await records.readLedger(), milestone);
-      await recorded(repo, io, await records.update((ledger) => plan(ledger, { milestone, track, tasks })));
+      const move = flag(parsed, "move");
+      const read = await records.readLedger();
+      await assertMilestoneOpen(repo, read, milestone);
+      await assertMovable(repo, read, { milestone, track, tasks, move });
+      await recorded(repo, io, await records.update((ledger) => plan(ledger, { milestone, track, tasks, move })));
       return 0;
     }
     case "land": {
-      const parsed = parse(rest, { track: { type: "string" }, also: { type: "string", multiple: true }, checked: { type: "string" } });
+      const parsed = parse(rest, { track: { type: "string" }, also: { type: "string", multiple: true }, checked: { type: "string" }, add: { type: "boolean" } });
       const checked = text(parsed, "checked");
       if (checked !== undefined && checked !== "tip") throw new TallyError(`--checked takes tip, the mark of a landing that checked its tip only, not '${checked}'`, 2);
-      const input = { milestone: need(parsed, 0, "milestone"), task: need(parsed, 1, "task"), commit: need(parsed, 2, "commit"), also: list(parsed, "also"), ...(checked === undefined ? {} : { checked: "tip" as const }) };
+      const input = { milestone: need(parsed, 0, "milestone"), task: need(parsed, 1, "task"), commit: need(parsed, 2, "commit"), also: list(parsed, "also"), ...(checked === undefined ? {} : { checked: "tip" as const }), ...(flag(parsed, "add") ? { add: true } : {}) };
       const track = text(parsed, "track");
       const { message, problem } = await recordTask(repo, track === undefined ? input : { ...input, track });
       if (problem !== undefined) io.err(problem);

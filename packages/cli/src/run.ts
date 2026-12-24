@@ -46,8 +46,8 @@ export const USAGE = `tally: the tracking harness
   tally decision list [--group G] | add|replace <id> --group G --text T --since S --status ST [--state STATE] [--section X] [--why W] [--by WHO] --operator
   tally decision setStatus <id> --group G --status ST [--state STATE] [--by WHO | --operator]   STATE: in force | built | partly built | decided, not built | other
   tally milestone add <id> --stage S --name N --track T --weight W [--waits X] [--group G]
-  tally task   plan  <milestone> --track <track> <task>...       add tasks, the close last
-  tally task   land  <milestone> <task> <commit> [--track T] [--also C]... [--checked tip]
+  tally task   plan  <milestone> --track <track> [--move] <task>...   add tasks, the close last; --move takes named tasks from another track
+  tally task   land  <milestone> <task> <commit> [--track T] [--also C]... [--checked tip] [--add]
   tally task   wait  <milestone> <task> <what>
   tally task   unwait <milestone> <task>                         clear a task's wait
   tally task   remove <milestone> <task> --why REASON            remove a planned task that will not be done
@@ -55,7 +55,7 @@ export const USAGE = `tally: the tracking harness
   tally ledger check                                             commits on main the ledger misses
   tally status [--markdown | --json] [--no-color]
   tally views  claude [--check]                                  write the standing block between CLAUDE.md's tally:standing markers
-  tally land   <track> [--message FILE] [--verified-code SHA] [--milestone M --task T] [files...]
+  tally land   <track> [--message FILE] [--verified-code SHA] [--milestone M --task T [--add]] [files...]
   tally repo   add PATH [--name NAME] | remove NAME | default NAME | list   the repositories this tally serves
   tally serve  [--port 47560] [--host 127.0.0.1] [--web-dir DIR] [--workspace DIR]   the live board, the API and /mcp: every listed repository, or the one --repo names
   tally mcp                                                      the MCP server on stdio: every listed repository, or the one --repo names (or, with nothing listed, the one above the current folder)

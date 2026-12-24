@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { z } from "zod";
-import { KINDS_AND_WORDS, Records, landingLog, landingTarget, landTrack, loggedTests, recordLanding, runEvidence, trackOf, type CommandPlace } from "@tally/core";
+import { KINDS_AND_WORDS, Records, assertTargetLandable, landingLog, landingTarget, landTrack, loggedTests, recordLanding, runEvidence, trackOf, type CommandPlace } from "@tally/core";
+import { withAdd } from "./land.ts";
 import { defined } from "../defined.ts";
 import { ok } from "../respond.ts";
 import { inSession, type RepoSource } from "../source.ts";
@@ -11,7 +12,7 @@ const LAND_RUN = "Land the session's track here: rebase, the configured tests (l
 
 const EVIDENCE_RUN = "Run a command in the session's worktree with the landing environment, log it under .temp/<track>/tally/ and record it (cargo, vitest and pytest totals are read). A `red` that exited 0 or shows no failed test, or a `green` that did not exit 0, is kept as `other`; `notice` says why. A task it cannot record for is refused before the run; after it, `recorded: false` and `problem` say when no record was written. A program not found, or an exit of 126 or 127, is never recorded: the answer gives the runner line.";
 
-const landInput = { sessionId: z.string(), files: z.array(z.string()).default([]), messageFile: z.string().optional(), verifiedCode: z.string().optional(), milestone: z.string().optional(), task: z.string().optional() };
+const landInput = { sessionId: z.string(), files: z.array(z.string()).default([]), messageFile: z.string().optional(), verifiedCode: z.string().optional(), milestone: z.string().optional(), task: z.string().optional(), add: z.boolean().optional() };
 
 const runInput = { sessionId: z.string(), milestone: z.string(), task: z.string(), kind: z.enum(KINDS_AND_WORDS), command: z.array(z.string()).min(1), note: z.string().optional() };
 
@@ -19,9 +20,10 @@ function registerLandRun(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "land_run",
     { description: LAND_RUN, inputSchema: landInput },
-    ({ sessionId, files, messageFile, verifiedCode, milestone, task }) => inSession(source, sessionId, async (repo, session) => {
+    ({ sessionId, files, messageFile, verifiedCode, milestone, task, add }) => inSession(source, sessionId, async (repo, session) => {
       trackOf(repo.config, session.track);
-      const target = landingTarget(milestone, task);
+      const target = withAdd(landingTarget(milestone, task), add);
+      await assertTargetLandable(repo, target);
       const log = landingLog(session.worktree, session.track);
       const lines: string[] = [];
       const landed = await landTrack(repo, { track: session.track, files, ...(messageFile === undefined ? {} : { messageFile: resolve(session.worktree, messageFile) }), ...(verifiedCode === undefined ? {} : { verifiedCode }) }, { runTests: loggedTests(log), log: (line) => lines.push(line) });

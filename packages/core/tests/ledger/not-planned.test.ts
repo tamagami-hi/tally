@@ -53,8 +53,9 @@ describe("a task that is not planned", () => {
     const resolve = async (commit: string): Promise<string> => commit;
 
     expect(() => placePart(ledger, { milestone: "B2", task: "5", part: 1, to: "B2:done" })).toThrow(`${GUESSED}; deferred_list shows the parts there are`);
-    await expect(land(ledger, { milestone: "B2", task: "5", commit: "abc1234" }, resolve)).rejects.toThrow(`${GUESSED}; give --track`);
-    const planned = await land(ledger, { milestone: "B2", task: "5", commit: "abc1234", track: "data" }, resolve);
+    await expect(land(ledger, { milestone: "B2", task: "5", commit: "abc1234" }, resolve)).rejects.toThrow(`${GUESSED}; give add: true to add it as a new task`);
+    await expect(land(ledger, { milestone: "B2", task: "5", commit: "abc1234", add: true }, resolve)).rejects.toThrow(`${GUESSED}; give --track`);
+    const planned = await land(ledger, { milestone: "B2", task: "5", commit: "abc1234", track: "data", add: true }, resolve);
     expect(planned.ledger.milestones[0]?.tasks.map((task) => task.id)).toContain("5");
   });
 });

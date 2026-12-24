@@ -9,7 +9,8 @@ export type { Counted, Outcome, Scope, ToolCount, UsageFile } from "./usage/coun
 export { deferredSchema, parkedSchema, deliverableInputSchema, deliverableSchema, ledgerSchema, milestoneSchema, taskSchema, taskStatuses, waitOnSchema } from "./schema/ledger.ts";
 export type { Deferred, Deliverable, Ledger, Milestone, OtherCommit, Task, TaskStatus, WaitOn } from "./schema/ledger.ts";
 export { addTask, findMilestone, findTask, isClose, isOwnedBy, keepCloseLast, knownCommits, replaceMilestone } from "./ledger/items.ts";
-export { addMilestone, deliver, land, other, plan, unwait, wait } from "./ledger/ops.ts";
+export { ADD_IT, addMilestone, assertLandable, deliver, land, other, plan, unwait, wait } from "./ledger/ops.ts";
+export { assertMovable } from "./ledger/moving.ts";
 export type { Changed, DeliverInput, LandInput, MilestoneInput, OtherInput, PlanInput, ResolveCommit, UnwaitInput, WaitInput } from "./ledger/ops.ts";
 export type { PlannedTask } from "./ledger/details.ts";
 export { parseRef, refOf, taskAt } from "./ledger/refs.ts";
@@ -110,7 +111,7 @@ export { blockingChanges, checkoutLine, checkoutState, operatorChanges } from ".
 export type { CheckoutState } from "./land/operator.ts";
 export type { TurnCheck } from "./land/path-checks.ts";
 export type { RunTests } from "./land/run-tests.ts";
-export { landingTarget, recordLanding, recordTask } from "./land/record.ts";
+export { assertTargetLandable, landingTarget, recordLanding, recordTask } from "./land/record.ts";
 export type { LandingRecord, LandingTarget, RecordedTask } from "./land/record.ts";
 export type { LandDeps, LandOptions, Landed } from "./land/run.ts";
 export { STATE_DIR, fingerprint, statePath, trackOf, worktreeOf } from "./land/paths.ts";

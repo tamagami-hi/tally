@@ -61,16 +61,23 @@ describe("land", () => {
     expect(landed.message).toBe("B2 'B2 data close': landed at 0123456");
   });
 
-  test("an unplanned task is added before the close with the milestone's one track", async () => {
+  test("an unplanned task is refused with the milestone's tasks and how to add it", async () => {
     const ledger = { ...base(), milestones: [{ ...base().milestones[0]!, track: "data" }] };
-    const landed = await land(ledger, { milestone: "B2", task: "new follow-up task", commit: "def5678abcdef" }, resolve);
+
+    await expect(land(ledger, { milestone: "B2", task: "existing", commit: "def5678abcdef" }, resolve))
+      .rejects.toThrow("'existing' is not planned in B2; did you mean 'existing task'? Its tasks: 'existing task', 'B2 data close'; give add: true to add it as a new task");
+  });
+
+  test("an unplanned task given add is added before the close with the milestone's one track", async () => {
+    const ledger = { ...base(), milestones: [{ ...base().milestones[0]!, track: "data" }] };
+    const landed = await land(ledger, { milestone: "B2", task: "new follow-up task", commit: "def5678abcdef", add: true }, resolve);
     const tasks = landed.ledger.milestones[0]!.tasks;
     expect(tasks[tasks.length - 1]!.id).toBe("B2 data close");
     expect(tasks[tasks.length - 2]).toEqual({ id: "new follow-up task", track: "data", status: "landed", commit: "def5678", also: [] });
   });
 
-  test("an unplanned task in a shared milestone needs its track", async () => {
-    await expect(land(base(), { milestone: "B2", task: "orphan", commit: "def5678abcdef" }, resolve))
+  test("an unplanned task given add in a shared milestone needs its track", async () => {
+    await expect(land(base(), { milestone: "B2", task: "orphan", commit: "def5678abcdef", add: true }, resolve))
       .rejects.toThrow("'orphan' is not planned in B2; its tasks: 'existing task', 'B2 data close'; give --track");
   });
 

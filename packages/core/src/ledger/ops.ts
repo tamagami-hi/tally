@@ -16,6 +16,7 @@ export interface PlanInput {
   milestone: string;
   track: string;
   tasks: readonly (string | PlannedTask)[];
+  move?: boolean | undefined;
 }
 
 export interface LandInput {
@@ -28,6 +29,15 @@ export interface LandInput {
   at?: string | undefined;
   checked?: "tip" | undefined;
   under?: readonly string[] | undefined;
+  add?: boolean | undefined;
+}
+
+export const ADD_IT = "give add: true to add it as a new task";
+
+export function assertLandable(ledger: Ledger, target: { milestone: string; task: string; add?: boolean | undefined }): void {
+  const milestone = ledger.milestones.find((one) => one.id === target.milestone);
+  if (milestone === undefined || target.add === true || findTask(milestone, target.task) !== undefined) return;
+  throw new TallyError(`${notPlanned(milestone, target.task)}; ${ADD_IT}`);
 }
 
 export interface WaitInput {
@@ -92,11 +102,12 @@ export function deliver(ledger: Ledger, input: DeliverInput): Changed {
   };
 }
 
-export function plan(ledger: Ledger, input: PlanInput): Changed & { added: string[]; updated: string[] } {
+export function plan(ledger: Ledger, input: PlanInput): Changed & { added: string[]; updated: string[]; moved: string[] } {
   const milestone = findMilestone(ledger, input.milestone);
   if (milestone.built !== undefined) throw new TallyError(`${input.milestone} is already built`);
   const added: string[] = [];
   const updated: string[] = [];
+  const moved: string[] = [];
   let tasks = milestone.tasks;
   for (const entry of input.tasks) {
     const given: PlannedTask = typeof entry === "string" ? { id: entry } : entry;
@@ -104,6 +115,9 @@ export function plan(ledger: Ledger, input: PlanInput): Changed & { added: strin
     if (held === undefined) {
       tasks = addTask(tasks, withDetails(milestone, planned(given.id, input.track), given));
       added.push(given.id);
+    } else if (input.move === true && held.track !== input.track) {
+      tasks = tasks.map((task) => (task === held ? withDetails(milestone, { ...task, track: input.track }, given) : task));
+      moved.push(given.id);
     } else if (hasDetails(given)) {
       if (held.track !== input.track) throw new TallyError(`'${given.id}' in ${input.milestone} is track ${held.track}'s task, so track ${input.track} does not set its details`);
       tasks = tasks.map((task) => (task === held ? withDetails(milestone, task, given) : task));
@@ -112,11 +126,13 @@ export function plan(ledger: Ledger, input: PlanInput): Changed & { added: strin
   }
   const listed = added.length > 0 ? `: ${added.join(", ")}` : "";
   const detailed = updated.length > 0 ? `; set the details of ${updated.join(", ")}` : "";
+  const movedTo = moved.length > 0 ? `; moved ${moved.join(", ")} to track ${input.track}` : "";
   return {
     ledger: replaceMilestone(ledger, { ...milestone, tasks: keepCloseLast(tasks) }),
-    message: `${input.milestone}: planned ${added.length} new task(s)${listed}${detailed}`,
+    message: `${input.milestone}: planned ${added.length} new task(s)${listed}${detailed}${movedTo}`,
     added,
     updated,
+    moved,
   };
 }
 
@@ -145,6 +161,7 @@ export async function land(ledger: Ledger, input: LandInput, resolve: ResolveCom
   const earlier = await earlierCommit(existing, commit, resolve);
   let tasks = milestone.tasks;
   if (existing === undefined) {
+    assertLandable(ledger, input);
     const track = input.track ?? (milestone.track.includes("+") ? undefined : milestone.track);
     if (track === undefined) throw new TallyError(`${notPlanned(milestone, input.task)}; give --track`);
     tasks = addTask(tasks, planned(input.task, track));

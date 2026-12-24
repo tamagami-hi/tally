@@ -20,6 +20,7 @@ const COMMON: Readonly<Record<string, string>> = {
   scope: "mine: the session's own track (needs sessionId)",
   delivers: "what it owes: each {id, what, paths?}; tasks name the id in `covers`",
   text: "what to say, at most 600 characters",
+  add: "true adds the task if not planned",
 };
 
 const OWN: Readonly<Record<string, string>> = {
@@ -67,6 +68,7 @@ const OWN: Readonly<Record<string, string>> = {
   "milestone_add.group": "the group of documents its plans and build log belong to",
   "task_plan.tasks": "the tasks to add, each a name or {id, brief?, paths?, covers?}",
   "task_plan.track": "the track the tasks are for; the session's own when left out",
+  "task_plan.move": "true moves a named task of another track to this one (operator session)",
   "task_wait.what": "what it waits for, in a line",
   "task_remove.why": "why it is removed, in a line; it goes in the record's commit and the activity log",
   "task_land.commit": "the commit on main that landed the task",

@@ -2,10 +2,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { service } from "./support/service.ts";
 import { bareSurface, type Surface } from "./support/wire.ts";
 
-const WHOLE: Surface = { tools: 73, characters: 73_886, sha256: "8b1bd47ce222d822c9025a0cf4e524676ad08d3d3af018f506ff32ba2e3e7803" };
-const BUILDER: Surface = { tools: 27, characters: 26_928, sha256: "53e6383cc282cb1b0742d9e947c43e5db9ec06593259584604b080cb8cca6ff1" };
+const WHOLE: Surface = { tools: 73, characters: 74_271, sha256: "9917d52deb5e9217363425c67dd1c99838c5d634408cb572052aa8400238a774" };
+const BUILDER: Surface = { tools: 27, characters: 27_003, sha256: "8eb71c742264ec2d66f090448656276f33d3f2b0e8fa2d5cc2a75ef5ef02a0d8" };
 const REVIEWER: Surface = { tools: 15, characters: 18_252, sha256: "5a835fb33f36c555198f32601d5e6faf71f5e74959c03c62162ef1e8e1d98270" };
-const WHERE_NO_COMMAND_RUNS: Surface = { tools: 71, characters: 71_190, sha256: "bdec70721e5c16bec7535542110a06a39a952e865f31aa9d153baa633a21f1bb" };
+const WHERE_NO_COMMAND_RUNS: Surface = { tools: 71, characters: 71_500, sha256: "d49a3f5380c6d5c508776dcccf7b5078b8299680a8755add57b2fda1064ccce7" };
 
 const RECORDED: readonly (readonly [string, Surface])[] = [
   ["/mcp", WHOLE],
