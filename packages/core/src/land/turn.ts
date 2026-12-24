@@ -16,6 +16,7 @@ import { turnPlan } from "./path-checks.ts";
 import { fingerprint, statePath, trackOf } from "./paths.ts";
 import { isActive, putTicket, queueFile, swapTicket, ticketView, type Ticket, type TicketView } from "./queue.ts";
 import { recordLanding } from "./record.ts";
+import { stageNamed } from "./stage.ts";
 import { LOGS } from "./runner.ts";
 
 export const LANDING_DIR = ".temp/tally/landing";
@@ -62,7 +63,7 @@ async function commitNamed(repo: Repo, ticket: Ticket): Promise<Committed> {
   await mkdir(dirname(file), { recursive: true });
   await writeFile(file, ticket.message);
   await gitMust(tree, ["diff", "--check", "--", ...ticket.files]);
-  await gitMust(tree, ["add", "--", ...ticket.files]);
+  await stageNamed(tree, ticket.files);
   const nothingNew = (await git(tree, ["diff", "--cached", "--quiet", "--", ...ticket.files])).code === 0;
   if (nothingNew) return { before, tip: before };
   await gitMust(tree, [...asIdentity(repo.config.identity), "commit", "--quiet", "--file", file, "--", ...ticket.files]);

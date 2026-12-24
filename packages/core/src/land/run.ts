@@ -11,6 +11,7 @@ import { testCommits, undoCommit } from "./clean.ts";
 import { branchBrings, branchChanges, checkCheckout, filesChanged } from "./operator.ts";
 import { fingerprint, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { spawnTests, type RunTests } from "./run-tests.ts";
+import { stageNamed } from "./stage.ts";
 
 export type { LandOptions } from "./checks.ts";
 export { spawnTests } from "./run-tests.ts";
@@ -56,7 +57,7 @@ async function reuseVerification({ repo, deps, tree }: Attempt, verified: string
 
 async function commitNamedFiles({ repo, options, tree }: Attempt): Promise<void> {
   if (options.messageFile === undefined) return;
-  await gitMust(tree, ["add", "--", ...options.files]);
+  await stageNamed(tree, options.files);
   await gitMust(tree, [...asIdentity(repo.config.identity), "commit", "--file", resolve(options.messageFile)]);
 }
 
