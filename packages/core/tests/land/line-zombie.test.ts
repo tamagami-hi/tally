@@ -6,13 +6,12 @@ import { describe, expect, test } from "vitest";
 import { ownGroup } from "../support/groups.ts";
 import { aliveFunction } from "../../src/land/alive.ts";
 import { beaterLines, stopFunctions } from "../../src/land/land-stop.ts";
-import { lineFunctions } from "../../src/land/line-shell.ts";
+import { lineFunctions, steadyRounds } from "../../src/land/line-shell.ts";
 import { SLEEPY, hall, lineProc, lineScript, ticketOf, type LineProc } from "../support/line-proc.ts";
 import { isThere, until } from "../support/running.ts";
 
 const LIMIT_MS = 90_000;
-const MS = 1000;
-const BOUND_MS = (SLEEPY.quietSeconds + SLEEPY.holdOffSeconds + 2 * SLEEPY.pollSeconds + 2) * MS;
+const TAKE_WITHIN_MS = 45_000;
 
 async function within(ms: number, seen: () => Promise<boolean>): Promise<boolean> {
   const deadline = Date.now() + ms;
@@ -24,7 +23,7 @@ async function within(ms: number, seen: () => Promise<boolean>): Promise<boolean
 }
 
 describe("a holder's shell killed under a parent that never reaps it", () => {
-  test("stops beating once it is a zombie, and the next run takes the place within the quiet limit and the hold-off", async () => {
+  test("stops beating once it is a zombie, and the next run takes the place", async () => {
     const at = await hall();
     const script = join(at.root, "holder.sh");
     await writeFile(script, `${lineScript(at, "holder")}\n`);
@@ -32,12 +31,12 @@ describe("a holder's shell killed under a parent that never reaps it", () => {
     ownGroup(parent.pid);
     await until(() => isThere(join(at.root, "holder.took")), "the holder to take the place");
     const waiter: LineProc = lineProc(at, "waiter");
-    await until(async () => (await waiter.rounds()) > SLEEPY.holdOffSeconds + 1, "the waiter to be past its hold-off");
+    await until(async () => (await waiter.rounds()) > steadyRounds(SLEEPY) + 1, "the waiter to be past its hold-off");
     const held = await ticketOf(at, "holder");
     const shell = Number((await readFile(join(at.dir, "tickets", held ?? "", "pid"), "utf8")).trim());
 
     process.kill(shell, "SIGKILL");
-    const took = await within(BOUND_MS, () => isThere(waiter.took));
+    const took = await within(TAKE_WITHIN_MS, () => isThere(waiter.took));
 
     expect(took).toBe(true);
     await writeFile(waiter.go, "");

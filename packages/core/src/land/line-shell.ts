@@ -12,14 +12,14 @@ export interface LineTiming {
   quietSeconds: number;
   pollSeconds: number;
   lateSeconds: number;
-  holdOffSeconds: number;
 }
 
-export const LINE_TIMING: LineTiming = { beatSeconds: 5, quietSeconds: 30, pollSeconds: 2, lateSeconds: 10, holdOffSeconds: 10 };
+export const LINE_TIMING: LineTiming = { beatSeconds: 5, quietSeconds: 30, pollSeconds: 2, lateSeconds: 10 };
 
-export function assertTiming({ beatSeconds, quietSeconds, pollSeconds, lateSeconds, holdOffSeconds }: LineTiming): void {
+export const steadyRounds = ({ beatSeconds, pollSeconds }: Pick<LineTiming, "beatSeconds" | "pollSeconds">): number => Math.ceil((beatSeconds + pollSeconds) / pollSeconds) + 1;
+
+export function assertTiming({ beatSeconds, quietSeconds, lateSeconds }: LineTiming): void {
   if (lateSeconds >= quietSeconds - beatSeconds) throw new TallyError(`a line's late round (${lateSeconds} s) must be shorter than its quiet limit less its beat (${quietSeconds - beatSeconds} s), or a pause too short to quiet a live beat would go unseen`);
-  if (holdOffSeconds < beatSeconds + pollSeconds) throw new TallyError(`a line's hold-off (${holdOffSeconds} s) must be at least its beat and its poll (${beatSeconds + pollSeconds} s), so that every live beater has had a round`);
 }
 
 export const lineFolder = (root: string, name: string): string => join(root, LINES_FOLDER, name);
@@ -48,15 +48,25 @@ const reading = [
   "}",
 ];
 
-const quietness = ({ quietSeconds, lateSeconds }: LineTiming): string[] => [
+const quietness = (timing: LineTiming): string[] => [
   "line_judging() {",
-  '  line_judged_at="$(line_now)"',
-  `  [ -z "$line_round" ] || [ $(( line_judged_at - line_round )) -le ${lateSeconds} ] || return 1`,
-  '  [ "$line_judged_at" -ge "$line_judge_from" ]',
+  '  [ -n "$line_round" ] || return 0',
+  `  [ $(( $(line_now) - line_round )) -le ${timing.lateSeconds} ] || return 1`,
+  `  [ "$line_steady" -ge ${steadyRounds(timing)} ]`,
   "}",
   "line_quiet() {",
+  "  line_looked_quiet=''",
   '  line_read "$1" || return 0',
-  `  [ $(( $(line_now) - line_at )) -gt ${quietSeconds} ] && line_judging`,
+  `  [ $(( $(line_now) - line_at )) -gt ${timing.quietSeconds} ] || return 1`,
+  "  line_looked_quiet=yes",
+  "  line_judging",
+  "}",
+  "line_held_off() {",
+  '  [ -n "$line_held_from" ] || line_held_from="$(line_now)"',
+  '  [ -z "$line_held_said" ] || return 0',
+  `  [ $(( $(line_now) - line_held_from )) -gt ${timing.quietSeconds} ] || return 0`,
+  "  line_held_said=yes",
+  '  line_told "tally: waiting for the $line_name line, position $line_pos; place $1 looks quiet, and this run does not judge it, since its own rounds keep starting late"',
   "}",
 ];
 
@@ -156,6 +166,7 @@ const placing = [
   '    line_p="$line_dir/places/$line_n"',
   '    if line_absent "$line_p"; then line_claim "$line_n" && { line_took "$line_n"; return 0; }',
   '    elif line_quiet "$line_p"; then line_free "$line_n" && line_claim "$line_n" && { line_took "$line_n"; return 0; }',
+  '    elif [ -n "$line_looked_quiet" ]; then line_held_off "$line_n"',
   "    fi",
   "    line_n=$((line_n + 1))",
   "  done",
@@ -211,24 +222,24 @@ const saying = [
   "}",
 ];
 
-const waiting = ({ pollSeconds, lateSeconds, holdOffSeconds }: LineTiming): string[] => [
+const waiting = (timing: LineTiming): string[] => [
   "line_wait() {",
   "  line_said=''",
   '  line_join "$@" || return 1',
   "  line_beating",
-  "  line_round=''",
-  `  line_judge_from=$(( $(line_now) + ${holdOffSeconds} ))`,
+  "  line_round=''; line_steady=0; line_held_from=''; line_held_said=''",
   "  while :; do",
   '    line_started="$(line_now)"',
-  `    if [ -n "$line_round" ] && [ $(( line_started - line_round )) -gt ${lateSeconds} ]; then line_judge_from=$(( line_started + ${holdOffSeconds} )); fi`,
+  `    if [ -n "$line_round" ]; then if [ $(( line_started - line_round )) -gt ${timing.lateSeconds} ]; then line_steady=0; else line_steady=$((line_steady + 1)); fi; fi`,
   '    line_round="$line_started"',
-  `    if ! [ -d "$line_dir/tickets/$line_ticket" ]; then line_join "$@" || return 1; line_beating; line_judge_from=$(( line_started + ${holdOffSeconds} )); fi`,
+  '    if ! [ -d "$line_dir/tickets/$line_ticket" ]; then line_join "$@" || return 1; line_beating; line_steady=0; fi',
+  `    [ "$line_steady" -lt ${steadyRounds(timing)} ] || line_held_from=''`,
   "    line_still || { line_end; return 2; }",
   "    line_sweep",
   "    line_position",
   '    if [ "$line_pos" = 1 ] && line_try; then return 0; fi',
   "    line_say",
-  `    sleep ${pollSeconds}`,
+  `    sleep ${timing.pollSeconds}`,
   "  done",
   "}",
 ];
@@ -246,6 +257,6 @@ export interface LineSetting {
 
 export const lineVariables = ({ dir, name, places }: LineSetting): string[] => [`line_dir=${quoted(dir)}`, `line_name=${quoted(name)}`, `line_places=${places}`];
 
-export const lineState: readonly string[] = ["line_ticket=''", "line_beater=''", "line_place=''", "line_pos=0", "line_said=''", "line_who=''", "line_at=''", "line_round=''", "line_judge_from=0"];
+export const lineState: readonly string[] = ["line_ticket=''", "line_beater=''", "line_place=''", "line_pos=0", "line_said=''", "line_who=''", "line_at=''", "line_round=''", "line_steady=0", "line_held_from=''", "line_held_said=''", "line_looked_quiet=''"];
 
 export const lineTraps: readonly string[] = ["trap 'line_end' EXIT", "trap 'exit 130' INT", "trap 'exit 143' TERM", "trap 'exit 129' HUP"];

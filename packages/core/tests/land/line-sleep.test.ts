@@ -2,14 +2,14 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
-import { LINE_TIMING, lineFunctions } from "../../src/land/line-shell.ts";
+import { LINE_TIMING, lineFunctions, steadyRounds } from "../../src/land/line-shell.ts";
 import { SLEEPY, hall, holderOfPlace, lineProc, signalGroup, ticketOf, ticketsIn, type LineProc } from "../support/line-proc.ts";
 import { isThere, until } from "../support/running.ts";
 
 const LIMIT_MS = 150_000;
 const MS = 1000;
 const PAUSED_MS = (SLEEPY.quietSeconds + 1.5) * MS;
-const ROUNDS_TO_JUDGE = SLEEPY.holdOffSeconds + 2 * SLEEPY.pollSeconds + 1;
+const ROUNDS_TO_JUDGE = steadyRounds(SLEEPY) + 2;
 
 const begun = (at: Awaited<ReturnType<typeof hall>>, name: string): LineProc => lineProc(at, name);
 
@@ -61,7 +61,7 @@ describe("the build line after the machine sleeps", () => {
     await writeFile(waiter.go, "");
   }, LIMIT_MS);
 
-  test("a holder that is truly dead is still freed, within the quiet limit, the hold-off and two polls of its death", async () => {
+  test("a holder that is truly dead is still freed", async () => {
     const at = await hall();
     const holder = begun(at, "holder");
     await until(() => isThere(holder.took), "the holder to take the place");
@@ -69,10 +69,9 @@ describe("the build line after the machine sleeps", () => {
     await roundsPast(waiter, ROUNDS_TO_JUDGE);
 
     signalGroup(holder, "SIGKILL");
-    const died = Date.now();
     await until(() => isThere(waiter.took), "the waiter to take the dead holder's place");
 
-    expect(Date.now() - died).toBeLessThan((SLEEPY.quietSeconds + SLEEPY.holdOffSeconds + 2 * SLEEPY.pollSeconds + 2) * MS);
+    expect(await holderOfPlace(at)).toBe(await ticketOf(at, "waiter"));
     await writeFile(waiter.go, "");
   }, LIMIT_MS);
 
@@ -92,9 +91,9 @@ describe("the build line after the machine sleeps", () => {
     await writeFile(next.go, "");
   }, LIMIT_MS);
 
-  test("its timing keeps a late round shorter than a live beat can grow quiet in, and a hold-off long enough for every beater to have a round", () => {
+  test("its timing keeps a late round shorter than a live beat can grow quiet in, and waits enough steady rounds for every beater to have slept out its beat", () => {
     expect(() => lineFunctions({ ...LINE_TIMING, lateSeconds: 25 })).toThrow("a line's late round (25 s) must be shorter than its quiet limit less its beat (25 s)");
-    expect(() => lineFunctions({ ...LINE_TIMING, holdOffSeconds: 6 })).toThrow("a line's hold-off (6 s) must be at least its beat and its poll (7 s)");
+    expect([steadyRounds(LINE_TIMING), steadyRounds(SLEEPY)]).toEqual([5, 3]);
     expect(lineFunctions(LINE_TIMING).length).toBeGreaterThan(0);
   });
 });

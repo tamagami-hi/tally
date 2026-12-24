@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lineFunctions, lineState, lineTraps, type LineTiming } from "../../src/land/line-shell.ts";
@@ -7,7 +7,7 @@ import { ownGroup } from "./groups.ts";
 import { boundedWait } from "./running.ts";
 import { tmpDir } from "./tmp.ts";
 
-export const SLEEPY: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1, lateSeconds: 2, holdOffSeconds: 3 };
+export const SLEEPY: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1, lateSeconds: 2 };
 
 export interface LineProc {
   name: string;
@@ -35,7 +35,9 @@ export function lineScript(at: Hall, name: string): string {
   const took = join(at.root, `${name}.took`);
   const go = join(at.root, `${name}.go`);
   const rounds = join(at.root, `${name}.rounds`);
+  const said = join(at.root, `${name}.said`);
   return [
+    `exec 2>> ${quoted(said)}`,
     `. ${quoted(at.lib)}`,
     `line_dir=${quoted(at.dir)}; line_name=build; line_places=1; line_track=${quoted(name)}; line_kind=green`,
     `line_still() { printf 'r\\n' >> ${quoted(rounds)}; return 0; }`,
@@ -60,6 +62,19 @@ export function lineProc(at: Hall, name: string): LineProc {
     rounds: async () => (await readFile(rounds, "utf8").catch(() => "")).split("\n").filter((line) => line !== "").length,
     done: new Promise((finished) => child.on("exit", (code) => finished(code))),
   };
+}
+
+export const saidBy = (at: Hall, name: string): Promise<string> => readFile(join(at.root, `${name}.said`), "utf8").catch(() => "");
+
+export interface Member {
+  pid: number;
+  ppid: number;
+  args: string;
+}
+
+export function membersOf(group: number): Member[] {
+  const listed = execFileSync("ps", ["-eo", "pid=,ppid=,pgid=,args="], { encoding: "utf8" });
+  return listed.split("\n").map((line) => line.trim().split(/\s+/)).filter((parts) => Number(parts[2]) === group).map((parts) => ({ pid: Number(parts[0]), ppid: Number(parts[1]), args: parts.slice(3).join(" ") }));
 }
 
 export const ticketsIn = async (at: Hall): Promise<string[]> => (await readdir(join(at.dir, "tickets")).catch(() => [])).sort();
