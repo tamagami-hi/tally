@@ -51,6 +51,19 @@ describe("a landing's end and its recording", () => {
     expect(await read(end)).toContain(`tally: ${failed}`);
   });
 
+  test("a landing with no task waits for its recording too, which its commits' trailers make", async () => {
+    const { q, set, end } = await landedWithoutRecording();
+    await set({ target: undefined });
+
+    await writeTicketFiles(q.repo, later(1));
+    const between = await read(end);
+    await set({ landed: { head: "abc1234", commits: ["abc1234"], recording: "M2 '5 the fix': landed at abc1234" } });
+    await writeTicketFiles(q.repo, later(2));
+
+    expect(between).toBeUndefined();
+    expect(await read(end)).toBe("0\ntally: landed at abc1234: 1 commit\ntally: M2 '5 the fix': landed at abc1234\n");
+  });
+
   test("a ticket landed thirty seconds ago with no recording still gets its end, as after a service that stopped in between", async () => {
     const { q, end } = await landedWithoutRecording();
 

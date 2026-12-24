@@ -15,6 +15,7 @@ import { CHECKS_PASSED, checkCheckout, checkOnMain, filesChanged } from "./opera
 import { turnPlan } from "./path-checks.ts";
 import { fingerprint, statePath, trackOf } from "./paths.ts";
 import { isActive, putTicket, queueFile, swapTicket, ticketView, type Ticket, type TicketView } from "./queue.ts";
+import { recordTicketCommits } from "./pickup.ts";
 import { recordLanding } from "./record.ts";
 import { stageNamed } from "./stage.ts";
 import { LANDING_FOLDER } from "./wait-script.ts";
@@ -222,14 +223,17 @@ async function step(repo: Repo, now: Date, moving: boolean): Promise<Ticket | un
   }, QUICK);
 }
 
-async function recorded(repo: Repo, ticket: Ticket): Promise<void> {
-  const { landed, target, deferred } = ticket;
+async function recordTarget(repo: Repo, ticket: Ticket, target: NonNullable<Ticket["target"]>, landed: NonNullable<Ticket["landed"]>): Promise<string> {
+  const session = (await listSessions(repo)).find((open) => open.id === ticket.sessionId);
+  const recording = await recordLanding(repo, { track: ticket.track, head: landed.head, commits: landed.commits }, { ...target, deferred: ticket.deferred, ...(ticket.check === "tip" ? { checked: "tip" as const } : {}) }, session);
+  return recording.problem === undefined ? recording.message : `${recording.message}; ${recording.problem}`;
+}
+
+export async function recordLanded(repo: Repo, ticket: Ticket, now = new Date()): Promise<void> {
+  const { landed, target } = ticket;
   if (landed === undefined || landed.commits.length === 0) return;
-  if (target !== undefined) {
-    const session = (await listSessions(repo)).find((open) => open.id === ticket.sessionId);
-    const recording = await recordLanding(repo, { track: ticket.track, head: landed.head, commits: landed.commits }, { ...target, deferred, ...(ticket.check === "tip" ? { checked: "tip" as const } : {}) }, session);
-    await putTicket(repo, { ...ticket, landed: { ...landed, recording: recording.problem === undefined ? recording.message : `${recording.message}; ${recording.problem}` } });
-  }
+  const recording = target === undefined ? await recordTicketCommits(repo, ticket, now) : await recordTarget(repo, ticket, target, landed);
+  await putTicket(repo, { ...ticket, landed: { ...landed, ...(recording === undefined ? {} : { recording }), ...(target === undefined ? { fromTrailers: true } : {}) } });
   await flushWhenFree(repo);
 }
 
@@ -238,7 +242,7 @@ export async function advance(repo: Repo, now = new Date(), moving = false): Pro
     for (let steps = 0; steps < MAX_STEPS; steps += 1) {
       const moved = await step(repo, now, moving);
       if (moved === undefined || moved.state === "turn") return;
-      if (moved.state === "landed") await recorded(repo, moved);
+      if (moved.state === "landed") await recordLanded(repo, moved, now);
     }
   } catch (error: unknown) {
     if (!(error instanceof LockBusy)) throw error;

@@ -8,7 +8,7 @@ import { listSessions } from "../state/sessions.ts";
 import { withLock, type Retries } from "../store/lock.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { checkOnMain } from "./operator.ts";
-import { queueFile } from "./queue.ts";
+import { queueFile, type Ticket } from "./queue.ts";
 import { awaitsRecording } from "./ticket-files.ts";
 
 export const MOST_PICKED = 100;
@@ -69,4 +69,18 @@ export async function pickUpCommits(repo: Repo, now = new Date(), most = MOST_PI
   if (planned === undefined || planned.plans.length === 0) return { ...NOTHING, left: planned?.left ?? 0 };
   await checkOnMain(repo);
   return recordNamed(repo, planned, {}, now);
+}
+
+const leftSaid = (left: number): string[] => (left === 0 ? [] : [`${left === 1 ? "1 commit names" : `${left} commits name`} what the ledger does not have, so ledger_check lists ${left === 1 ? "it" : "them"} in named`]);
+
+export async function recordTicketCommits(repo: Repo, ticket: Ticket, now = new Date()): Promise<string | undefined> {
+  const commits = ticket.landed?.commits ?? [];
+  try {
+    const planned = plansOf(await new Records(repo).readLedger(), await trailersOfCommits(repo.root, commits));
+    const done = await recordNamed(repo, planned, { checked: ticket.check === "tip" ? "tip" : undefined, under: ticket.under }, now);
+    const said = [...done.recorded, ...leftSaid(planned.left), ...done.problems];
+    return said.length === 0 ? undefined : said.join("; ");
+  } catch (error: unknown) {
+    return `landed at ${ticket.landed?.head ?? "?"}, but recording its commits from their Task trailers failed: ${messageOf(error)}; record each with tally task land`;
+  }
 }
