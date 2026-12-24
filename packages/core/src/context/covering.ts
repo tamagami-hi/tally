@@ -55,7 +55,7 @@ async function rangeFiles(repo: Repo, range: string): Promise<string[]> {
   if (sides.length !== 2 || base === undefined || head === undefined) throw new TallyError(`range is <base>..<head>, two commits; '${range}' is not one`);
   const from = await commitOf(repo, base);
   const to = await commitOf(repo, head);
-  return (await gitMust(repo.root, ["diff", "--name-only", from, to])).split("\n").filter((line) => line !== "");
+  return (await gitMust(repo.root, ["diff", "--name-only", "-z", from, to])).split("\0").filter((name) => name !== "");
 }
 
 async function filesOf(repo: Repo, input: CoveringInput): Promise<string[]> {

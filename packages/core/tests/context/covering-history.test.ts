@@ -78,6 +78,20 @@ describe("covering's tasks: why a file is as it is", () => {
   });
 });
 
+describe("covering by range, and a file whose name git would quote", () => {
+  test("names the file as it is, and answers its task", async () => {
+    const tracked = await makeTracked();
+    const base = await sh(tracked.root, ["rev-parse", "HEAD"]);
+    const commit = await touch(tracked.root, "src/é.rs", "feat: é");
+    await recorded(tracked, "4 manifest", commit);
+
+    const answer = await covering(tracked.repo, { range: `${base}..HEAD` });
+
+    expect(answer.files).toEqual(["src/é.rs"]);
+    expect(answer.tasks).toEqual([{ task: "B2:4 manifest", commit, on: expect.any(String) }]);
+  });
+});
+
 describe("covering's tracks", () => {
   test("names the open tracks whose branch or worktree changes any of the files, with those files", async () => {
     const tracked = await makeTracked();
