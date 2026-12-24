@@ -188,7 +188,7 @@ export class Watcher {
 
   private unsaid(problems: readonly string[]): string[] {
     const fresh = problems.filter((problem) => !this.said.has(problem));
-    this.said = new Set([...this.said, ...fresh]);
+    this.said = new Set(problems);
     return fresh;
   }
 
