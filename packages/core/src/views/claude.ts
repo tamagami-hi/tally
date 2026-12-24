@@ -1,5 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { archivedMilestones } from "../cycles/archived.ts";
 import { TallyError } from "../errors.ts";
 import type { Config } from "../schema/config.ts";
 import { onMainOf } from "../status/collect.ts";
@@ -30,7 +31,15 @@ function stands(row: MilestoneRow): string {
   return `${row.count[0]} of ${row.count[1]} tasks landed${notes}`;
 }
 
+const isFinished = (row: MilestoneRow): boolean => row.finished || row.built !== undefined;
+
+function notListed(count: number): string[] {
+  if (count === 0) return [];
+  return ["", count === 1 ? "1 finished milestone is not listed; the board's Done page has it." : `${count} finished milestones are not listed; the board's Done page has them.`];
+}
+
 export function standingBlock(input: StandingInput): string {
+  const open = input.rows.filter((row) => !isFinished(row));
   const stages = input.stages.map((s) => `stage ${s.id} ${s.name} ${percent(input.stagePct[s.id] ?? 0)}`).join(", ");
   const tracks = input.tracks.length === 0 ? `none, work lands on ${input.mainBranch}` : input.tracks.map((t) => `${t.name} (\`${t.worktree}\`, \`${t.branch}\`)`).join("; ");
   const questions = input.questions.rows.length === 0 ? "none" : input.questions.rows.join(", ");
@@ -41,7 +50,8 @@ export function standingBlock(input: StandingInput): string {
     "",
     "| Stage | Milestone | Track | Where it stands |",
     "| --- | --- | --- | --- |",
-    ...input.rows.map((row) => `| ${cell(row.stage)} | ${cell(`${row.id} ${row.name}`)} | ${cell(row.track)} | ${cell(stands(row))} |`),
+    ...open.map((row) => `| ${cell(row.stage)} | ${cell(`${row.id} ${row.name}`)} | ${cell(row.track)} | ${cell(stands(row))} |`),
+    ...notListed(input.rows.length - open.length),
     "",
     `Tracks: ${tracks}. Open questions: ${questions}; the next row is ${nextRow}.`,
     STANDING_END,
@@ -57,7 +67,7 @@ export function replaceStanding(text: string, block: string): string {
 
 export async function standingNow(repo: Repo): Promise<string> {
   const ledger = await new Records(repo).readLedger();
-  const summary = await summarize(ledger, repo.config.stages, onMainOf(repo));
+  const summary = await summarize(ledger, repo.config.stages, onMainOf(repo), [], (await archivedMilestones(repo)).milestones);
   return standingBlock({ stages: repo.config.stages, stagePct: summary.stagePct, overall: summary.overall, rows: summary.rows, tracks: repo.config.tracks, mainBranch: repo.config.mainBranch, questions: await openQuestions(repo) });
 }
 

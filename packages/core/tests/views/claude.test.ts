@@ -44,15 +44,25 @@ describe("the standing block", () => {
 
 | Stage | Milestone | Track | Where it stands |
 | --- | --- | --- | --- |
-| A | A0-A7 the thin slice | all | built |
 | B | B4 simulator | alpha+beta | 18 of 23 tasks landed; beta next: T8 candle_close; T9 store: waits for B2 |
 | B | B5 full \\| builder | beta | not started |
 | C | C1 candles | - | waits for candle files |
+
+1 finished milestone is not listed; the board's Done page has it.
 
 Tracks: alpha (\`.temp/worktrees/alpha\`, \`track/alpha\`). Open questions: 36 (engine), 37 (engine); the next row is 38.
 ${STANDING_END}`);
     const alone = standingBlock({ stages: [], stagePct: {}, overall: 0, rows: [], tracks: [], mainBranch: "main", questions: { rows: [], nextRow: null } });
     expect(alone).toContain("| --- | --- | --- | --- |\n\nTracks: none, work lands on main. Open questions: none; the next row is unknown.");
+  });
+
+  test("lists the milestones that are not finished, and counts the finished ones in one line", () => {
+    const row = (id: string, finished: boolean) => ({ id, stage: "B", name: "m", track: "api", weight: 1, tasks: [], share: finished ? 1 : 0.5, count: [finished ? 2 : 1, 2] as [number, number], notes: [], finished });
+    const block = standingBlock({ stages: [], stagePct: {}, overall: 0, rows: [row("M1", true), row("M2", false), row("M3", true)], tracks: [], mainBranch: "main", questions: { rows: [], nextRow: null } });
+    const none = standingBlock({ stages: [], stagePct: {}, overall: 0, rows: [row("M2", false)], tracks: [], mainBranch: "main", questions: { rows: [], nextRow: null } });
+
+    expect(block).toContain("| --- | --- | --- | --- |\n| B | M2 m | api | 1 of 2 tasks landed |\n\n2 finished milestones are not listed; the board's Done page has them.\n\nTracks:");
+    expect(none).toContain("| B | M2 m | api | 1 of 2 tasks landed |\n\nTracks:");
   });
 
   test("replaces only what is between the markers, twice over, and refuses text without them", () => {

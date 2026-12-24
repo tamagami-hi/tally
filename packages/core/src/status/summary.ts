@@ -94,7 +94,9 @@ export function rowsOf(rows: readonly MilestoneRow[], track: string, needing: re
     });
 }
 
-export async function summarize(ledger: Ledger, stages: readonly Stage[], onMain: OnMain, needing: readonly Needing[] = []): Promise<Summary> {
+export type ArchivedWeight = Pick<Milestone, "stage" | "weight">;
+
+export async function summarize(ledger: Ledger, stages: readonly Stage[], onMain: OnMain, needing: readonly Needing[] = [], archived: readonly ArchivedWeight[] = []): Promise<Summary> {
   const problems: string[] = [];
   const rows: MilestoneRow[] = [];
   const owing = owingMilestones(ledger, needing);
@@ -105,8 +107,9 @@ export async function summarize(ledger: Ledger, stages: readonly Stage[], onMain
   const stagePct: Record<string, number> = {};
   for (const stage of stages) {
     const inStage = rows.filter((r) => r.stage === stage.id);
-    const weight = inStage.reduce((sum, r) => sum + r.weight, 0);
-    stagePct[stage.id] = weight === 0 ? 0 : inStage.reduce((sum, r) => sum + r.weight * r.share, 0) / weight;
+    const done = archived.filter((one) => one.stage === stage.id).reduce((sum, one) => sum + one.weight, 0);
+    const weight = inStage.reduce((sum, r) => sum + r.weight, 0) + done;
+    stagePct[stage.id] = weight === 0 ? 0 : (inStage.reduce((sum, r) => sum + r.weight * r.share, 0) + done) / weight;
   }
   const total = stages.reduce((sum, stage) => sum + stage.weight, 0);
   const overall = total === 0 ? 0 : stages.reduce((sum, stage) => sum + stage.weight * (stagePct[stage.id] ?? 0), 0) / total;

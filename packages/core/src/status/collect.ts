@@ -14,6 +14,7 @@ import { tolerated } from "../store/json.ts";
 import { closedState, type GitState } from "./closed.ts";
 import { branches, type TrackRow } from "./tracks.ts";
 import { trialProblems } from "../trials/file.ts";
+import { archivedMilestones } from "../cycles/archived.ts";
 
 export interface StageRow {
   id: string;
@@ -65,10 +66,11 @@ async function liveState(repo: Repo, now: Date): Promise<GitState> {
 export async function collect(repo: Repo, ledger: Ledger, now = new Date()): Promise<StatusData> {
   const { root, config } = repo;
   const main = config.mainBranch;
-  const summary = await summarize(ledger, config.stages, onMainOf(repo), needingReview(ledger, await reviewsWhenRequired(repo), config.reviews));
+  const archived = await archivedMilestones(repo);
+  const summary = await summarize(ledger, config.stages, onMainOf(repo), needingReview(ledger, await reviewsWhenRequired(repo), config.reviews), archived.milestones);
   const owed = repo.cycle === undefined ? await owedCommits(repo, ledger) : { missing: [] };
   const { missing } = owed;
-  const problems = [...(repo.problems ?? []), ...summary.problems, ...("problem" in owed && owed.problem !== undefined ? [owed.problem] : [])];
+  const problems = [...(repo.problems ?? []), ...summary.problems, ...archived.problems, ...("problem" in owed && owed.problem !== undefined ? [owed.problem] : [])];
   if (missing.length > 0) problems.push(`commits on main not in the ledger (record them): ${missing.join("; ")}`);
   const decisions = await tolerated(readDecisions(repo), { schema: 1 as const, decisions: [], replaced: [] });
   problems.push(...(decisions.problem === undefined ? [] : [decisions.problem]), ...disputedProblems(decisions.value));
