@@ -31,6 +31,7 @@ export async function landCommand(repo: Repo, argv: readonly string[], io: IO): 
     files,
     ...(message === undefined ? {} : { messageFile: resolve(io.cwd, message) }),
     ...(verified === undefined ? {} : { verifiedCode: verified }),
+    ...(target === undefined ? {} : { withTarget: true }),
   };
   const landed = await landTrack(repo, options, landingDeps(repo, options.track, io));
   if (target !== undefined) report(await recordLanding(repo, landed, target), io);

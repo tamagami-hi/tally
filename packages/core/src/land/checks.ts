@@ -10,6 +10,7 @@ export interface LandOptions {
   files: readonly string[];
   messageFile?: string;
   verifiedCode?: string;
+  withTarget?: boolean;
 }
 
 export function checkArguments(options: LandOptions, config: Config): void {

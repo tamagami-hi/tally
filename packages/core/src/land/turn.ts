@@ -12,6 +12,7 @@ import { undoCommit } from "./clean.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { landScript } from "./land-script.ts";
 import { CHECKS_PASSED, checkCheckout, checkOnMain, filesChanged } from "./operator.ts";
+import { checkTurnTrailers } from "./named-join.ts";
 import { turnPlan } from "./path-checks.ts";
 import { fingerprint, statePath, trackOf } from "./paths.ts";
 import { isActive, putTicket, queueFile, swapTicket, ticketView, type Ticket, type TicketView } from "./queue.ts";
@@ -118,6 +119,7 @@ async function prepare(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket> {
     await refuseRecordChanges(repo, checkout, base, top);
     const changed = await filesChanged(root, `${base}..${top}`);
     checkTrackPaths(track, { files: ticket.files, committed: changed }, true);
+    if (ticket.target === undefined) await checkTurnTrailers(repo, ticket, commits);
     await checkCheckout(repo, changed);
     if (ticket.verified !== undefined && commits.length > 0) return await landVerified(repo, ticket, made, checkout, top, commits, now);
     if (commits.length === 0) return ended(ticket, "landed", now, { committed: made, landed: { head: short(base), commits: [] }, note: "nothing new to land" });

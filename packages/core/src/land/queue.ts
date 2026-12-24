@@ -15,7 +15,7 @@ import { assertLinksFound } from "./checkout.ts";
 import { assertTargetLandable } from "./record.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
-import { assertNamedAtJoin } from "./named-join.ts";
+import { checkJoinTrailers } from "./named-join.ts";
 import { assertBaseLanded } from "../tracks/on.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { runningOf } from "./running.ts";
@@ -88,8 +88,6 @@ export interface TicketView {
 }
 
 const KEPT_FINISHED = 20;
-const TIP_ON_TASK = "a landing that checks its tip only is recorded on a task: give the landing its milestone and task";
-export const UNDER_ON_TASK = "under is recorded on a task: give the landing its milestone and task";
 const DEFERRED_ON_TASK = "deferred parts are recorded on a task: give the landing its milestone and task";
 const TICKET_LENGTH = 8;
 
@@ -139,8 +137,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
   if (input.check === "tip" && repo.config.commands.landing?.tip === "never") throw new TallyError("this repository checks each commit alone (commands.landing.tip is never), so a landing cannot ask to check its tip only");
   const deferred = input.deferred ?? [];
   if (deferred.length > 0 && input.target === undefined) throw new TallyError(`${DEFERRED_ON_TASK}; a landing recorded from its commits' trailers takes none, since it may hold several tasks`);
-  if (input.target === undefined && input.check === "tip") await assertNamedAtJoin(repo, track, input.message, TIP_ON_TASK);
-  if (input.target === undefined && input.under !== undefined) await assertNamedAtJoin(repo, track, input.message, UNDER_ON_TASK);
+  if (input.target === undefined) await checkJoinTrailers(repo, track, { track: track.name, check: input.check, under: input.under }, input.message);
   assertDeferred(deferred);
   await assertMayPark(repo, session, deferred);
   await checkCheckout(repo, [...input.files, ...committed]);

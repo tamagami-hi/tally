@@ -26,7 +26,7 @@ function registerLandRun(server: ToolHost, source: RepoSource): void {
       await assertTargetLandable(repo, target);
       const log = landingLog(session.worktree, session.track);
       const lines: string[] = [];
-      const landed = await landTrack(repo, { track: session.track, files, ...(messageFile === undefined ? {} : { messageFile: resolve(session.worktree, messageFile) }), ...(verifiedCode === undefined ? {} : { verifiedCode }) }, { runTests: loggedTests(log), log: (line) => lines.push(line) });
+      const landed = await landTrack(repo, { track: session.track, files, ...(messageFile === undefined ? {} : { messageFile: resolve(session.worktree, messageFile) }), ...(verifiedCode === undefined ? {} : { verifiedCode }), ...(target === undefined ? {} : { withTarget: true }) }, { runTests: loggedTests(log), log: (line) => lines.push(line) });
       const recording = target === undefined ? {} : { recording: await recordLanding(repo, landed, target, session) };
       return ok({ ...landed, log, lines, ...recording });
     }),
