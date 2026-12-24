@@ -240,13 +240,14 @@ export class Watcher {
     const head = await gitOut(repo.root, ["rev-parse", "--verify", "-q", `refs/heads/${repo.config.mainBranch}`]).catch(() => null);
     const now = this.now();
     if (head === null || !(await isDue(repo, this.looked, head, now))) return;
+    const stampBeforeTheRun = await ledgerStamp(repo);
     try {
       const done = await this.pickUp(repo);
       const failed = done.problems.length > 0;
-      this.looked = { head: done.more && !failed ? "" : head, at: now, failed, left: done.left > 0, stamp: await ledgerStamp(repo) };
+      this.looked = { head: done.more && !failed ? "" : head, at: now, failed, left: done.left > 0, stamp: stampBeforeTheRun };
       this.unpicked = done.problems.length === 0 ? undefined : pickupLine(done.problems.join("; "));
     } catch (error: unknown) {
-      this.looked = { head, at: now, failed: true, left: false, stamp: await ledgerStamp(repo) };
+      this.looked = { head, at: now, failed: true, left: false, stamp: stampBeforeTheRun };
       this.unpicked = pickupLine(messageOf(error));
     }
   }

@@ -125,6 +125,46 @@ describe("the tick picks up the commits that name their task", () => {
     }
   });
 
+  test("a ledger change made while the pickup runs brings one more run", async () => {
+    const tracked = await makeTracked();
+    const commit = await named(tracked.root, "feat: later", "Task: B2:8 later");
+    const runs: PickedUp[] = [];
+    const pickUp = async (repo: Repo): Promise<PickedUp> => {
+      const done = await pickUpCommits(repo);
+      if (runs.length === 0) await new Records(repo).update((ledger) => plan(ledger, { milestone: "B2", track: "data", tasks: ["8 later"] }));
+      runs.push(done);
+      return done;
+    };
+    const watcher = new Watcher(tracked.repo, { intervalMs: 25, log: () => undefined, pickUp });
+
+    watcher.start();
+    try {
+      await vi.waitFor(async () => expect(findTask(findMilestone(await new Records(tracked.repo).readLedger(), "B2"), "8 later")).toMatchObject({ status: "landed", commit }), PATIENCE);
+      expect(runs.length).toBe(2);
+    } finally {
+      await watcher.stop();
+    }
+  });
+
+  test("a pickup that changes the ledger itself and leaves something runs once more, then rests", async () => {
+    const tracked = await makeTracked();
+    await named(tracked.root, "feat: one", "Task: B2:4 manifest");
+    await named(tracked.root, "feat: nowhere", "Task: B2:9 nowhere");
+    const runs: PickedUp[] = [];
+    const ticks: number[] = [];
+    const watcher = new Watcher(tracked.repo, { intervalMs: 25, log: () => undefined, now: () => { ticks.push(1); return Date.now(); }, pickUp: async (repo) => { const done = await pickUpCommits(repo); runs.push(done); return done; } });
+
+    watcher.start();
+    try {
+      await vi.waitFor(() => expect(runs.length).toBe(2), PATIENCE);
+      const seen = ticks.length;
+      await vi.waitFor(() => expect(ticks.length).toBeGreaterThan(seen + 10), PATIENCE);
+      expect(runs.map((one) => [one.recorded.length, one.left])).toEqual([[1, 1], [0, 1]]);
+    } finally {
+      await watcher.stop();
+    }
+  });
+
   test("the pickup's line goes on the tick after a broken ledger is mended, not five minutes later", async () => {
     const tracked = await makeTracked();
     const ledger = join(tracked.repo.recordsDir, "ledger.json");
