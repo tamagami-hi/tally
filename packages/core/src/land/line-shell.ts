@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { TallyError } from "../errors.ts";
 import { quoted } from "./quote.ts";
 
 export const LINES_FOLDER = ".temp/tally/lines";
@@ -9,9 +10,16 @@ export interface LineTiming {
   beatSeconds: number;
   quietSeconds: number;
   pollSeconds: number;
+  lateSeconds: number;
+  holdOffSeconds: number;
 }
 
-export const LINE_TIMING: LineTiming = { beatSeconds: 5, quietSeconds: 30, pollSeconds: 2 };
+export const LINE_TIMING: LineTiming = { beatSeconds: 5, quietSeconds: 30, pollSeconds: 2, lateSeconds: 10, holdOffSeconds: 10 };
+
+export function assertTiming({ beatSeconds, quietSeconds, pollSeconds, lateSeconds, holdOffSeconds }: LineTiming): void {
+  if (lateSeconds >= quietSeconds - beatSeconds) throw new TallyError(`a line's late round (${lateSeconds} s) must be shorter than its quiet limit less its beat (${quietSeconds - beatSeconds} s), or a pause too short to quiet a live beat would go unseen`);
+  if (holdOffSeconds < beatSeconds + pollSeconds) throw new TallyError(`a line's hold-off (${holdOffSeconds} s) must be at least its beat and its poll (${beatSeconds + pollSeconds} s), so that every live beater has had a round`);
+}
 
 export const lineFolder = (root: string, name: string): string => join(root, LINES_FOLDER, name);
 
@@ -39,10 +47,15 @@ const reading = [
   "}",
 ];
 
-const quietness = ({ quietSeconds }: LineTiming): string[] => [
+const quietness = ({ quietSeconds, lateSeconds }: LineTiming): string[] => [
+  "line_judging() {",
+  '  line_judged_at="$(line_now)"',
+  `  [ -z "$line_round" ] || [ $(( line_judged_at - line_round )) -le ${lateSeconds} ] || return 1`,
+  '  [ "$line_judged_at" -ge "$line_judge_from" ]',
+  "}",
   "line_quiet() {",
   '  line_read "$1" || return 0',
-  `  [ $(( $(line_now) - line_at )) -gt ${quietSeconds} ]`,
+  `  [ $(( $(line_now) - line_at )) -gt ${quietSeconds} ] && line_judging`,
   "}",
 ];
 
@@ -197,13 +210,18 @@ const saying = [
   "}",
 ];
 
-const waiting = ({ pollSeconds }: LineTiming): string[] => [
+const waiting = ({ pollSeconds, lateSeconds, holdOffSeconds }: LineTiming): string[] => [
   "line_wait() {",
   "  line_said=''",
   '  line_join "$@" || return 1',
   "  line_beating",
+  "  line_round=''",
+  `  line_judge_from=$(( $(line_now) + ${holdOffSeconds} ))`,
   "  while :; do",
-  '    if ! [ -d "$line_dir/tickets/$line_ticket" ]; then line_join "$@" || return 1; line_beating; fi',
+  '    line_started="$(line_now)"',
+  `    if [ -n "$line_round" ] && [ $(( line_started - line_round )) -gt ${lateSeconds} ]; then line_judge_from=$(( line_started + ${holdOffSeconds} )); fi`,
+  '    line_round="$line_started"',
+  `    if ! [ -d "$line_dir/tickets/$line_ticket" ]; then line_join "$@" || return 1; line_beating; line_judge_from=$(( line_started + ${holdOffSeconds} )); fi`,
   "    line_still || { line_end; return 2; }",
   "    line_sweep",
   "    line_position",
@@ -215,6 +233,7 @@ const waiting = ({ pollSeconds }: LineTiming): string[] => [
 ];
 
 export function lineFunctions(timing: LineTiming = LINE_TIMING): string[] {
+  assertTiming(timing);
   return [...reading, ...quietness(timing), ...joining, ...beating(timing), ...sweeping, ...placing, ...releasing, ...saying, ...waiting(timing)];
 }
 
@@ -226,6 +245,6 @@ export interface LineSetting {
 
 export const lineVariables = ({ dir, name, places }: LineSetting): string[] => [`line_dir=${quoted(dir)}`, `line_name=${quoted(name)}`, `line_places=${places}`];
 
-export const lineState: readonly string[] = ["line_ticket=''", "line_beater=''", "line_place=''", "line_pos=0", "line_said=''", "line_who=''", "line_at=''"];
+export const lineState: readonly string[] = ["line_ticket=''", "line_beater=''", "line_place=''", "line_pos=0", "line_said=''", "line_who=''", "line_at=''", "line_round=''", "line_judge_from=0"];
 
 export const lineTraps: readonly string[] = ["trap 'line_end' EXIT", "trap 'exit 130' INT", "trap 'exit 143' TERM", "trap 'exit 129' HUP"];

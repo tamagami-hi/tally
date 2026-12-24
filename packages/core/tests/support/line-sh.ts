@@ -5,7 +5,7 @@ import { lineFunctions, lineState, type LineTiming } from "../../src/land/line-s
 import { quoted } from "../../src/land/runner.ts";
 import { tmpDir } from "./tmp.ts";
 
-export const FAST: LineTiming = { beatSeconds: 1, quietSeconds: 3, pollSeconds: 1 };
+export const FAST: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1, lateSeconds: 2, holdOffSeconds: 3 };
 
 export interface Ran {
   code: number;
