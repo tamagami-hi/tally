@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { CONTEXT_DIR, CloseBusy, Records, advance, pickUpCommits, type PickedUp, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
+import { CONTEXT_DIR, CloseBusy, LEDGER_FILE, Records, advance, pickUpCommits, type PickedUp, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
 import { commitCount, commitGraph, graphBranches, type LaidCommit } from "./graph.ts";
 
 export interface QueuedLanding {
@@ -117,13 +117,22 @@ interface Looked {
   head: string;
   at: number;
   failed: boolean;
+  left: boolean;
+  stamp: string;
 }
 
 export type PickUp = (repo: Repo) => Promise<PickedUp>;
 
 const pickupLine = (why: string): string => `the commits' Task trailers were not picked up: ${why}; tried again when main moves or in ${PICKUP_PAUSE_MS / 60_000} minutes`;
 
-const isDue = (looked: Looked | undefined, head: string, now: number): boolean => looked === undefined || looked.head !== head || (looked.failed && now - looked.at >= PICKUP_PAUSE_MS);
+const ledgerStamp = (repo: Repo): Promise<string> => stamp(join(repo.recordsDir, LEDGER_FILE));
+
+async function isDue(repo: Repo, looked: Looked | undefined, head: string, now: number): Promise<boolean> {
+  if (looked === undefined || looked.head !== head) return true;
+  if (!looked.failed && !looked.left) return false;
+  if (looked.failed && now - looked.at >= PICKUP_PAUSE_MS) return true;
+  return (await ledgerStamp(repo)) !== looked.stamp;
+}
 
 export class Watcher {
   readonly intervalMs: number;
@@ -230,14 +239,14 @@ export class Watcher {
   private async pickedUp(repo: Repo): Promise<void> {
     const head = await gitOut(repo.root, ["rev-parse", "--verify", "-q", `refs/heads/${repo.config.mainBranch}`]).catch(() => null);
     const now = this.now();
-    if (head === null || !isDue(this.looked, head, now)) return;
+    if (head === null || !(await isDue(repo, this.looked, head, now))) return;
     try {
       const done = await this.pickUp(repo);
       const failed = done.problems.length > 0;
-      this.looked = { head: done.more && !failed ? "" : head, at: now, failed };
+      this.looked = { head: done.more && !failed ? "" : head, at: now, failed, left: done.left > 0, stamp: await ledgerStamp(repo) };
       this.unpicked = done.problems.length === 0 ? undefined : pickupLine(done.problems.join("; "));
     } catch (error: unknown) {
-      this.looked = { head, at: now, failed: true };
+      this.looked = { head, at: now, failed: true, left: false, stamp: await ledgerStamp(repo) };
       this.unpicked = pickupLine(messageOf(error));
     }
   }

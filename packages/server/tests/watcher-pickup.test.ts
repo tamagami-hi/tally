@@ -1,6 +1,7 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { describe, expect, test, vi } from "vitest";
-import { Records, TallyError, findMilestone, findTask, type PickedUp, type Repo } from "@tally/core";
+import { Records, TallyError, findMilestone, findTask, pickUpCommits, plan, type PickedUp, type Repo } from "@tally/core";
 import { PICKUP_PAUSE_MS, Watcher } from "../src/watcher.ts";
 import { joinQueue, queueFile } from "../../core/src/land/queue.ts";
 import { ticketFiles } from "../../core/src/land/wait-script.ts";
@@ -100,6 +101,44 @@ describe("the tick picks up the commits that name their task", () => {
     } finally {
       await moving.stop();
       await waiting.stop();
+    }
+  });
+
+  test("a commit that names a task not planned yet is recorded on the tick after the task is planned, main not having moved", async () => {
+    const tracked = await makeTracked();
+    const commit = await named(tracked.root, "feat: later", "Task: B2:8 later");
+    const head = await sh(tracked.root, ["rev-parse", "HEAD"]);
+    const runs: PickedUp[] = [];
+    const watcher = new Watcher(tracked.repo, { intervalMs: 25, log: () => undefined, pickUp: async (repo) => { const done = await pickUpCommits(repo); runs.push(done); return done; } });
+
+    watcher.start();
+    try {
+      await vi.waitFor(() => expect(runs.length).toBe(1), PATIENCE);
+      expect(runs[0]?.left).toBe(1);
+      await new Records(tracked.repo).update((ledger) => plan(ledger, { milestone: "B2", track: "data", tasks: ["8 later"] }));
+      await vi.waitFor(async () => expect(findTask(findMilestone(await new Records(tracked.repo).readLedger(), "B2"), "8 later")).toMatchObject({ status: "landed", commit }), PATIENCE);
+      expect(await sh(tracked.root, ["rev-parse", "HEAD"])).toBe(head);
+    } finally {
+      await watcher.stop();
+    }
+  });
+
+  test("the pickup's line goes on the tick after a broken ledger is mended, not five minutes later", async () => {
+    const tracked = await makeTracked();
+    const ledger = join(tracked.repo.recordsDir, "ledger.json");
+    const good = await readFile(ledger, "utf8");
+    await named(tracked.root, "feat: one", "Task: B2:4 manifest");
+    await writeFile(ledger, "{ not json");
+    const watcher = new Watcher(tracked.repo, { intervalMs: 25, log: () => undefined });
+
+    watcher.start();
+    try {
+      await vi.waitFor(() => expect(watcher.lastFailure).toMatch(/were not picked up/), PATIENCE);
+      await writeFile(ledger, good);
+      await vi.waitFor(() => expect(watcher.lastFailure).toBeUndefined(), PATIENCE);
+      expect(findTask(findMilestone(await new Records(tracked.repo).readLedger(), "B2"), "4 manifest")).toMatchObject({ status: "landed" });
+    } finally {
+      await watcher.stop();
     }
   });
 
