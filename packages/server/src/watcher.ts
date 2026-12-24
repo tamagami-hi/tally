@@ -47,7 +47,12 @@ async function stamp(path: string): Promise<string> {
   }
 }
 
-export async function fingerprint(repo: Repo): Promise<string> {
+async function turnsRunning(repo: Repo, now: Date): Promise<string[]> {
+  const turns = (await queueFile(repo).read()).tickets.filter((ticket) => ticket.state === "turn");
+  return Promise.all(turns.map(async (ticket) => `${ticket.id} ${(await runningOf(repo, ticket, now)) ?? ""}`));
+}
+
+export async function fingerprint(repo: Repo, now = new Date()): Promise<string> {
   const parts: string[] = [(await gitOut(repo.root, ["for-each-ref", "--format=%(refname) %(objectname)"])) ?? ""];
   parts.push((await gitOut(repo.root, ["rev-parse", "--verify", "-q", "origin/main"])) ?? "");
   for (const tree of (await worktrees(repo.root)).values()) {
@@ -56,6 +61,7 @@ export async function fingerprint(repo: Repo): Promise<string> {
   const records = [...(await filesIn(repo.recordsDir)), ...(await filesIn(join(repo.recordsDir, CONTEXT_DIR)))];
   for (const path of [...records, ...(await evidenceFiles(repo)), ...(await manualFiles(repo))]) parts.push(path, await stamp(path));
   for (const name of ["sessions.json", "claims.json", "locks.json", "queue.json"]) parts.push(await stamp(statePath(repo, name)));
+  parts.push(...(await turnsRunning(repo, now)));
   return createHash("sha256").update(parts.join("\u0000")).digest("hex");
 }
 
