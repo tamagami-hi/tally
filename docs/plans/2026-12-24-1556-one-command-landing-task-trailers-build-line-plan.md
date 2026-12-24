@@ -2,7 +2,17 @@
 
 **Written:** 2026-12-24 15:56 IST (2026-12-24 10:26 UTC)
 **Base:** `main` at `39a3c92`, version 0.12.1 as built on 2026-12-11 (2,526 tests and one gated check in 370 files; 73 MCP tools and `tools/list` 73,795 characters where commands run, 71 tools and 71,099 where none does; the builder's list 27 tools and 26,877, the reviewer's 15 tools and 18,252; the whole list's limit 75,000). The three commits since change the README and one evaluation fixture.
-**Status:** not built.
+**Status:** section 4 is built, on 2026-12-24 on one branch, as 0.13.0 with its fix rounds 0.13.1 and 0.13.2, in the 45 commits from `bfba8ee` to `7494b91` (2,654 tests and one gated check in 406 files; 73 MCP tools and `tools/list` 74,298 characters where commands run, 71 tools and 71,527 where none does; the builder's list 27 tools and 27,030, the reviewer's 15 tools and 18,282; no tool added or removed, seven changed). Only 0.13.2 was released. In the service since 2026-12-24, 22:00 IST. Sections 5 (0.14.0) and 6 (0.15.0) are not built. `DESIGN.md` section 31 is the build as it is. The text below is the plan as it was written before the build. Where the build of section 4 differs:
+- **A.2:** a landing that runs no check is not refused for a folder it would link.
+- **B.1 and B.2:** the service writes three files for a ticket, not two: its state, its end, and a beat on every tick. A waiting script that sees no beat for five minutes says so and exits 3, so it never waits for ever. A landed ticket's end is written once its recording is there, or thirty seconds after it ended.
+- **B.3:** before the turn's script has started, `running` says so: `its script has not started, 2 min`.
+- **B.6:** the sentence for a turn that timed out is said only where the queue moves by itself.
+- **D.1:** a landing that names a milestone the ledger does not have is refused at the join as well, and `add` does not plant a second spelling of a planned task: an id that differs only by letter case or by spaces at its ends is refused, naming the planned one.
+- **G:** the refusal is at every door, `tally decision add` and the board's add included. An import of decisions from documents is not checked.
+- **J.1:** the board lists the files at the top of its branches panel, each path whole with its tracks beneath.
+- **J.3:** an ended session's record keeps the limit that applied.
+- **J.4:** neither case reproduces. Four outputs that never reached a test are each recorded as `other`, and tests now pin them.
+- **Section 2's room:** 702 characters are left under the whole list's limit where commands run, not 1,205.
 **Builds as:** three releases by one builder, each reviewed before the next begins: 0.13.0 (section 4), 0.14.0 (section 5), 0.15.0 (section 6). A fix round after a release's final review takes the next patch number.
 **Checked:** every finding below was read against the code at `39a3c92` on 2026-12-24, two were tried in a scratch repository, and the count of calls was read from the running service the same afternoon.
 **This repository is public.** This file names no private project, track, lock or path. Keep it that way when you edit it.
