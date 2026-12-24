@@ -206,7 +206,7 @@ For HTTP, start the service first. Choose an endpoint based on the work the clie
 | `/mcp/reviewer` | Inspect changes and evidence, then record findings |
 | `/mcp/ask` | Try a client-side question without writing a decision |
 
-In **v0.13.0**, the general endpoint exposes **73 tools** with host command execution available and **71** in agent-run mode, as in v0.12.1: a landing runs in one background command, a landing on a task that is not planned needs `add`, and `handoff_write` answers a short acknowledgement. Role-specific endpoints expose smaller sets. The default Docker image uses `TALLY_COMMANDS=agent`, omitting `evidence_run` and `land_run`. The agent runs project checks in its own shell, where the project's toolchain is installed.
+In **v0.13.1**, the general endpoint exposes **73 tools** with host command execution available and **71** in agent-run mode, as in v0.12.1: a landing runs in one background command, a landing on a task that is not planned needs `add`, and `handoff_write` answers a short acknowledgement. Its fix round refuses a landing on a milestone the ledger lacks at the join, refuses a decision id another group holds at every door, and keeps the queue moving when the service's other housekeeping fails. Role-specific endpoints expose smaller sets. The default Docker image uses `TALLY_COMMANDS=agent`, omitting `evidence_run` and `land_run`. The agent runs project checks in its own shell, where the project's toolchain is installed.
 
 ### A builder session
 
