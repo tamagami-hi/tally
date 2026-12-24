@@ -151,6 +151,7 @@ export interface LiveTicket {
   agent: string;
   state: "queued" | "turn";
   since: string;
+  running?: string;
 }
 
 export interface LiveState {

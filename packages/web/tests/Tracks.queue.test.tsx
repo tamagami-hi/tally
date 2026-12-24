@@ -31,3 +31,12 @@ describe("a track that is landing", () => {
     expect(screen.queryByText(/landing/)).toBeNull();
   });
 });
+
+describe("a track at its turn that says what it runs", () => {
+  test("shows the commit, the check and the minutes in its chip", () => {
+    render(<Tracks status={snapshot.status} state={queue([{ ticket: "t1", track: "alpha", agent: "claude", state: "turn", since: "2026-11-12T10:00:00Z", running: "commit 2 of 5, check api, 6 min" }])} />);
+
+    const track = screen.getByText("track/alpha").closest("li") as HTMLElement;
+    expect(within(track).getByText("landing: commit 2 of 5, check api, 6 min")).toBeInTheDocument();
+  });
+});

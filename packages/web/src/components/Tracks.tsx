@@ -30,7 +30,8 @@ function Track({ track, state, paint }: { track: TrackRow; state: LiveState | un
   const locks = state?.locks.filter((l) => l.track === track.track) ?? [];
   const queue = state?.queue ?? [];
   const place = queue.findIndex((ticket) => ticket.track === track.track);
-  const landing = place === -1 ? null : queue[place]?.state === "turn" ? <span className="chip chip-active">landing: checks running</span> : <span className="chip chip-line">in the landing queue, {place} ahead</span>;
+  const turn = queue[place];
+  const landing = place === -1 ? null : turn?.state === "turn" ? <span className="chip chip-active">landing: {turn.running ?? "checks running"}</span> : <span className="chip chip-line">in the landing queue, {place} ahead</span>;
   const condition = track.dirty === 0 ? <span className="chip chip-done">clean</span> : <span className="chip chip-active">{track.dirty} uncommitted</span>;
   return (
     <li className={`track ${track.isMain ? "main" : ""}`} style={paint}>
