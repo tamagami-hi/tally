@@ -99,4 +99,15 @@ describe("the ranking", () => {
 
     expect(ranking.tools).toEqual([expect.objectContaining({ name: "old_tool", listed: false, chars: 0, calls: 3 })]);
   });
+
+  test("keeps the three lock tools' past calls, ranked and marked as not listed, and never among the tools never called", () => {
+    const at = "2026-11-20T09:00:00.000Z";
+    const count = (calls: number) => ({ calls, refused: 0, cut: 0, invalid: 0, first: at, last: at, days: 1, lastDay: "2026-11-20", by: { track: calls }, via: {}, repos: { alpha: calls } });
+    const tools = { lock_acquire: count(399), lock_release: count(20), lock_list: count(2) };
+
+    const ranking = usageRanking({ schema: 1, since: at, versions: [], tools }, listedEntries("service"));
+
+    expect(ranking.tools.map((tool) => [tool.name, tool.listed, tool.calls])).toEqual([["lock_acquire", false, 399], ["lock_release", false, 20], ["lock_list", false, 2]]);
+    expect(ranking.never.tools.filter((name) => name.startsWith("lock_"))).toEqual([]);
+  });
 });

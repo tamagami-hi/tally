@@ -35,14 +35,14 @@ describe("context packs", () => {
       "Tracks: data (.temp/worktrees/data, track/data); engine (.temp/worktrees/engine, track/engine).",
       "Milestones: B2 1/4.",
       "Open questions: none; next row unknown.",
-      "Sessions: none. Locks held: none.",
+      "Sessions: none.",
       "",
       "## RULES.md\n\n# Rules\n\n1. Keep it simple.\n",
       "",
       "## CLAUDE.md\n\n# Standing\n\nRead the rules.\n",
     ].join("\n"));
-    expect(Object.keys(pack.parts)).toEqual(["name", "mainBranch", "tracks", "stages", "locks", "milestones", "openQuestions", "nextQuestionRow", "sessions", "claims", "heldLocks", "rules", "claude"]);
-    expect(pack.parts).toMatchObject({ rules: "# Rules\n\n1. Keep it simple.\n", claude: "# Standing\n\nRead the rules.\n", openQuestions: [], nextQuestionRow: null, sessions: [], claims: [], heldLocks: [] });
+    expect(Object.keys(pack.parts)).toEqual(["name", "mainBranch", "tracks", "stages", "milestones", "openQuestions", "nextQuestionRow", "sessions", "claims", "rules", "claude"]);
+    expect(pack.parts).toMatchObject({ rules: "# Rules\n\n1. Keep it simple.\n", claude: "# Standing\n\nRead the rules.\n", openQuestions: [], nextQuestionRow: null, sessions: [], claims: [] });
   });
 
   test("the project and milestone packs name the same owners as the board", async () => {

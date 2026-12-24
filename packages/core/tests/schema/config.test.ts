@@ -17,7 +17,11 @@ describe("the config schema", () => {
     expect(config.mainBranch).toBe("main");
     expect(config.records).toEqual({ dir: "docs/records", commitPrefix: "records:", commit: true });
     expect(config.commands.env).toEqual({});
-    expect(config.locks).toEqual(["landing"]);
+  });
+
+  test("reads a locks key that is there, no longer used, and gives none where the config has none, so whether it was there is known", () => {
+    expect(configSchema.parse(minimal).locks).toBeUndefined();
+    expect(configSchema.parse({ ...minimal, locks: ["landing", "gpu"] }).locks).toEqual(["landing", "gpu"]);
   });
 
   test("leaves the landing out unless the config names it, and keeps what it names", () => {

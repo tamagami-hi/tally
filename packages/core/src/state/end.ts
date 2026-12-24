@@ -4,14 +4,12 @@ import { recordsWaiting } from "../records/waiting.ts";
 import type { Repo } from "../store/records.ts";
 import { releaseClaimsOf } from "./claims.ts";
 import { CLOSED, keepEnded, type EndWhy } from "./ended.ts";
-import { releaseLocksOf } from "./locks.ts";
 import { stampRest } from "./rest.ts";
 import { closeSession, listSessions, type Session } from "./sessions.ts";
 
 export interface Ended {
   session: Session;
   releasedClaims: Awaited<ReturnType<typeof releaseClaimsOf>>;
-  releasedLocks: Awaited<ReturnType<typeof releaseLocksOf>>;
   recordsCommit: string | null;
   records: string;
   problem?: string;
@@ -44,9 +42,8 @@ export async function endSession(repo: Repo, sessionId: string, now = new Date()
   if (quitting !== undefined) await stampRest(repo, quitting.track, now);
   const releasedClaims = await releaseClaimsOf(repo, sessionId);
   const session = await closeSession(repo, sessionId);
-  const releasedLocks = await releaseLocksOf(repo, sessionId);
   const keeping = await kept(repo, session, why, now);
   const othersOpen = (await listSessions(repo)).length > 0;
   const recordsCommit = recordsMode(repo.config) === "rest" && !othersOpen ? await flushWhenFree(repo) : null;
-  return { session, releasedClaims, releasedLocks, recordsCommit, records: await recordsSaid(repo, recordsCommit, othersOpen), ...keeping };
+  return { session, releasedClaims, recordsCommit, records: await recordsSaid(repo, recordsCommit, othersOpen), ...keeping };
 }

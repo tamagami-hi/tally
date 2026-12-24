@@ -8,7 +8,6 @@ export interface RepoSummary {
   project: string;
   isDefault: boolean;
   sessions: number;
-  locks: number;
   questions: number;
   problems: number;
   overall: number;
@@ -98,12 +97,12 @@ export class Hub {
   }
 
   private async summary(name: string, root: string, isDefault: boolean): Promise<RepoSummary> {
-    const empty = { name, root, project: "", isDefault, sessions: 0, locks: 0, questions: 0, problems: 0, overall: 0 };
+    const empty = { name, root, project: "", isDefault, sessions: 0, questions: 0, problems: 0, overall: 0 };
     try {
       const { repo, watcher } = await this.get(name);
       const { status, state } = await watcher.current();
       const problem = this.repos.problem(name) ?? watcher.lastFailure;
-      return { ...empty, project: repo.config.name, sessions: state.sessions.length, locks: state.locks.length, questions: status.questions.length, problems: status.problems.length, overall: status.overall, ...(problem === undefined ? {} : { problem }) };
+      return { ...empty, project: repo.config.name, sessions: state.sessions.length, questions: status.questions.length, problems: status.problems.length, overall: status.overall, ...(problem === undefined ? {} : { problem }) };
     } catch (error: unknown) {
       return { ...empty, problem: messageOf(error) };
     }

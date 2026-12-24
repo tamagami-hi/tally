@@ -30,7 +30,7 @@ describe("the project pack of a repository that keeps its context as records", (
       "Tracks: data (.temp/worktrees/data, track/data); engine (.temp/worktrees/engine, track/engine).",
       "Milestones: B2 1/4.",
       "Open questions: none; next row 1.",
-      "Sessions: none. Locks held: none.",
+      "Sessions: none.",
       "",
       "## Project",
       "",
@@ -54,7 +54,7 @@ describe("the project pack of a repository that keeps its context as records", (
       "",
       "Pushing is the operator's.",
     ].join("\n"));
-    expect(Object.keys(pack.parts)).toEqual(["name", "mainBranch", "tracks", "stages", "locks", "milestones", "openQuestions", "nextQuestionRow", "sessions", "claims", "heldLocks", "project", "rules"]);
+    expect(Object.keys(pack.parts)).toEqual(["name", "mainBranch", "tracks", "stages", "milestones", "openQuestions", "nextQuestionRow", "sessions", "claims", "project", "rules"]);
     expect(pack.parts["project"]).toMatchObject({ purpose: "Replay market data.", stack: ["rust", "typescript"] });
     expect(pack.parts["rules"]).toMatchObject([{ id: "rule-1", title: "Never push main" }]);
   });

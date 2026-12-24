@@ -106,7 +106,7 @@ export const configSchema = z.object({
       commitAt: z.literal("phase").optional(),
     })
     .default({ dir: "docs/records", commitPrefix: "records:", commit: true }),
-  locks: z.array(z.string().min(1)).default(["landing"]),
+  locks: z.array(z.string().min(1)).optional(),
   sessions: z.object({ idleMinutes: z.number().positive(), operatorIdleMinutes: z.number().positive().optional() }).optional(),
   worktrees: z.object({ idleMinutes: z.number().positive().optional(), keep: z.boolean().optional() }).optional(),
   context: z.literal(CONTEXT_AS_RECORDS).optional(),
@@ -121,6 +121,10 @@ export type Config = z.infer<typeof configSchema>;
 export const keepsContextAsRecords = (config: Pick<Config, "context">): boolean => config.context === CONTEXT_AS_RECORDS;
 
 export const buildersLand = (config: Pick<Config, "roles">): boolean => config.roles?.builder?.lands !== false;
+
+export const UNUSED_LOCKS = "its config's locks key is read and no longer used: the named locks left with 0.15.0; commands.lines names a build line";
+
+export const unusedKeysNote = (config: Pick<Config, "locks">): string | undefined => (config.locks === undefined ? undefined : UNUSED_LOCKS);
 export type Track = z.infer<typeof trackSchema>;
 export type Check = z.infer<typeof checkSchema>;
 export type Landing = z.infer<typeof landingSchema>;

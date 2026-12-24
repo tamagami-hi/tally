@@ -1,7 +1,6 @@
-import type { ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
-  Records, MOST_LOCK_WAIT_SECONDS, acquireLockWaiting, KINDS_AND_WORDS, isOfKind, storedKind, findMilestone, latestHistory, listEvidence, listLocks, listManual, manualResults, readHandoff, recordEvidence, recordManual, releaseLock, writeHandoff, type Handoff, type ManualCheck,
+  Records, KINDS_AND_WORDS, isOfKind, storedKind, findMilestone, latestHistory, listEvidence, listManual, manualResults, readHandoff, recordEvidence, recordManual, writeHandoff, type Handoff, type ManualCheck,
 } from "@tally/core";
 import { FIELDS, LIMIT, lastStarted, pick, startedSince } from "../filters.ts";
 import { defined } from "../defined.ts";
@@ -32,8 +31,6 @@ const MANUAL = "manual";
 const EVIDENCE_MANUAL = "A check a person made that no command can show, in 1 to 30 steps. Each attachment is a file under the repository's .temp/, at most 200 MB, kept in place by path, hash and size.";
 
 const manualInput = { sessionId: z.string(), milestone: z.string(), task: z.string(), who: z.string().min(1), result: z.enum(manualResults), steps: z.array(z.string()), device: z.string().optional(), build: z.string().optional(), note: z.string().optional(), attachments: z.array(z.string()).optional() };
-
-const signalOf = (extra: unknown): AbortSignal | undefined => (extra as Partial<ServerContext> | undefined)?.mcpReq?.signal;
 
 const atSince = (checks: ManualCheck[], since: string | undefined): ManualCheck[] => (since === undefined ? checks : checks.filter((check) => check.at >= since));
 
@@ -78,20 +75,5 @@ export function registerRecordTools(server: ToolHost, source: RepoSource): void 
       const handoff = await readHandoff(repo, track);
       return ok(history === undefined ? handoff : latestHistory(handoff, history));
     }),
-  );
-  server.registerTool(
-    "lock_acquire",
-    { description: "Hold one of the config's named locks (for example the evidence host) with a note; it dies with the session. Held by another session: give `wait` to wait for it in place of asking again; the refusal at the end names the holder.", inputSchema: { sessionId: z.string(), name: z.string(), note: z.string(), wait: z.number().int().min(0).max(MOST_LOCK_WAIT_SECONDS).optional() } },
-    ({ sessionId, name, note, wait }, extra: unknown) => inSession(source, sessionId, async (repo, session) => ok(await acquireLockWaiting(repo, session, name, note, { seconds: wait ?? 0, signal: signalOf(extra) }))),
-  );
-  server.registerTool(
-    "lock_release",
-    { description: "Release a lock this session holds.", inputSchema: { sessionId: z.string(), name: z.string() } },
-    ({ sessionId, name }) => inSession(source, sessionId, async (repo, session) => ok(await releaseLock(repo, session, name))),
-  );
-  server.registerTool(
-    "lock_list",
-    { description: "Every held lock: name, holder, note, since.", inputSchema: { ...WHERE } },
-    ({ sessionId, repo: name }) => reading(source, { sessionId, repo: name }, async (repo) => ok({ locks: await listLocks(repo) })),
   );
 }

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { Records } from "../../src/store/records.ts";
 import { claimTask, listClaims, releaseClaim, releaseClaimsOf } from "../../src/state/claims.ts";
-import { acquireLock, listLocks, releaseLock, releaseLocksOf } from "../../src/state/locks.ts";
 import { assertMayWrite, closeSession, getSession, listSessions, openSession } from "../../src/state/sessions.ts";
 import { sh } from "../support/repo.ts";
 import { makeTracked } from "../support/tracked.ts";
@@ -60,24 +59,5 @@ describe("claims", () => {
     await releaseClaim(repo, data, "B2", "4 manifest");
     expect(await releaseClaimsOf(repo, engine.id)).toHaveLength(1);
     expect(await listClaims(repo)).toEqual([]);
-  });
-});
-
-describe("named locks", () => {
-  test("are known by the config, held by one session, released by the holder or with the session", async () => {
-    const { repo, trees } = await makeTracked();
-    const data = await openSession(repo, { worktree: trees["data"]!, track: "data", agent: "a" });
-    const engine = await openSession(repo, { worktree: trees["engine"]!, track: "engine", agent: "b" });
-    await expect(acquireLock(repo, data, "evidence-host", "x")).rejects.toThrow("no lock 'evidence-host'; known: landing, evidence");
-    const lock = await acquireLock(repo, data, "evidence", "B2 measurements");
-    expect(lock).toMatchObject({ name: "evidence", agent: "a", note: "B2 measurements" });
-    await expect(acquireLock(repo, engine, "evidence", "y")).rejects.toThrow(/'evidence' is held by a \(session .*: B2 measurements$/);
-    await expect(releaseLock(repo, engine, "evidence")).rejects.toThrow(/not this one/);
-    await acquireLock(repo, engine, "landing", "landing T9");
-    expect((await listLocks(repo)).map((l) => l.name).sort()).toEqual(["evidence", "landing"]);
-    await releaseLock(repo, data, "evidence");
-    expect(await releaseLocksOf(repo, engine.id)).toHaveLength(1);
-    expect(await listLocks(repo)).toEqual([]);
-    await expect(releaseLock(repo, data, "evidence")).rejects.toThrow("'evidence' is not held");
   });
 });

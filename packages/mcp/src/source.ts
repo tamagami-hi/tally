@@ -1,6 +1,6 @@
 import type { CallToolResult } from "./respond.ts";
 import { z } from "zod";
-import { CloseUnfinished, LiveRepo, TallyError, cycleView, finishPendingClose, getSession, gitOut, listSessions, realFolder, stateDirOf, type Repo, type Repos, type Session } from "@tally/core";
+import { CloseUnfinished, LiveRepo, TallyError, cycleView, finishPendingClose, getSession, gitOut, listSessions, realFolder, stateDirOf, unusedKeysNote, type Repo, type Repos, type Session } from "@tally/core";
 import { isWriting } from "./calling.ts";
 import { SHARED_TEXT } from "./params.ts";
 import { attempt, jsonText } from "./respond.ts";
@@ -23,6 +23,7 @@ export interface ListedRepo {
   sessions: number;
   isDefault: boolean;
   problem?: string;
+  note?: string;
 }
 
 export interface RepoSource {
@@ -55,7 +56,7 @@ export function oneRepo(first: Repo): RepoSource {
     listed: async () => {
       const repo = await live.current();
       const problem = live.problem;
-      return [{ name: repo.name, root: repo.root, project: repo.config.name, sessions: (await listSessions(repo)).length, isDefault: true, ...(problem === undefined ? {} : { problem }) }];
+      return [{ name: repo.name, root: repo.root, project: repo.config.name, sessions: (await listSessions(repo)).length, isDefault: true, ...(problem === undefined ? {} : { problem }), ...noteOf(repo) }];
     },
   };
 }
@@ -68,11 +69,16 @@ async function sessionsOf(repos: Repos, name: string): Promise<number> {
   }
 }
 
-async function projectOf(repos: Repos, name: string): Promise<string> {
+const noteOf = (repo: Repo | undefined): { note?: string } => {
+  const note = repo === undefined ? undefined : unusedKeysNote(repo.config);
+  return note === undefined ? {} : { note };
+};
+
+async function opened(repos: Repos, name: string): Promise<Repo | undefined> {
   try {
-    return (await repos.get(name)).config.name;
+    return await repos.get(name);
   } catch {
-    return "";
+    return undefined;
   }
 }
 
@@ -96,9 +102,9 @@ export function manyRepos(repos: Repos): RepoSource {
       const chosen = await repos.defaultName();
       const rows: ListedRepo[] = [];
       for (const entry of await repos.entries()) {
-        const project = await projectOf(repos, entry.name);
+        const repo = await opened(repos, entry.name);
         const problem = repos.problem(entry.name);
-        rows.push({ name: entry.name, root: entry.root, project, sessions: await sessionsOf(repos, entry.name), isDefault: entry.name === chosen, ...(problem === undefined ? {} : { problem }) });
+        rows.push({ name: entry.name, root: entry.root, project: repo?.config.name ?? "", sessions: await sessionsOf(repos, entry.name), isDefault: entry.name === chosen, ...(problem === undefined ? {} : { problem }), ...noteOf(repo) });
       }
       return rows;
     },

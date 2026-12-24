@@ -13,10 +13,9 @@ const track = (name: string, seconds = 0, isMain = false): TrackRow => ({
   branch: isMain ? name : `track/${name}`, track: name, path: ".", head: "abc1234", subject: "s", ct: ct(seconds), when: "now", ahead: 0, behind: 0, dirty: 0, files: [], isMain,
 });
 const MAIN = track("main", 0, true);
-const nobody: LiveState = { sessions: [], claims: [], locks: [] };
+const nobody: LiveState = { sessions: [], claims: [] };
 const session = (name: string, seconds: number): LiveState["sessions"][number] => ({ id: name, track: name, agent: "a", openedAt: iso(seconds) });
 const claim = (name: string, seconds: number): LiveState["claims"][number] => ({ milestone: "B1", task: "t", track: name, agent: "a", since: iso(seconds) });
-const lock = (name: string, seconds: number): LiveState["locks"][number] => ({ name: "a-lock", agent: "a", track: name, note: "", since: iso(seconds) });
 const run = (name: string, seconds: number): EvidenceRecord => ({ id: name, task: "t", track: name, agent: "a", kind: "green", command: ["x"], cwd: ".", started: iso(seconds), seconds: 1, exit: 0 });
 const evidence = (...records: EvidenceRecord[]): EvidenceIndex => ({ milestones: [{ milestone: "B1", records }] });
 const order = (rows: TrackRow[]): string[] => rows.map((row) => row.track);
@@ -113,9 +112,9 @@ describe("sorting the branch cards by activity", () => {
     expect(order(rankBranches([MAIN, track("alpha"), track("beta"), track("gamma", 15)], state, undefined))).toEqual(["main", "beta", "alpha", "gamma"]);
   });
 
-  test("a recorded run or a lock counts as an event on an idle branch, but neither makes it live", () => {
-    const state: LiveState = { ...nobody, sessions: [session("zeta", -100)], locks: [lock("alpha", 30)] };
-    const runs = evidence(run("beta", 40));
+  test("a recorded run counts as an event on an idle branch, but does not make it live", () => {
+    const state: LiveState = { ...nobody, sessions: [session("zeta", -100)] };
+    const runs = evidence(run("beta", 40), run("alpha", 30));
 
     const rows = rankBranches([MAIN, track("alpha"), track("beta"), track("gamma", 20), track("zeta", -100)], state, runs);
 
@@ -130,9 +129,9 @@ describe("sorting the branch cards by activity", () => {
   });
 
   test("a time it cannot read counts for nothing", () => {
-    const state: LiveState = { ...nobody, locks: [{ ...lock("alpha", 0), since: "not a time" }] };
+    const runs = evidence({ ...run("alpha", 0), started: "not a time" });
 
-    expect(order(rankBranches([MAIN, track("alpha", 1), track("beta", 2)], state, undefined))).toEqual(["main", "beta", "alpha"]);
+    expect(order(rankBranches([MAIN, track("alpha", 1), track("beta", 2)], nobody, runs))).toEqual(["main", "beta", "alpha"]);
   });
 
   test("works before the live state and the evidence have arrived, and leaves its input alone", () => {

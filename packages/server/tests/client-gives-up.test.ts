@@ -5,8 +5,6 @@ import { BARE_HEADERS } from "./support/wire.ts";
 import { REVISIONS, type Revision } from "./support/revisions.ts";
 import { addRepo } from "../../core/src/repos/list.ts";
 import { Repos } from "../../core/src/repos/repos.ts";
-import { listLocks, releaseLock } from "../../core/src/state/locks.ts";
-import { getSession } from "../../core/src/state/sessions.ts";
 import { tmpDir } from "../../core/tests/support/tmp.ts";
 import { commitOn } from "../../core/tests/support/landing.ts";
 import { makeTracked } from "../../core/tests/support/tracked.ts";
@@ -39,36 +37,15 @@ async function serving(revision: Revision) {
   return { tracked, call, open, repo: await new Repos(home).get("alpha") };
 }
 
-describe.each(REVISIONS)("a waited lock_acquire whose client gives up, on %s", (revision) => {
-  test("ends its wait: the lock its holder releases afterwards is held by nobody", async () => {
-    const { tracked, call, open, repo } = await serving(revision);
-    const holder = await open(tracked.trees["data"]!, "a");
-    const waiter = await open(tracked.trees["engine"]!, "b");
-    await call("lock_acquire", { sessionId: holder, name: "evidence", note: "B2" });
-    const said: string[] = [];
-    vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
-      said.push(String(chunk));
-      return true;
-    });
-
-    const giving = call("lock_acquire", { sessionId: waiter, name: "evidence", note: "T9", wait: 30 }, AbortSignal.timeout(GIVES_UP_MS)).catch((error: unknown) => error);
-    await delay(GIVES_UP_MS + 200);
-    await releaseLock(repo, await getSession(repo, holder), "evidence");
-    await giving;
-    await delay(AFTER_MS);
-
-    expect(await listLocks(repo)).toEqual([]);
-    expect(said).toEqual([]);
-  });
-
+describe.each(REVISIONS)("a call whose client gives up, on %s", (revision) => {
   test("a call its client does not give up on is answered as before", async () => {
     const { tracked, call, open } = await serving(revision);
     const holder = await open(tracked.trees["data"]!, "a");
 
-    const answer = await call("lock_acquire", { sessionId: holder, name: "evidence", note: "B2" });
+    const answer = await call("task_claim", { sessionId: holder, milestone: "B2", task: "4 manifest" });
 
     expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain("B2");
+    expect(await answer.text()).toContain("4 manifest");
   });
 
   test("a land_wait its client gives up on leaves the queue as it was", async () => {

@@ -1,5 +1,5 @@
 export { TallyError, messageOf } from "./errors.ts";
-export { CONTEXT_AS_RECORDS, MOST_TOTALS, MOST_TOTALS_PATTERN, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, totalsSchema, trackSchema } from "./schema/config.ts";
+export { CONTEXT_AS_RECORDS, MOST_TOTALS, MOST_TOTALS_PATTERN, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, totalsSchema, trackSchema, unusedKeysNote } from "./schema/config.ts";
 export type { Check, Config, OwnTotals, Stage, Track } from "./schema/config.ts";
 export { LANDING_KIND, MOST_LINES, MOST_PLACES, lineNamed, lineOfKind, lineSchema } from "./schema/lines.ts";
 export type { Line } from "./schema/lines.ts";
@@ -156,9 +156,6 @@ export type { IdleResult } from "./tracks/idle.ts";
 export { closedMessage, closedTrackAt } from "./tracks/closed.ts";
 export { claimTask, listClaims, releaseClaim, releaseClaimsOf, releaseLanded } from "./state/claims.ts";
 export type { Claim } from "./state/claims.ts";
-export { LockHeld, MOST_LOCK_WAIT_SECONDS, acquireLock, acquireLockWaiting, listLocks, releaseLock, releaseLocksOf } from "./state/locks.ts";
-export type { LockWait } from "./state/locks.ts";
-export type { HeldLock } from "./state/locks.ts";
 export { MAX_HANDOFF_LINES, latestHistory, readHandoff, safeName, writeHandoff } from "./records/handoffs.ts";
 export type { Handoff, HandoffInput, HandoffNote } from "./records/handoffs.ts";
 export { KINDS_AND_WORDS, MOST_SCOPE, RUN_WORDS, isOfKind, storedKind } from "./records/evidence.ts";

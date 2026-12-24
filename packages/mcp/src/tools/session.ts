@@ -72,7 +72,7 @@ export function registerSessionTools(server: ToolHost, source: RepoSource, place
   );
   server.registerTool(
     "session_close",
-    { description: "Close a session: its claims and locks are released. In batch mode the last session to close commits every record waiting on disk as one commit (`recordsCommit`, else null). `records` says in a sentence what happened to the records under this repository's records mode.", inputSchema: { sessionId: z.string() } },
+    { description: "Close a session: its claims are released. In batch mode the last session to close commits every record waiting on disk as one commit (`recordsCommit`, else null). `records` says in a sentence what happened to the records under this repository's records mode.", inputSchema: { sessionId: z.string() } },
     ({ sessionId }) => inSession(source, sessionId, async (repo) => ok(await endSession(repo, sessionId))),
   );
   server.registerTool(
@@ -82,7 +82,7 @@ export function registerSessionTools(server: ToolHost, source: RepoSource, place
   );
   server.registerTool(
     "repo_list",
-    { description: "The repositories this server tracks: each one's name, its folder, its project name, how many sessions are open in it, and which is the default for a call that names none. `server` names the version and its newest tools: if one is missing from your list, reconnect.", inputSchema: {} },
+    { description: "The repositories this server tracks: each one's name, its folder, its project name, how many sessions are open in it, which is the default for a call that names none, and a `note` when its config holds a key no longer used. `server` names the version and its newest tools: if one is missing from your list, reconnect.", inputSchema: {} },
     () => attempt(async () => ok({ repos: await source.listed(), server: serverInfo(place), roles: rolesOf(source.prefix) })),
   );
 }

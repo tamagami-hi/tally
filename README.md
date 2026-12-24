@@ -101,7 +101,7 @@ Open [localhost:47560](http://127.0.0.1:47560/) and stop the server with Ctrl+C.
 | Question | Where the answer comes from |
 | --- | --- |
 | Did the change land? | The [ledger](packages/core/src/ledger/) associates a task with commits on the main branch. A claim or passing test alone does not complete it. |
-| Who is working on it? | A [session](packages/core/src/state/) binds a repository, worktree and track. Claims and named locks expire with that session. |
+| Who is working on it? | A [session](packages/core/src/state/) binds a repository, worktree and track. Claims expire with that session; a place in a build line lasts as long as its command. |
 | Why was it built this way? | Tasks can cite decisions, questions and context records. The `covering` tool finds records relevant to a task or changed paths. |
 | What was checked? | [Evidence records](packages/core/src/records/) describe individual runs and retain log hashes. The board can show whether a log still matches its record. |
 | What shipped together? | [Release records](packages/core/src/releases/) group tasks by release. A release mark records history without deploying anything. |
@@ -109,7 +109,7 @@ Open [localhost:47560](http://127.0.0.1:47560/) and stop the server with Ctrl+C.
 
 Long-lived records live under `docs/records/` in the **tracked project**. Tally writes them through its CLI, service or MCP tools. With automatic records commits enabled, those changes appear under the `records:` prefix. A repository that commits its records at the end of each phase can save them early with `records_commit`, for example before a push in the middle of a phase. The ledger skips its own bookkeeping when checking coverage.
 
-Short-lived session state stays outside Git. Closing a session releases its claims and locks while the next agent can still read the handoff, decisions and recorded checks. See the [record and session rules](RULES.md).
+Short-lived session state stays outside Git. Closing a session releases its claims while the next agent can still read the handoff, decisions and recorded checks. See the [record and session rules](RULES.md).
 
 ## Inside the landing queue
 
@@ -142,7 +142,7 @@ flowchart TD
     MCP --> Core
     Core --> Git[Branches and worktrees]
     Core --> Records[Versioned JSON records]
-    Core --> State[Session state and locks]
+    Core --> State[Session state]
 ```
 
 The five npm workspaces separate workflow rules from the interfaces that expose them.
@@ -219,7 +219,7 @@ In **v0.14.3**, the general endpoint exposes **73 tools** with host command exec
 | Integrate | `land_start`, then its `run` in the background | Ticket, the waiting script's output and its exit code (`land_wait` is the polling way) |
 | Hand off | `handoff_write` → `session_close` | Outstanding work, open questions and the last verified result |
 
-A repository can set `roles.builder.lands` to false. In that case the builder leaves a handoff for the coordinator. A reviewer uses `review_record` to preserve findings. Named locks coordinate access to a shared resource, while notes and the session inbox let tracks flag dependencies without sharing a checkout.
+A repository can set `roles.builder.lands` to false. In that case the builder leaves a handoff for the coordinator. A reviewer uses `review_record` to preserve findings. A build line (`commands.lines`) makes heavy commands take turns for a shared resource, while notes and the session inbox let tracks flag dependencies without sharing a checkout.
 
 ## Run one service for several repositories
 

@@ -3,7 +3,6 @@ import { describe, expect, test } from "vitest";
 import { handoffSchema } from "../../src/records/handoffs.ts";
 import { claimTask, listClaims } from "../../src/state/claims.ts";
 import { expireSessions } from "../../src/state/expire.ts";
-import { acquireLock, listLocks } from "../../src/state/locks.ts";
 import { getSession, listSessions, openSession } from "../../src/state/sessions.ts";
 import { writeJsonAtomic } from "../../src/store/json.ts";
 import { Records } from "../../src/store/records.ts";
@@ -33,12 +32,11 @@ describe("sessions that go quiet", () => {
     expect(second.map((session) => session.id)).toEqual([q.session.id]);
   });
 
-  test("a session not seen for four hours is closed with its claim and its lock, and the others stay", async () => {
+  test("a session not seen for four hours is closed with its claim, and the others stay", async () => {
     const { repo, trees } = await makeTracked();
     const quiet = await openSession(repo, { worktree: trees["data"] ?? "", agent: "claude" }, T0);
     const busy = await openSession(repo, { worktree: trees["engine"] ?? "", agent: "kiro" }, T0);
     await claimTask(repo, quiet, await new Records(repo).readLedger(), "B2", "4 manifest", T0);
-    await acquireLock(repo, quiet, "evidence", "measuring", T0);
     await getSession(repo, busy.id, after(3 * HOUR));
 
     const closed = await expireSessions(repo, after(4 * HOUR + MINUTE));
@@ -46,7 +44,6 @@ describe("sessions that go quiet", () => {
     expect(closed.map((session) => session.id)).toEqual([quiet.id]);
     expect((await listSessions(repo)).map((session) => session.id)).toEqual([busy.id]);
     expect(await listClaims(repo)).toEqual([]);
-    expect(await listLocks(repo)).toEqual([]);
   });
 
   test("a session seen exactly four hours ago is not yet quiet", async () => {

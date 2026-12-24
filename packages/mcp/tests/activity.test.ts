@@ -56,7 +56,6 @@ describe("the activity log through the tools", () => {
 
     await call("task_plan", { sessionId: data, milestone: "B2", tasks: ["6 more"] });
     await call("task_claim", { sessionId: data, milestone: "B2", task: "4 manifest" });
-    await call("lock_acquire", { sessionId: data, name: "evidence", note: "a run" });
     await call("context_put", { sessionId: data, kind: "finding", title: "the lock is a folder", text: "it holds no file" });
     await call("context_retire", { sessionId: data, id: "finding-1", why: "gone" });
     await call("handoff_write", { sessionId: data, lines: ["a note"] });
@@ -69,7 +68,7 @@ describe("the activity log through the tools", () => {
 
     const events = await logged(call);
     expect(refused.isError).toBe(true);
-    expect(events.map((event) => [event.verb, event.target])).toEqual([["session_open", undefined], ["task_plan", "B2"], ["task_claim", "B2 / 4 manifest"], ["lock_acquire", "evidence"], ["context_put", "finding"], ["context_retire", "finding-1"], ["handoff_write", undefined], ["task_wait", "B2 / 5 transcoder"]]);
+    expect(events.map((event) => [event.verb, event.target])).toEqual([["session_open", undefined], ["task_plan", "B2"], ["task_claim", "B2 / 4 manifest"], ["context_put", "finding"], ["context_retire", "finding-1"], ["handoff_write", undefined], ["task_wait", "B2 / 5 transcoder"]]);
     expect(events.every((event) => event.session === data && event.track === "data" && event.agent === "claude")).toBe(true);
   });
 
@@ -94,7 +93,7 @@ describe("the activity log through the tools", () => {
 
     expect(planned.isError).toBe(false);
     expect(decorated).toBe(answer);
-    expect(Object.keys(closed.structured)).toEqual(["session", "releasedClaims", "releasedLocks", "recordsCommit", "records"]);
+    expect(Object.keys(closed.structured)).toEqual(["session", "releasedClaims", "recordsCommit", "records"]);
     await expect(access(join(root, "docs/records/log"))).rejects.toThrow();
     expect(await logged(call)).toEqual([]);
   });

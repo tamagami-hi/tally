@@ -14,7 +14,7 @@ const LONG = "cargo test --workspace --all-features -- --test-threads=1 a-rather
 
 const line: LiveLine = { name: "build", places: 2, waiting: 3, held: [{ place: 1, track: "api", kind: "green", command: LONG, since: "2026-12-25T09:00:00.000Z", pid: 4242, quiet: false, ticket: "000000001-1-1" }, { place: 2, track: "web", kind: "build", command: "npm run build", since: "2026-12-25T09:05:00.000Z", quiet: true, ticket: "000000002-1-2" }] };
 
-const state = (lines?: LiveLine[]): LiveState => ({ sessions: [], claims: [], locks: [], queue: [], ...(lines === undefined ? {} : { lines }) });
+const state = (lines?: LiveLine[]): LiveState => ({ sessions: [], claims: [], queue: [], ...(lines === undefined ? {} : { lines }) });
 
 describe("the build lines on the board", () => {
   test("say who holds each place, the command whole, whether its beat went quiet, and how many wait", () => {

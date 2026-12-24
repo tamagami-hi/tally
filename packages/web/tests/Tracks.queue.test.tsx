@@ -10,7 +10,7 @@ import { snapshot } from "./fixture.ts";
 
 afterEach(cleanup);
 
-const queue = (entries: LiveTicket[]): LiveState => ({ sessions: [], claims: [], locks: [], queue: entries });
+const queue = (entries: LiveTicket[]): LiveState => ({ sessions: [], claims: [], queue: entries });
 
 describe("a track that is landing", () => {
   test("says its checks are running while it has its turn", () => {

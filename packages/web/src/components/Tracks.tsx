@@ -28,7 +28,6 @@ function Changes({ track }: { track: TrackRow }) {
 
 function Track({ track, state, paint }: { track: TrackRow; state: LiveState | undefined; paint: CSSProperties }) {
   const sessions = state?.sessions.filter((s) => s.track === track.track) ?? [];
-  const locks = state?.locks.filter((l) => l.track === track.track) ?? [];
   const queue = state?.queue ?? [];
   const place = queue.findIndex((ticket) => ticket.track === track.track);
   const turn = queue[place];
@@ -42,11 +41,10 @@ function Track({ track, state, paint }: { track: TrackRow; state: LiveState | un
       </div>
       <div className="path">{track.isMain ? "the operator's checkout" : track.path}</div>
       {track.on === undefined ? null : <div className="stands-on">stands on <b>{track.on}</b></div>}
-      {sessions.length + locks.length > 0 || landing !== null ? (
+      {sessions.length > 0 || landing !== null ? (
         <div className="chips">
           {landing}
           {sessions.map((s) => <span key={s.id} className="chip chip-accent">{s.agent} working</span>)}
-          {locks.map((l) => <span key={l.name} className="chip chip-active" title={l.note}>holds {l.name}</span>)}
         </div>
       ) : null}
       <div className="commit truncate" title={track.subject}><span className="hash">{track.head}</span>{track.subject}</div>

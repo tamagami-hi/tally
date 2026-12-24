@@ -12,7 +12,6 @@ import { readHandoff, type Handoff } from "../records/handoffs.ts";
 import { keepsContextAsRecords } from "../schema/config.ts";
 import type { Ledger, Milestone, Task } from "../schema/ledger.ts";
 import { listClaims, type Claim } from "../state/claims.ts";
-import { listLocks, type HeldLock } from "../state/locks.ts";
 import { isOperator, listSessions, type Session } from "../state/sessions.ts";
 import { openQuestions } from "../status/questions.ts";
 import { ownersOf } from "../status/summary.ts";
@@ -76,13 +75,12 @@ const withTaskBuilt = (milestone: string, task: Task, built: ReadonlyMap<string,
 export async function contextPack(repo: Repo, input: PackInput): Promise<Pack> {
   const ledger = await new Records(repo).readLedger();
   const claims = await listClaims(repo);
-  const locks = await listLocks(repo);
   const sessions = await listSessions(repo);
   switch (input.level) {
     case "project":
-      return project(repo, ledger, { claims, locks, sessions });
+      return project(repo, ledger, { claims, sessions });
     case "track":
-      return track(repo, ledger, packTrack(repo, input), claims, locks, sessions);
+      return track(repo, ledger, packTrack(repo, input), claims, sessions);
     case "milestone": {
       if (input.milestone === undefined) throw new TallyError("a milestone pack needs the milestone");
       const m = findMilestone(ledger, input.milestone);
@@ -108,12 +106,12 @@ async function project(repo: Repo, ledger: Ledger, live: Live): Promise<Pack> {
   return { level: "project", parts, text };
 }
 
-async function track(repo: Repo, ledger: Ledger, name: string, claims: Claim[], locks: HeldLock[], sessions: Session[]): Promise<Pack> {
+async function track(repo: Repo, ledger: Ledger, name: string, claims: Claim[], sessions: Session[]): Promise<Pack> {
   const config = repo.config.tracks.find((t) => t.name === name);
   if (config === undefined && name !== repo.config.mainBranch) throw new TallyError(`no track '${name}'; known: ${[repo.config.mainBranch, ...repo.config.tracks.map((t) => t.name)].join(", ")}`);
   const tasks = tasksOf(ledger, name);
   const handoff: Handoff = await readHandoff(repo, name);
-  const parts = { track: name, worktree: config?.worktree ?? ".", branch: config?.branch ?? repo.config.mainBranch, tasks, handoff, claims: claims.filter((c) => c.track === name), locks: locks.filter((l) => l.track === name), sessions: sessions.filter((s) => s.track === name) };
+  const parts = { track: name, worktree: config?.worktree ?? ".", branch: config?.branch ?? repo.config.mainBranch, tasks, handoff, claims: claims.filter((c) => c.track === name), sessions: sessions.filter((s) => s.track === name) };
   const text = [
     `# Track ${name}`,
     "",

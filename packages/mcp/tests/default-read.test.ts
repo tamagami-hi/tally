@@ -41,11 +41,11 @@ describe("a read that names neither a session nor a repository, with several lis
     const { client } = await listing(2);
 
     const tracks = await textParts(client, "track_list");
-    const locks = await textParts(client, "lock_list");
+    const sessions = await textParts(client, "session_list");
 
     expect(tracks).toHaveLength(1);
     expect(JSON.parse(tracks[0] ?? "")).toMatchObject({ tracks: expect.any(Array), repo: "alpha" });
-    expect(locks).toEqual([JSON.stringify({ locks: [], repo: "alpha" })]);
+    expect(sessions).toEqual([JSON.stringify({ sessions: [], repo: "alpha" })]);
   });
 
   test("adds the sentence as a last part to an answer whose text the tool wrote itself", async () => {

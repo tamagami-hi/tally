@@ -5,7 +5,6 @@ import { statePath } from "../../src/land/paths.ts";
 import { activityPath, readActivity } from "../../src/records/activity.ts";
 import { claimTask, listClaims } from "../../src/state/claims.ts";
 import { closeIdleSessions, expireSessions } from "../../src/state/expire.ts";
-import { acquireLock, listLocks } from "../../src/state/locks.ts";
 import { listSessions, openSession } from "../../src/state/sessions.ts";
 import type { Repo } from "../../src/store/records.ts";
 import { Records } from "../../src/store/records.ts";
@@ -25,12 +24,11 @@ async function quiet() {
   const repo: Repo = { ...tracked.repo, config: { ...tracked.repo.config, context: "records" } };
   const session = await openSession(repo, { worktree: tracked.trees["data"]!, agent: "claude" }, T0);
   await claimTask(repo, session, await new Records(repo).readLedger(), "B2", "4 manifest", T0);
-  await acquireLock(repo, session, "evidence", "measuring", T0);
   return { repo, session };
 }
 
 describe("an idle session whose expiry cannot be logged", () => {
-  test("is ended all the same, its claim and lock released, and the problem is said in one sentence", async () => {
+  test("is ended all the same, its claim released, and the problem is said in one sentence", async () => {
     const { repo, session } = await quiet();
     await unreadable(activityPath(repo, "2026-11-12"));
 
@@ -39,7 +37,6 @@ describe("an idle session whose expiry cannot be logged", () => {
     expect(expired.closed.map((one) => one.id)).toEqual([session.id]);
     expect(await listSessions(repo)).toEqual([]);
     expect(await listClaims(repo)).toEqual([]);
-    expect(await listLocks(repo)).toEqual([]);
     expect(expired.problems).toHaveLength(1);
     expect(expired.problems[0]).toMatch(UNLOGGED);
   });

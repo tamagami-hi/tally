@@ -47,7 +47,7 @@ describe("the tally MCP server", () => {
   test("lists its tools and refuses writes without a session", async () => {
     const { client, call } = await connected();
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(names).toEqual(["activity_get", "board_get", "buildlog_append", "checks_fingerprint", "context_get", "context_pack", "context_put", "context_retire", "covering", "cycle_close", "cycle_list", "decision_list", "decision_record", "decision_status", "deferred_list", "deferred_set", "evidence_list", "evidence_manual", "evidence_record", "evidence_run", "handoff_read", "handoff_write", "inbox_get", "land_cancel", "land_run", "land_start", "land_wait", "ledger_check", "lock_acquire", "lock_list", "lock_release", "milestone_add", "milestone_edit", "milestone_remove", "note_done", "note_list", "note_post", "note_reply", "phase_add", "phase_close", "phase_list", "project_set", "question_add", "question_answer", "question_list", "records_commit", "release_list", "release_mark", "repo_configure", "repo_list", "review_list", "review_record", "rule_tailor", "rulebook_adopt", "rulebook_get", "session_close", "session_list", "session_open", "task_claim", "task_land", "task_other", "task_plan", "task_release", "task_remove", "task_unwait", "task_wait", "track_close", "track_edit", "track_list", "track_open", "trial_end", "trial_start", "views_claude"]);
+    expect(names).toEqual(["activity_get", "board_get", "buildlog_append", "checks_fingerprint", "context_get", "context_pack", "context_put", "context_retire", "covering", "cycle_close", "cycle_list", "decision_list", "decision_record", "decision_status", "deferred_list", "deferred_set", "evidence_list", "evidence_manual", "evidence_record", "evidence_run", "handoff_read", "handoff_write", "inbox_get", "land_cancel", "land_run", "land_start", "land_wait", "ledger_check", "milestone_add", "milestone_edit", "milestone_remove", "note_done", "note_list", "note_post", "note_reply", "phase_add", "phase_close", "phase_list", "project_set", "question_add", "question_answer", "question_list", "records_commit", "release_list", "release_mark", "repo_configure", "repo_list", "review_list", "review_record", "rule_tailor", "rulebook_adopt", "rulebook_get", "session_close", "session_list", "session_open", "task_claim", "task_land", "task_other", "task_plan", "task_release", "task_remove", "task_unwait", "task_wait", "track_close", "track_edit", "track_list", "track_open", "trial_end", "trial_start", "views_claude"]);
     const refused = await call("task_claim", { sessionId: "nope", milestone: "B2", task: "4 manifest" });
     expect(refused.isError).toBe(true);
     expect(refused.text).toBe("no session nope; open one with session_open");
@@ -303,7 +303,7 @@ describe("the tally MCP server", () => {
     expect((board.structured!["rows"] as { notes: string[] }[])[0]?.notes).toEqual(["engine next: T9 store"]);
   });
 
-  test("a session opens on its worktree, claims within its track, holds a lock, and closing releases both", async () => {
+  test("a session opens on its worktree, claims within its track, and closing releases its claim", async () => {
     const { call, trees } = await connected();
     const bad = await call("session_open", { worktree: trees["data"]!, track: "engine", agent: "claude" });
     expect(bad.isError).toBe(true);
@@ -315,13 +315,12 @@ describe("the tally MCP server", () => {
     expect(claimed.structured).toMatchObject({ task: "4 manifest", agent: "claude" });
     const foreign = await call("task_claim", { sessionId, milestone: "B2", task: "T9 store" });
     expect(foreign.text).toMatch(/may not write track engine/);
-    expect((await call("lock_acquire", { sessionId, name: "evidence", note: "measuring" })).structured).toMatchObject({ name: "evidence" });
     const mine = await call("board_get", { scope: "mine", sessionId });
     expect((mine.structured!["claims"] as unknown[]).length).toBe(1);
     expect((mine.structured!["tracks"] as { track: string }[]).map((t) => t.track)).toEqual(["main", "data"]);
     const closed = await call("session_close", { sessionId });
-    expect(closed.structured).toMatchObject({ releasedClaims: [{ task: "4 manifest" }], releasedLocks: [{ name: "evidence" }] });
-    expect((await call("lock_list")).structured).toEqual({ locks: [] });
+    expect(closed.structured).toMatchObject({ releasedClaims: [{ task: "4 manifest" }] });
+    expect(Object.hasOwn(closed.structured ?? {}, "releasedLocks")).toBe(false);
   });
 
   test("the ledger verbs record and commit, and the check reads main", async () => {

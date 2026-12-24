@@ -145,14 +145,6 @@ export interface LiveClaim {
   since: string;
 }
 
-export interface LiveLock {
-  name: string;
-  agent: string;
-  track: string;
-  note: string;
-  since: string;
-}
-
 export interface LiveTicket {
   ticket: string;
   track: string;
@@ -184,7 +176,6 @@ export interface LiveLine {
 export interface LiveState {
   sessions: LiveSession[];
   claims: LiveClaim[];
-  locks: LiveLock[];
   queue?: LiveTicket[];
   lines?: LiveLine[];
 }
@@ -325,7 +316,6 @@ export interface RepoSummary {
   project: string;
   isDefault: boolean;
   sessions: number;
-  locks: number;
   questions: number;
   problems: number;
   overall: number;

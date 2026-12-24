@@ -36,7 +36,6 @@ function newestEvents(state: LiveState | undefined, evidence: EvidenceIndex | un
   const events: [string, string][] = [
     ...(state?.sessions ?? []).map((session): [string, string] => [session.track, session.openedAt]),
     ...(state?.claims ?? []).map((claim): [string, string] => [claim.track, claim.since]),
-    ...(state?.locks ?? []).map((lock): [string, string] => [lock.track, lock.since]),
     ...(evidence?.milestones ?? []).flatMap((milestone) => milestone.records.map((record): [string, string] => [record.track, record.started])),
   ];
   const newest = new Map<string, number>();

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { service } from "./support/service.ts";
 import { answerOf, bareCall, bareSurface, newerClient, refusalOf } from "./support/wire.ts";
 
-const REMOVED = ["docs_list", "docs_read", "docs_search", "buildlog_render", "checks_get", "question_edit", "checks_set", "milestone_deliver"];
+const REMOVED = ["docs_list", "docs_read", "docs_search", "buildlog_render", "checks_get", "question_edit", "checks_set", "milestone_deliver", "lock_acquire", "lock_release", "lock_list"];
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -56,6 +56,22 @@ describe("the two tools 0.12.0 removed from the list", () => {
     expect(older.result).toBeUndefined();
     expect(older.error).toEqual({ code: -32602, message: `Tool ${tool} not found` });
     expect(await refusalOf(client, tool, args)).toEqual({ isError: true, text: `Tool ${tool} not found`, code: -32602 });
+    await client.close();
+  });
+});
+
+describe("the three lock tools 0.15.0 removed from the list", () => {
+  test.each([["lock_acquire", { sessionId: "s", name: "evidence", note: "x" }], ["lock_release", { sessionId: "s", name: "evidence" }], ["lock_list", {}]])("%s is the SDK's protocol error for an unknown tool on 2025-11-25 and on 2026-07-28, at the whole list and the builder's", async (tool, args) => {
+    const { app } = await service();
+    const client = await newerClient(app, "/mcp");
+
+    const older = await answerOf(await bareCall(app, "/mcp", tool, args));
+    const builder = await answerOf(await bareCall(app, "/mcp/builder", tool, args));
+
+    expect(older.error).toEqual({ code: -32602, message: `Tool ${tool} not found` });
+    expect(builder.error).toEqual({ code: -32602, message: `Tool ${tool} not found` });
+    expect(await refusalOf(client, tool, args)).toEqual({ isError: true, text: `Tool ${tool} not found`, code: -32602 });
+    expect(await namesAt(app, "/mcp/builder")).not.toContain(tool);
     await client.close();
   });
 });

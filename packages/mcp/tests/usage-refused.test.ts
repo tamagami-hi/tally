@@ -42,17 +42,17 @@ async function counting() {
 }
 
 describe("the latest refusal in the count of calls", () => {
-  test("is the refusal as tally answered it, naming the lock and the holder's note, with no session id in it, and the ranking carries it", async () => {
-    const { usage, call, open, trees } = await counting();
+  test("is the refusal as tally answered it, naming the task and its holder, with no session id in it, and the ranking carries it", async () => {
+    const { usage, call, open, trees, root } = await counting();
     const data = await open(trees["data"]!, "a");
-    const engine = await open(trees["engine"]!, "b");
-    await call("lock_acquire", { sessionId: data, name: "evidence", note: "B2 measurements" });
+    const operator = await open(root, "b");
+    await call("task_claim", { sessionId: data, milestone: "B2", task: "4 manifest" });
 
-    await call("lock_acquire", { sessionId: engine, name: "evidence", note: "T9" });
-    const kept = usage.snapshot().tools["lock_acquire"]?.lastRefused;
-    const ranked = usageNow(usage, "service").tools.find((tool) => tool.name === "lock_acquire");
+    await call("task_claim", { sessionId: operator, milestone: "B2", task: "4 manifest" });
+    const kept = usage.snapshot().tools["task_claim"]?.lastRefused;
+    const ranked = usageNow(usage, "service").tools.find((tool) => tool.name === "task_claim");
 
-    expect(kept?.text).toMatch(/^'evidence' is held by a \(session <session>, track data\) since .*: B2 measurements$/);
+    expect(kept?.text).toMatch(/^'4 manifest' is claimed by a \(session <session>, track data\) since /);
     expect(ranked?.lastRefused).toEqual(kept);
   });
 
@@ -79,17 +79,17 @@ describe("the latest refusal in the count of calls", () => {
   });
 
   test("leaves no session id in the usage file after a refusal that named the holder's, from a call that gave the caller's", async () => {
-    const { usage, call, open, trees } = await counting();
+    const { usage, call, open, trees, root } = await counting();
     const data = await open(trees["data"]!, "a");
-    const engine = await open(trees["engine"]!, "b");
-    await call("lock_acquire", { sessionId: data, name: "evidence", note: "B2" });
+    const operator = await open(root, "b");
+    await call("task_claim", { sessionId: data, milestone: "B2", task: "4 manifest" });
 
-    await call("lock_acquire", { sessionId: engine, name: "evidence", note: "T9" });
+    await call("task_claim", { sessionId: operator, milestone: "B2", task: "4 manifest" });
     await usage.flush();
     const written = await readFile(usage.path, "utf8");
 
-    expect(written).toContain("held by a");
+    expect(written).toContain("claimed by a");
     expect(written).not.toContain(data);
-    expect(written).not.toContain(engine);
+    expect(written).not.toContain(operator);
   });
 });

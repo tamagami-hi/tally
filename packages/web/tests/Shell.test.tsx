@@ -160,7 +160,7 @@ describe("a branch's colour and rank", () => {
   });
 
   test("the cards follow the activity, main first, and keep their colours", () => {
-    const state: LiveState = { sessions: [{ id: "s", track: "beta", agent: "a", openedAt: "2026-11-05T04:00:00.000Z" }], claims: [], locks: [] };
+    const state: LiveState = { sessions: [{ id: "s", track: "beta", agent: "a", openedAt: "2026-11-05T04:00:00.000Z" }], claims: [] };
     draw({ snapshot: { ...fork, state } });
     const names = [...screen.getByLabelText("Tracks").querySelectorAll("li.track")].map((card) => card.querySelector(".branch-name")?.textContent);
 

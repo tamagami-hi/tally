@@ -7,6 +7,7 @@ import { manyRepos } from "../src/source.ts";
 import { addRepo } from "../../core/src/repos/list.ts";
 import { Repos } from "../../core/src/repos/repos.ts";
 import { Records } from "../../core/src/store/records.ts";
+import { UNUSED_LOCKS } from "../../core/src/schema/config.ts";
 import { tmpDir } from "../../core/tests/support/tmp.ts";
 import { makeTracked, type Tracked } from "../../core/tests/support/tracked.ts";
 
@@ -79,8 +80,8 @@ describe("one MCP server for every repository", () => {
     const { structured } = await call("repo_list");
 
     expect(structured["repos"]).toEqual([
-      { name: "alpha", root: alpha.root, project: "Test", sessions: 0, isDefault: true },
-      { name: "beta", root: beta.root, project: "Test", sessions: 1, isDefault: false },
+      { name: "alpha", root: alpha.root, project: "Test", sessions: 0, isDefault: true, note: UNUSED_LOCKS },
+      { name: "beta", root: beta.root, project: "Test", sessions: 1, isDefault: false, note: UNUSED_LOCKS },
     ]);
   });
 });
@@ -168,18 +169,6 @@ describe("a tool that carries a session", () => {
     const tasksOf = async (name: string): Promise<string[]> => (await new Records(await repos.get(name)).readLedger()).milestones.flatMap((m) => m.tasks.map((t) => t.id));
     expect(await tasksOf("beta")).toContain("6 only in beta");
     expect(await tasksOf("alpha")).not.toContain("6 only in beta");
-  });
-
-  test("holds a lock in its own repository only", async () => {
-    const { call, alpha, beta } = await serving();
-    const inBeta = await opened(call, tree(beta, "data"));
-    await opened(call, tree(alpha, "data"));
-
-    await call("lock_acquire", { sessionId: inBeta, name: "evidence", note: "a run" });
-
-    const held = async (repo: string): Promise<unknown[]> => (await call("lock_list", { repo })).structured["locks"] as unknown[];
-    expect(await held("beta")).toHaveLength(1);
-    expect(await held("alpha")).toHaveLength(0);
   });
 
   test("is refused once its session is closed", async () => {

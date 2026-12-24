@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   oldestQuestion, underOf, addMilestone, assertMovable, askOf, assertCited, decisionsToMark, assertNewMilestone, isComplete, readCycles, needingReview, reviewsWhenRequired, assertMayPark, assertMayWrite, checkoutLine, checkoutState, assertMilestoneOpen, assertStageOpen, checkLedger, claimTask, collect, commitRecords, deliverableInputSchema, entriesAbout, findMilestone, findTask, getSession, isOperator, listClaims,
-  listLocks, other, plan, plannedOnMainNotice, readLines, Records, recordTask, recordsWaiting, releaseClaim, removeTask, resolveOnMain, rowsOf, TallyError, unwait, wait, type Ledger, type MilestoneRow, type Repo, type Session,
+  other, plan, plannedOnMainNotice, readLines, Records, recordTask, recordsWaiting, releaseClaim, removeTask, resolveOnMain, rowsOf, TallyError, unwait, wait, type Ledger, type MilestoneRow, type Repo, type Session,
 } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
 import { FIELDS, pickKnown } from "../filters.ts";
@@ -56,14 +56,14 @@ function scopedTrack(repo: Repo, session: Session, given: string | undefined): s
 export function registerLedgerTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "board_get",
-    { description: "The build's status as the board shows it: stages, milestones, tasks, tracks, files two tracks change (`overlaps`), problems, live claims and locks. A row is `finished` when its tasks are all on main (or it is built) and ledger_check lists no gap for it. A whole board may be cut to fit: ask for rows 'open' unless you need finished work. scope 'mine' keeps the session's track: its rows, tasks and notes, its branch beside main, its claims.", inputSchema: { scope: SCOPE, rows: ROWS, fields: FIELDS.describe("the top-level keys to keep, such as rows or claims"), cycle: CYCLE, ...WHERE } },
+    { description: "The status as the board shows it: stages, milestones, tasks, tracks, files two tracks change (`overlaps`), problems, live claims and build `lines`. A row is `finished` when its tasks are all on main (or it is built) and ledger_check lists no gap for it. A whole board may be cut to fit: ask for rows 'open' unless you need finished work. scope 'mine' keeps the session's track: its rows, tasks and notes, its branch beside main, its claims.", inputSchema: { scope: SCOPE, rows: ROWS, fields: FIELDS.describe("the top-level keys to keep, such as rows or claims"), cycle: CYCLE, ...WHERE } },
     ({ scope, rows, fields, cycle, sessionId, repo: name }) => reading(source, { sessionId, repo: name, cycle }, async (repo) => {
       const ledger = await new Records(repo).readLedger();
       const session = scope === "all" ? undefined : await own(repo, sessionId);
       const status = await collect(repo, ledger, new Date(), session?.track);
       const oldest = await oldestQuestion(repo);
       const lines = await readLines(repo);
-      const board = { ...status, claims: await listClaims(repo), ...(lines === undefined ? {} : { lines }), locks: await listLocks(repo), ...(await cycleOf(repo, ledger)), ...(oldest === undefined ? {} : { oldestQuestion: oldest }) };
+      const board = { ...status, claims: await listClaims(repo), ...(lines === undefined ? {} : { lines }), ...(await cycleOf(repo, ledger)), ...(oldest === undefined ? {} : { oldestQuestion: oldest }) };
       if (session === undefined) return ok(boardOf(board, rows, fields));
       const needing = needingReview(ledger, await reviewsWhenRequired(repo), repo.config.reviews);
       const mine = { ...board, rows: rowsOf(board.rows, session.track, needing), tracks: board.tracks.filter((t) => t.isMain || t.branch === session.branch), claims: board.claims.filter((c) => c.track === session.track) };
