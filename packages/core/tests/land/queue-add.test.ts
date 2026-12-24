@@ -40,12 +40,22 @@ describe("a landing through the queue on a task the milestone does not have", ()
     expect(tasks.find((task) => task.id === "6 the follow-up")).toMatchObject({ track: "data", status: "landed" });
   });
 
-  test("a milestone the ledger does not have is left to the recording, as before", async () => {
+  test("a milestone the ledger does not have is refused at the join, with no ticket and no commit, since 0.13.1", async () => {
+    const q = await ready();
+    await planned(q.repo, q.root);
+    await edit(q.tree, "src/a.rs");
+    const head = await q.head();
+
+    await expect(joinQueue(q.repo, q.session, landing(["src/a.rs"], { target: { milestone: "M9", task: "x", add: true } }))).rejects.toThrow("no milestone 'M9'; known: M2");
+
+    expect((await queueFile(q.repo).read()).tickets).toEqual([]);
+    expect(await q.head()).toBe(head);
+  });
+
+  test("a landing with no milestone and task joins as before", async () => {
     const q = await ready();
     await edit(q.tree, "src/a.rs");
 
-    const ticket = await joinQueue(q.repo, q.session, landing(["src/a.rs"], { target: { milestone: "M9", task: "x" } }));
-
-    expect(ticket.state).toBe("queued");
+    expect((await joinQueue(q.repo, q.session, landing(["src/a.rs"]))).state).toBe("queued");
   });
 });

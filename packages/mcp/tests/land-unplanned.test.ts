@@ -85,11 +85,13 @@ describe("land_run on a task the milestone does not have", () => {
     const before = await f.head();
 
     const refused = await call("land_run", { sessionId: session, files: ["src/new.rs"], messageFile: f.message, milestone: "M2", task: "5" });
+    const nowhere = await call("land_run", { sessionId: session, files: ["src/new.rs"], messageFile: f.message, milestone: "M9", task: "x", add: true });
     const head = await f.head();
     const landed = await call("land_run", { sessionId: session, files: ["src/new.rs"], messageFile: f.message, milestone: "M2", task: "6 the follow-up", add: true });
 
     expect(refused.text).toBe(`'5' is not planned in M2; did you mean '5 the fix'? Its tasks: '5 the fix'; ${ADD_IT}`);
     expect(head).toBe(before);
+    expect(nowhere.text).toBe("no milestone 'M9'; known: M2");
     expect(landed.isError, landed.text).toBe(false);
     expect(await taskOf(call, "M2", "6 the follow-up")).toMatchObject({ status: "landed" });
   });

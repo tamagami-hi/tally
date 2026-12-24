@@ -35,8 +35,8 @@ export interface LandInput {
 export const ADD_IT = "give add: true to add it as a new task";
 
 export function assertLandable(ledger: Ledger, target: { milestone: string; task: string; add?: boolean | undefined }): void {
-  const milestone = ledger.milestones.find((one) => one.id === target.milestone);
-  if (milestone === undefined || target.add === true || findTask(milestone, target.task) !== undefined) return;
+  const milestone = findMilestone(ledger, target.milestone);
+  if (target.add === true || findTask(milestone, target.task) !== undefined) return;
   throw new TallyError(`${notPlanned(milestone, target.task)}; ${ADD_IT}`);
 }
 

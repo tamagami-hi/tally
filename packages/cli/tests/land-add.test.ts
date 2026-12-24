@@ -96,6 +96,30 @@ describe("tally land on a task the milestone does not have", () => {
   });
 });
 
+describe("tally land on a milestone the ledger does not have", () => {
+  test("is refused before anything is committed, directly and through the service", async () => {
+    const f = await landingFixture("true");
+    await planned(f.repo, f.root);
+    await edit(f.tree, "src/new.rs");
+    const before = await f.head();
+    const direct = io(f.root);
+
+    expect(await quiet(() => run(["land", "data", "--message", ".temp/message.txt", "--milestone", "M9", "--task", "t9", "--add", "src/new.rs"], direct))).toBe(1);
+    expect(direct.errors.join("\n")).toContain("no milestone 'M9'; known: A1");
+    expect(await f.head()).toBe(before);
+
+    const home = await tmpDir("tally-home-");
+    await addRepo(home, { root: f.root, name: "alpha" });
+    const running = await startService({ home, workspace: join(f.root, ".."), port: 0, host: "127.0.0.1", webDir: await tmpDir("tally-web-"), intervalMs: 50, cli: serviceCli(run, { TALLY_HOME: home }) });
+    servers.push(running);
+    const remote = io(f.root, { TALLY_URL: running.url.replace(/\/$/, "") });
+
+    expect(await run(["land", "data", "--message", f.message, "--milestone", "M9", "--task", "t9", "src/new.rs"], remote)).toBe(1);
+    expect(remote.errors.join("\n")).toContain("no milestone 'M9'; known: A1");
+    expect(await f.head()).toBe(before);
+  });
+});
+
 describe("tally task plan --move", () => {
   test("moves a named task of another track to --track, and without it leaves the task where it is", async () => {
     const { repo, root } = await makeTracked();
