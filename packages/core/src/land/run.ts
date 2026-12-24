@@ -129,6 +129,15 @@ async function landTested(attempt: Attempt, landing: Landing): Promise<void> {
   }
 }
 
+async function markedOrSaid(repo: Repo, commits: readonly string[], deps: LandDeps): Promise<string | undefined> {
+  try {
+    return await markLanding(repo, commits);
+  } catch (error: unknown) {
+    deps.log(`the landing's mark could not be written, so it landed without one: ${messageOf(error)}; the service's pickup may record its commits from their trailers before its target is`);
+    return undefined;
+  }
+}
+
 export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps = defaultDeps): Promise<Landed> {
   const { config, root } = repo;
   checkArguments(options, config);
@@ -153,7 +162,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
     const head = await gitMust(root, ["rev-parse", "--short=7", "HEAD"]);
     const commits = (await gitMust(root, ["log", "--reverse", "--format=%h", "--abbrev=7", `${main}..HEAD`])).split("\n").filter((line) => line !== "");
     deps.log(`${track.name} landed at ${head}`);
-    const marker = options.withTarget === true && commits.length > 0 ? await markLanding(repo, commits) : undefined;
+    const marker = options.withTarget === true && commits.length > 0 ? await markedOrSaid(repo, commits, deps) : undefined;
     return { track: track.name, head, commits, ...(marker === undefined ? {} : { marker }) };
   }, LANDING_RETRIES);
 }

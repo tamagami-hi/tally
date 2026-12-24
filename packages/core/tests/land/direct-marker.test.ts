@@ -1,4 +1,4 @@
-import { readdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { findMilestone, findTask } from "../../src/ledger/items.ts";
@@ -71,6 +71,21 @@ describe("a direct landing that records its own target, and the pickup", () => {
 
     expect(picked.recorded).toEqual([`B2 '5 transcoder': landed at ${commit}`]);
     expect(await markers(tracked.repo)).toHaveLength(1);
+  });
+
+  test("a mark that cannot be written does not fail a landing that has landed, and the log says so", async () => {
+    const tracked = await makeTracked();
+    const commit = await trailed(tracked);
+    await mkdir(tracked.repo.stateDir, { recursive: true });
+    await writeFile(join(tracked.repo.stateDir, "landing"), "not a folder");
+    const lines: string[] = [];
+
+    const done = await landAndRecord(tracked.repo, { track: "data", files: [] }, { ...deps, log: (line) => lines.push(line) }, { milestone: "B2", task: "4 manifest" });
+
+    expect(done.landed).toMatchObject({ head: commit });
+    expect(done.recording.recorded).toBe(true);
+    expect(await taskOf(tracked.repo, "4 manifest")).toMatchObject({ status: "landed", commit });
+    expect(lines.some((line) => line.startsWith("the landing's mark could not be written, so it landed without one: "))).toBe(true);
   });
 
   test("a direct landing with no target writes no mark", async () => {
