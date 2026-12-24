@@ -2,7 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { endedSessions } from "../../src/done/sessions.ts";
-import { CLI_SESSION, logActivity, type ActivityInput } from "../../src/records/activity.ts";
+import { CLI_SESSION, COMMITS_SESSION, logActivity, type ActivityInput } from "../../src/records/activity.ts";
 import { evidenceKinds } from "../../src/records/evidence.ts";
 import { openSession } from "../../src/state/sessions.ts";
 import type { Repo } from "../../src/store/records.ts";
@@ -44,6 +44,17 @@ describe("the ended sessions", () => {
     expect(ended.sessions.map((session) => session.id)).toEqual(["s1"]);
     expect(ended.total).toBe(1);
     expect(CLI_SESSION).toBe("cli");
+  });
+
+  test("leave out what the service recorded from commits' Task trailers, which is no session's either", async () => {
+    const { repo } = await logging();
+    await log(repo, COMMITS_SESSION, [["11T08:00", "task_land", "B2 / 4 manifest, abc1234"]], "main", "tally");
+    await log(repo, "s1", [["11T09:00", "handoff_write"], ["11T09:10", "session_close"]]);
+
+    const ended = await endedSessions(repo);
+
+    expect(ended.sessions.map((session) => session.id)).toEqual(["s1"]);
+    expect(ended.total).toBe(1);
   });
 
   test("take a session's tasks from its reviews and its evidence too, an evidence event's kind dropped", async () => {

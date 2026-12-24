@@ -10,6 +10,7 @@ import type { Exact, Known } from "../schema/kept.ts";
 
 export const ACTIVITY_DIR = "log";
 export const CLI_SESSION = "cli";
+export const COMMITS_SESSION = "commits";
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const DAY_FILE = /^(\d{4}-\d{2}-\d{2})\.json$/;

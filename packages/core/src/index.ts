@@ -75,7 +75,7 @@ export { NO_CHECK, START_MESSAGE, startRecords } from "./repos/start.ts";
 export { checkFilters } from "./repos/filters.ts";
 export type { StartDefaults } from "./repos/start.ts";
 export { configureRepo } from "./repos/configure.ts";
-export { ACTIVITY_DIR, CLI_SESSION, activityEventSchema, activityFileSchema, logActivity, readActivity } from "./records/activity.ts";
+export { ACTIVITY_DIR, CLI_SESSION, COMMITS_SESSION, activityEventSchema, activityFileSchema, logActivity, readActivity } from "./records/activity.ts";
 export type { Activity, ActivityEvent, ActivityFile, ActivityFilter, ActivityInput } from "./records/activity.ts";
 export { endSession } from "./state/end.ts";
 export { DEFAULT_IDLE_MINUTES, closeIdleSessions, expireSessions } from "./state/expire.ts";

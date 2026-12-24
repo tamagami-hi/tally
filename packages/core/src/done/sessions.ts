@@ -1,5 +1,5 @@
 import { TallyError } from "../errors.ts";
-import { CLI_SESSION, readNewestDays, type ActivityEvent } from "../records/activity.ts";
+import { CLI_SESSION, COMMITS_SESSION, readNewestDays, type ActivityEvent } from "../records/activity.ts";
 import { evidenceKinds } from "../records/evidence.ts";
 import { keepsContextAsRecords } from "../schema/config.ts";
 import { EXPIRED_VERB } from "../state/expire.ts";
@@ -16,6 +16,7 @@ const CLOSED_VERB = "session_close";
 const TASK_VERBS: ReadonlySet<string> = new Set(["task_claim", "task_land", "land_start", "review_record", "evidence_record"]);
 const NOT_WRITES: ReadonlySet<string> = new Set([OPENED_VERB, CLOSED_VERB, EXPIRED_VERB]);
 const EVIDENCE_VERB = "evidence_record";
+const NO_SESSIONS: ReadonlySet<string> = new Set([CLI_SESSION, COMMITS_SESSION]);
 const KIND_ENDINGS: readonly string[] = evidenceKinds.map((kind) => `, ${kind}`);
 
 export interface EndedSession {
@@ -91,7 +92,7 @@ export async function endedSessions(repo: Repo, options: { limit?: number } = {}
   const read = await readNewestDays(repo, LOG_WINDOW_DAYS);
   if (!keepsContextAsRecords(repo.config) && read.days === 0) return { kept: false, sessions: [], total: 0 };
   const open = new Set((await listSessions(repo)).map((session) => session.id));
-  const ended = bySession(read.events.filter((event) => event.session !== CLI_SESSION && !open.has(event.session))).flatMap(endedOf);
+  const ended = bySession(read.events.filter((event) => !NO_SESSIONS.has(event.session) && !open.has(event.session))).flatMap(endedOf);
   const latest = ended.toSorted((a, b) => endTime(b) - endTime(a));
   return { kept: true, sessions: latest.slice(0, limit), total: latest.length, ...(read.earlier === 0 ? {} : { earlier: read.earlier }) };
 }
