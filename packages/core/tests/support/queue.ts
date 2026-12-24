@@ -13,8 +13,8 @@ export interface Queued extends LandingFixture {
   engine: { tree: string; session: Session };
 }
 
-export async function ready(script = "true"): Promise<Queued> {
-  const fixture = await landingFixture(script);
+export async function ready(script = "true", prefix?: string): Promise<Queued> {
+  const fixture = await landingFixture(script, {}, prefix);
   const engineTree = join(fixture.root, ".temp", "worktrees", "engine");
   await sh(fixture.root, ["worktree", "add", "-q", engineTree, "-b", "track/engine", "main"]);
   const repo: Repo = { ...fixture.repo, config: { ...fixture.repo.config, tracks: [...fixture.repo.config.tracks, { name: "engine", worktree: ".temp/worktrees/engine", branch: "track/engine" }] } };

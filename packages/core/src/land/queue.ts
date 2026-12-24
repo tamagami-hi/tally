@@ -17,6 +17,7 @@ import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { runningOf } from "./running.ts";
+import { shellWord } from "./runner.ts";
 import { ticketFiles } from "./wait-script.ts";
 
 export const ticketStates = ["queued", "turn", "landed", "failed", "cancelled"] as const;
@@ -190,8 +191,8 @@ async function aheadOf(repo: Repo, one: Ticket, now: Date): Promise<TicketView["
 
 async function runOf(ticket: Ticket, moving: boolean): Promise<string | undefined> {
   const { script } = ticketFiles(ticket.worktree, ticket.id);
-  if (moving && isActive(ticket) && (await stat(script).then(() => true, () => false))) return `sh ${script}`;
-  return ticket.state === "turn" && ticket.turn !== undefined ? `sh ${ticket.turn.script}` : undefined;
+  if (moving && isActive(ticket) && (await stat(script).then(() => true, () => false))) return `sh ${shellWord(script)}`;
+  return ticket.state === "turn" && ticket.turn !== undefined ? `sh ${shellWord(ticket.turn.script)}` : undefined;
 }
 
 export async function ticketView(repo: Repo, id: string, moving = false, now = new Date()): Promise<TicketView> {

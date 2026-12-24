@@ -19,8 +19,8 @@ export interface Repo {
   head: () => Promise<string>;
 }
 
-export async function makeRepo(branch = "main"): Promise<Repo> {
-  const root = await tmpDir("tally-repo-");
+export async function makeRepo(branch = "main", prefix = "tally-repo-"): Promise<Repo> {
+  const root = await tmpDir(prefix);
   await sh(root, ["init", "-q", "-b", branch]);
   await sh(root, ["config", "commit.gpgsign", "false"]);
   const repo: Repo = {

@@ -54,8 +54,8 @@ export async function commitOn(tree: string, file: string, subject: string, cont
   return sh(tree, ["rev-parse", "HEAD"]);
 }
 
-export async function landingFixture(script: string, landing: Landing | null = {}): Promise<LandingFixture> {
-  const git = await makeRepo();
+export async function landingFixture(script: string, landing: Landing | null = {}, prefix?: string): Promise<LandingFixture> {
+  const git = await makeRepo("main", prefix);
   await git.commit(".gitignore", ".temp/\ndeps/\n", "chore: ignore scratch");
   await git.commit("src/lib.rs", "fn a() {}\n", "feat: a");
   await initRecords(git.root, config(git.root, script, landing), (await git.head()).slice(0, 7));
