@@ -15,8 +15,9 @@ import { safeName } from "./handoffs.ts";
 import { assertStillPlanned } from "./still-planned.ts";
 import { totalsOf } from "./totals.ts";
 import type { Exact } from "../schema/kept.ts";
+import { KINDS_AND_WORDS, RUN_WORDS, evidenceKinds } from "../schema/kinds.ts";
 
-export const evidenceKinds = ["red", "green", "clippy", "fmt", "sweep", "coverage", "land", "evidence", "other"] as const;
+export { KINDS_AND_WORDS, RUN_WORDS, evidenceKinds };
 
 export const runRecordSchema = z.looseObject({
   id: z.string().min(1),
@@ -48,8 +49,6 @@ export const evidenceFileSchema = z.looseObject({
 export type RunRecord = Exact<z.infer<typeof runRecordSchema>>;
 export type EvidenceFile = Exact<z.infer<typeof evidenceFileSchema>>;
 
-export const RUN_WORDS = ["check", "test", "lint", "typecheck", "build", "integration", "e2e"] as const;
-export const KINDS_AND_WORDS = [...evidenceKinds, ...RUN_WORDS] as const;
 export const MOST_SCOPE = 200;
 
 export type RunWord = (typeof RUN_WORDS)[number];

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { landingLineIssue, linesSchema } from "./lines.ts";
 
 const isBranchName = (name: string): boolean => !name.startsWith("-") && !/\s/.test(name);
 const branchName = z.string().min(1).refine(isBranchName, "a branch name neither begins with - nor holds a space");
@@ -30,6 +31,7 @@ export const landingSchema = z.object({
   env: z.record(z.string(), z.string()).optional(),
   tip: z.enum(["allowed", "never"]).optional(),
   stop: z.array(z.string().min(1)).min(1).optional(),
+  line: z.string().min(1).optional(),
 });
 
 export const MOST_TOTALS = 8;
@@ -85,6 +87,10 @@ export const configSchema = z.object({
     landing: landingSchema.optional(),
     checks: z.array(checkSchema).optional(),
     totals: z.array(totalsSchema).min(1).max(MOST_TOTALS, `commands.totals holds at most ${MOST_TOTALS} entries`).optional(),
+    lines: linesSchema.optional(),
+  }).superRefine((commands, context) => {
+    const issue = landingLineIssue(commands.lines, commands.landing?.line);
+    if (issue !== undefined) context.addIssue({ code: "custom", path: ["landing", "line"], message: issue });
   }),
   fingerprint: z.object({
     paths: z.array(z.string()).min(1),

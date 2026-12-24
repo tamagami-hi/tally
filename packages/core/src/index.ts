@@ -1,6 +1,8 @@
 export { TallyError, messageOf } from "./errors.ts";
 export { CONTEXT_AS_RECORDS, MOST_TOTALS, MOST_TOTALS_PATTERN, buildersLand, checkSchema, configSchema, keepsContextAsRecords, stageSchema, totalsSchema, trackSchema } from "./schema/config.ts";
 export type { Check, Config, OwnTotals, Stage, Track } from "./schema/config.ts";
+export { LANDING_KIND, MOST_LINES, MOST_PLACES, lineNamed, lineOfKind, lineSchema } from "./schema/lines.ts";
+export type { Line } from "./schema/lines.ts";
 export { DEFAULT_WORKTREE_ROOT, TRACKS_FILE, TRACK_BRANCH_PREFIX, openedTrackSchema, tracksFileSchema } from "./schema/tracks.ts";
 export type { OpenedTrack, TracksFile } from "./schema/tracks.ts";
 export type { Known } from "./schema/kept.ts";
