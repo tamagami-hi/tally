@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { TallyError } from "../errors.ts";
+import { aliveFunction } from "./alive.ts";
 import { quoted } from "./quote.ts";
 
 export const LINES_FOLDER = ".temp/tally/lines";
@@ -90,7 +91,7 @@ const joining = [
 const beating = ({ beatSeconds }: LineTiming): string[] => [
   "line_beating() {",
   '  [ -z "$line_beater" ] || kill "$line_beater" 2>/dev/null',
-  `  ( while kill -0 $$ 2>/dev/null; do line_beat; sleep ${beatSeconds}; done ) >/dev/null 2>&1 &`,
+  `  ( while tally_alive $$; do line_beat; sleep ${beatSeconds}; done ) >/dev/null 2>&1 &`,
   "  line_beater=$!",
   "}",
 ];
@@ -234,7 +235,7 @@ const waiting = ({ pollSeconds, lateSeconds, holdOffSeconds }: LineTiming): stri
 
 export function lineFunctions(timing: LineTiming = LINE_TIMING): string[] {
   assertTiming(timing);
-  return [...reading, ...quietness(timing), ...joining, ...beating(timing), ...sweeping, ...placing, ...releasing, ...saying, ...waiting(timing)];
+  return [...aliveFunction, ...reading, ...quietness(timing), ...joining, ...beating(timing), ...sweeping, ...placing, ...releasing, ...saying, ...waiting(timing)];
 }
 
 export interface LineSetting {

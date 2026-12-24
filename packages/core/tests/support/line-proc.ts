@@ -29,11 +29,11 @@ export async function hall(timing: LineTiming = SLEEPY): Promise<Hall> {
   return { root, dir: join(root, "lines", "build"), lib };
 }
 
-export function lineProc(at: Hall, name: string): LineProc {
+export function lineScript(at: Hall, name: string): string {
   const took = join(at.root, `${name}.took`);
   const go = join(at.root, `${name}.go`);
   const rounds = join(at.root, `${name}.rounds`);
-  const script = [
+  return [
     `. ${quoted(at.lib)}`,
     `line_dir=${quoted(at.dir)}; line_name=build; line_places=1; line_track=${quoted(name)}; line_kind=green`,
     `line_still() { printf 'r\\n' >> ${quoted(rounds)}; return 0; }`,
@@ -42,7 +42,13 @@ export function lineProc(at: Hall, name: string): LineProc {
     `: > ${quoted(took)}`,
     `while [ ! -e ${quoted(go)} ]; do sleep 0.1; done`,
   ].join("\n");
-  const child = spawn("sh", ["-c", script], { detached: true, stdio: "ignore" });
+}
+
+export function lineProc(at: Hall, name: string): LineProc {
+  const took = join(at.root, `${name}.took`);
+  const go = join(at.root, `${name}.go`);
+  const rounds = join(at.root, `${name}.rounds`);
+  const child = spawn("sh", ["-c", lineScript(at, name)], { detached: true, stdio: "ignore" });
   return {
     name,
     pid: child.pid ?? 0,

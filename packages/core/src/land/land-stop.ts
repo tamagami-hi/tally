@@ -1,3 +1,4 @@
+import { aliveFunction } from "./alive.ts";
 import { quoted } from "./runner.ts";
 
 export const CANCELLED_EXIT = 3;
@@ -8,6 +9,7 @@ const NO_GROUP = "tally: this check runs in no process group of its own here (no
 
 export function stopFunctions(stop: readonly string[] | undefined): string[] {
   return [
+    ...aliveFunction,
     'cancelled() { [ "$(cat "$owner" 2>/dev/null)" = cancelled ]; }',
     "grouping=no",
     "command -v setsid >/dev/null 2>&1 && grouping=yes",
@@ -61,7 +63,7 @@ export function stopFunctions(stop: readonly string[] | undefined): string[] {
 }
 
 export const beaterLines = (beatSeconds: number): string[] => [
-  "( while kill -0 $$ 2>/dev/null; do",
+  "( while tally_alive $$; do",
   '    touch "$beat"',
   '    if ! owns && [ ! -e "$out/stopping" ]; then : > "$out/stopping"; stop_check; exit 0; fi',
   `    sleep ${beatSeconds}`,
