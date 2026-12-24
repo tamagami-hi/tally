@@ -145,4 +145,18 @@ describe("the landing's turn and the build line", () => {
 
     expect([text.includes("line_"), text.includes("trap")]).toEqual([false, false]);
   });
+
+  test("a line it cannot join fails the turn's checks with a result that names the folder, and runs no check", async () => {
+    const q = await atTurn();
+    await mkdir(join(q.root, ".temp", "tally"), { recursive: true });
+    await writeFile(join(q.root, ".temp", "tally", "lines"), "not a folder\n");
+    const turn = turnOf(q);
+
+    const code = await script(turn.script).done;
+
+    expect(code).toBe(1);
+    expect([await readFile(join(turn.result, "exit"), "utf8"), await readFile(join(turn.result, "commits"), "utf8")]).toEqual(["1\n", ""]);
+    expect(await readFile((await readFile(join(turn.result, "log"), "utf8")).trim(), "utf8")).toContain("tally: the build line in ");
+    expect(await q.runs()).toEqual([]);
+  }, LIMIT_MS);
 });

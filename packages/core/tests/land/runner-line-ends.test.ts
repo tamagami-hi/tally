@@ -1,3 +1,4 @@
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { BUILD, holding, isThere, linePlaces, lineTickets, lined, release, results, startRun, until, type LiveRun } from "../support/running.ts";
@@ -77,4 +78,15 @@ describe("the runner gives its place back however it ends", () => {
 
     expect(ended.code).toBe(0);
   }, LIMIT_MS);
+
+  test("a line whose folder cannot be made stops the run before its command, exits 2 and names the folder, and records nothing", async () => {
+    const { tree, root } = await lined([BUILD]);
+    await mkdir(join(root, ".temp", "tally"), { recursive: true });
+    await writeFile(join(root, ".temp", "tally", "lines"), "not a folder\n");
+
+    const ran = await startRun(tree, ["green", ...TASK, "--", "sh", "-c", ": > ../../../ran"]).done;
+
+    expect([ran.code, await isThere(join(root, "ran")), await results(tree)]).toEqual([2, false, []]);
+    expect(ran.err).toContain(`tally: the build line in ${join(root, ".temp", "tally", "lines", "build")} could not be joined, so the run did not start`);
+  });
 });
