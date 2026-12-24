@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { z } from "zod";
-import { KINDS_AND_WORDS, Records, assertTargetLandable, landingLog, landingTarget, landTrack, loggedTests, recordLanding, runEvidence, trackOf, type CommandPlace } from "@tally/core";
+import { KINDS_AND_WORDS, Records, assertTargetLandable, landAndRecord, landingLog, landingTarget, landTrack, loggedTests, runEvidence, trackOf, type CommandPlace } from "@tally/core";
 import { withAdd } from "./land.ts";
 import { defined } from "../defined.ts";
 import { ok } from "../respond.ts";
@@ -26,9 +26,11 @@ function registerLandRun(server: ToolHost, source: RepoSource): void {
       await assertTargetLandable(repo, target);
       const log = landingLog(session.worktree, session.track);
       const lines: string[] = [];
-      const landed = await landTrack(repo, { track: session.track, files, ...(messageFile === undefined ? {} : { messageFile: resolve(session.worktree, messageFile) }), ...(verifiedCode === undefined ? {} : { verifiedCode }), ...(target === undefined ? {} : { withTarget: true }) }, { runTests: loggedTests(log), log: (line) => lines.push(line) });
-      const recording = target === undefined ? {} : { recording: await recordLanding(repo, landed, target, session) };
-      return ok({ ...landed, log, lines, ...recording });
+      const options = { track: session.track, files, ...(messageFile === undefined ? {} : { messageFile: resolve(session.worktree, messageFile) }), ...(verifiedCode === undefined ? {} : { verifiedCode }) };
+      const deps = { runTests: loggedTests(log), log: (line: string) => lines.push(line) };
+      if (target === undefined) return ok({ ...(await landTrack(repo, options, deps)), log, lines });
+      const { landed: { marker: _marker, ...landed }, recording } = await landAndRecord(repo, options, deps, target, session);
+      return ok({ ...landed, log, lines, recording });
     }),
   );
 }

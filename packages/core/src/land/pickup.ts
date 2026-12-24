@@ -9,6 +9,7 @@ import { withLock, type Retries } from "../store/lock.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { checkOnMain } from "./operator.ts";
 import { queueFile, type Ticket } from "./queue.ts";
+import { markedCommits } from "./marker.ts";
 import { awaitsRecording } from "./ticket-files.ts";
 
 export const MOST_PICKED = 100;
@@ -33,7 +34,7 @@ async function inFlight(repo: Repo, now: Date): Promise<ReadonlySet<string>> {
     if (ticket.state === "turn") return ticket.turn?.commits ?? [];
     return awaitsRecording(ticket, now) ? (ticket.landed?.commits ?? []) : [];
   });
-  return new Set(commits.map(shortOf));
+  return new Set([...commits, ...(await markedCommits(repo, now))].map(shortOf));
 }
 
 async function decided(repo: Repo, now: Date, most: number): Promise<Planned | undefined> {

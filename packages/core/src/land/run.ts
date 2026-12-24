@@ -10,6 +10,7 @@ import { assertLinksFound } from "./checkout.ts";
 import { checkArguments, checkTrackPaths, checkWorktree, type LandOptions } from "./checks.ts";
 import { testCommits, undoCommit } from "./clean.ts";
 import { branchBrings, branchChanges, checkCheckout, filesChanged } from "./operator.ts";
+import { markLanding } from "./marker.ts";
 import { checkDirectTrailers, checkLandingTrailers } from "./named-join.ts";
 import { fingerprint, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { spawnTests, type RunTests } from "./run-tests.ts";
@@ -28,6 +29,7 @@ export interface Landed {
   track: string;
   head: string;
   commits: string[];
+  marker?: string;
 }
 
 export const defaultDeps: LandDeps = { runTests: spawnTests, log: (line) => process.stdout.write(`${line}\n`) };
@@ -151,7 +153,8 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
     const head = await gitMust(root, ["rev-parse", "--short=7", "HEAD"]);
     const commits = (await gitMust(root, ["log", "--reverse", "--format=%h", "--abbrev=7", `${main}..HEAD`])).split("\n").filter((line) => line !== "");
     deps.log(`${track.name} landed at ${head}`);
-    return { track: track.name, head, commits };
+    const marker = options.withTarget === true && commits.length > 0 ? await markLanding(repo, commits) : undefined;
+    return { track: track.name, head, commits, ...(marker === undefined ? {} : { marker }) };
   }, LANDING_RETRIES);
 }
 

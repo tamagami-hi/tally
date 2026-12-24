@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { assertTargetLandable, defaultDeps, landTrack, landingLog, landingTarget, loggedTests, recordLanding, trackOf, worktreeOf, type LandDeps, type LandOptions, type LandingRecord, type Repo } from "@tally/core";
+import { assertTargetLandable, defaultDeps, landAndRecord, landTrack, landingLog, landingTarget, loggedTests, trackOf, worktreeOf, type LandDeps, type LandOptions, type LandingRecord, type Repo } from "@tally/core";
 import { flag, need, parse, text } from "../args.ts";
 import type { IO } from "../io.ts";
 
@@ -31,9 +31,9 @@ export async function landCommand(repo: Repo, argv: readonly string[], io: IO): 
     files,
     ...(message === undefined ? {} : { messageFile: resolve(io.cwd, message) }),
     ...(verified === undefined ? {} : { verifiedCode: verified }),
-    ...(target === undefined ? {} : { withTarget: true }),
   };
-  const landed = await landTrack(repo, options, landingDeps(repo, options.track, io));
-  if (target !== undefined) report(await recordLanding(repo, landed, target), io);
+  const deps = landingDeps(repo, options.track, io);
+  if (target === undefined) await landTrack(repo, options, deps);
+  else report((await landAndRecord(repo, options, deps, target)).recording, io);
   return 0;
 }

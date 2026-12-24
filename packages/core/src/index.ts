@@ -111,6 +111,7 @@ export { cancelTicket, findTicket, isActive, joinQueue, queueFile, swapTicket, t
 export type { JoinInput, Queue, Ticket, TicketView, Turn } from "./land/queue.ts";
 export { LANDING_DIR, advance, recordLanded, waitForTicket } from "./land/turn.ts";
 export { MOST_PICKED, pickUpCommits } from "./land/pickup.ts";
+export { landAndRecord } from "./land/direct-marker.ts";
 export type { PickedUp } from "./land/pickup.ts";
 export { END_CODES, endText, stateLine, writeTicketFiles } from "./land/ticket-files.ts";
 export { runningOf, turnLogPath } from "./land/running.ts";
