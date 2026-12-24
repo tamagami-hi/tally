@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { findMilestone, findTask } from "../../src/ledger/items.ts";
+import { plan } from "../../src/ledger/ops.ts";
 import { COMMITS_SESSION, readActivity } from "../../src/records/activity.ts";
 import { plansOf, recordPlans } from "../../src/records/from-commits.ts";
 import type { NamedCommit } from "../../src/ledger/trailers.ts";
@@ -60,6 +61,20 @@ describe("recording what commits name", () => {
       { session: COMMITS_SESSION, track: "main", agent: "tally", verb: "task_other", target: `${notes}, other` },
     ]);
     expect(COMMITS_SESSION).toBe("commits");
+  });
+
+  test("an event's target is cut at 120 characters, never inside a character of two UTF-16 units", async () => {
+    const tracked = await makeTracked();
+    const repo = keepingLog(tracked.repo);
+    const task = `${"x".repeat(114)}\u{1F600}tail`;
+    await new Records(repo).update((ledger) => plan(ledger, { milestone: "B2", track: "data", tasks: [task] }));
+    const commit = await onMain(tracked, "feat: long");
+
+    await recordPlans(repo, [{ kind: "task", milestone: "B2", task, commits: [commit] }]);
+
+    const target = (await readActivity(repo)).events.at(-1)?.target ?? "";
+    expect(target.length).toBeLessThanOrEqual(120);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(target)).toBe(false);
   });
 
   test("a tip-only landing's tasks keep checked tip, and its questions in under", async () => {

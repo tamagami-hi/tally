@@ -8,6 +8,7 @@ import { keepsContextAsRecords } from "../schema/config.ts";
 import type { Ledger } from "../schema/ledger.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { COMMITS_SESSION, logActivity } from "./activity.ts";
+import { cutWhole } from "./cut.ts";
 import { TALLY } from "./tell.ts";
 
 export type Plan = { kind: "task"; milestone: string; task: string; commits: string[] } | { kind: "other"; commit: string; subject: string };
@@ -85,7 +86,7 @@ async function recordPlan(repo: Repo, plan: Plan, extra: Extra, own: ReadonlySet
 function eventOf(plan: Plan, done: Done): { verb: string; target: string } {
   if (plan.kind === "other") return { verb: "task_other", target: `${plan.commit}, other` };
   const commits = [...done.commits].reverse().join(" ");
-  return { verb: "task_land", target: `${plan.milestone} / ${plan.task}, ${commits}`.slice(0, MOST_TARGET) };
+  return { verb: "task_land", target: cutWhole(`${plan.milestone} / ${plan.task}, ${commits}`, MOST_TARGET) };
 }
 
 const described = (plan: Plan): string => (plan.kind === "other" ? `${plan.commit} as other` : `${plan.milestone} '${plan.task}' at ${plan.commits.join(", ")}`);

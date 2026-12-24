@@ -1,6 +1,7 @@
 import { TallyError } from "../errors.ts";
 import { provedCommit } from "../git/proved.ts";
 import { splitRef } from "../ledger/refs.ts";
+import { cutWhole } from "../records/cut.ts";
 import { gitMust } from "../git/run.ts";
 import { isWithdrawn, marksOf } from "../records/decision-record.ts";
 import { readDecisions, type Decision, type DecisionState } from "../records/decisions.ts";
@@ -81,7 +82,7 @@ function entriesOn(entries: readonly Entry[], files: readonly string[]): Coverin
   return ordered.map(({ id, kind, title, text }) => ({ id, kind, title, text }));
 }
 
-const oneLine = (text: string, full: boolean): string => (full || text.length <= ONE_LINE ? text : `${text.slice(0, ONE_LINE - CUT_MARK.length)}${CUT_MARK}`);
+const oneLine = (text: string, full: boolean): string => (full || text.length <= ONE_LINE ? text : `${cutWhole(text, ONE_LINE - CUT_MARK.length)}${CUT_MARK}`);
 
 export async function covering(repo: Repo, input: CoveringInput): Promise<Covering> {
   const all = await filesOf(repo, input);

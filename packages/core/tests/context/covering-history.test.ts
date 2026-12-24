@@ -78,6 +78,21 @@ describe("covering's tasks: why a file is as it is", () => {
   });
 });
 
+describe("a text cut to one line", () => {
+  test("is never cut inside a character that takes two UTF-16 units", async () => {
+    const tracked = await makeTracked();
+    const text = `${"a".repeat(158)}\u{1F600}${"b".repeat(20)}`;
+    await addDecision(tracked.repo, { id: "DEC-1", group: "core", text, since: "2026-12-24", status: "in force", state: "in force" }, { operator: true });
+    const { changeDecisions } = await import("../../src/records/decisions.ts");
+    await changeDecisions(tracked.repo, (file) => ({ file: { ...file, decisions: file.decisions.map((one) => ({ ...one, paths: ["src/**"] })) }, result: undefined }));
+
+    const cut = (await covering(tracked.repo, { paths: ["src/a.rs"] })).decisions[0]?.text ?? "";
+
+    expect(cut.endsWith("…")).toBe(true);
+    expect(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(cut)).toBe(false);
+  });
+});
+
 describe("covering by range, and a file whose name git would quote", () => {
   test("names the file as it is, and answers its task", async () => {
     const tracked = await makeTracked();
