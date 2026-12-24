@@ -1,7 +1,7 @@
 import { lstat, mkdir, realpath, stat, symlink, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import type { Stats } from "node:fs";
-import { TallyError } from "../errors.ts";
+import { TallyError, messageOf } from "../errors.ts";
 import { gitMust, gitOut } from "../git/run.ts";
 import { safeName } from "../records/handoffs.ts";
 
@@ -22,12 +22,14 @@ export async function openLandingCheckout(tree: string, track: string): Promise<
   return path;
 }
 
-async function statOrNull(read: Promise<Stats>): Promise<Stats | null> {
+const NOT_THERE: ReadonlySet<string | undefined> = new Set(["ENOENT", "ENOTDIR"]);
+
+async function statOrNull(path: string, read: (path: string) => Promise<Stats>): Promise<Stats | null> {
   try {
-    return await read;
+    return await read(path);
   } catch (error: unknown) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw error;
+    if (NOT_THERE.has((error as NodeJS.ErrnoException).code)) return null;
+    throw new TallyError(`the landing cannot read ${path}: ${messageOf(error)}`);
   }
 }
 
@@ -42,9 +44,9 @@ export interface LinkSource {
 
 export async function linkSource(tree: string, root: string, path: string): Promise<LinkSource> {
   const own = resolve(tree, path);
-  if ((await statOrNull(stat(own))) !== null) return { source: own, fromMain: false };
+  if ((await statOrNull(own, stat)) !== null) return { source: own, fromMain: false };
   const main = resolve(root, path);
-  if ((await statOrNull(stat(main))) !== null) return { source: main, fromMain: true };
+  if ((await statOrNull(main, stat)) !== null) return { source: main, fromMain: true };
   throw new TallyError(missingLink(path));
 }
 
@@ -54,7 +56,7 @@ export async function assertLinksFound(tree: string, root: string, link: readonl
 
 async function linkInto(tree: string, root: string, checkout: string, path: string): Promise<string | undefined> {
   const target = resolve(checkout, path);
-  const present = await statOrNull(lstat(target));
+  const present = await statOrNull(target, lstat);
   if (present !== null && !present.isSymbolicLink()) throw new TallyError(`the landing cannot link ${path}: the checkout has its own, and the tests must see that`);
   const { source, fromMain } = await linkSource(tree, root, path);
   if (present !== null) await unlink(target);
