@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { queueFile } from "../../core/src/land/queue.ts";
 import { addDecision } from "../../core/src/records/decisions.ts";
 import { readNotes } from "../../core/src/records/notes.ts";
 import { addQuestion } from "../../core/src/records/questions.ts";
@@ -40,6 +41,16 @@ describe("work built under a question's meanwhile", () => {
     expect(landed.isError, landed.text).toBe(false);
     expect(await taskOf(repo, "landed by hand")).toMatchObject({ under: ["Q-2"] });
     expect(refused.text).toContain("under is recorded on a task: give the landing its milestone and task");
+  });
+
+  test("land_start takes under without a task when every commit it brings names a planned task", async () => {
+    const { repo, trees, call, data } = await serving();
+    await sh(trees["data"] ?? "", ["commit", "-q", "--allow-empty", "-m", "feat: manifest", "-m", "Task: B2:4 manifest"]);
+
+    const started = await call("land_start", { sessionId: data, under: ["Q-1"] });
+
+    expect(started.isError, started.text).toBe(false);
+    expect((await queueFile(repo).read()).tickets.at(-1)).toMatchObject({ under: ["Q-1"] });
   });
 
   test("question_list answers the tasks built under each open question as provisional", async () => {

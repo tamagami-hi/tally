@@ -15,6 +15,7 @@ import { assertLinksFound } from "./checkout.ts";
 import { assertTargetLandable } from "./record.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
+import { assertNamedAtJoin } from "./named-join.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
 import { runningOf } from "./running.ts";
 import { shellWord } from "./runner.ts";
@@ -70,6 +71,7 @@ export interface JoinInput {
   verified?: string;
   deferred?: readonly Deferred[] | undefined;
   check?: "each" | "tip" | undefined;
+  under?: readonly string[] | undefined;
 }
 
 export interface TicketView {
@@ -85,6 +87,9 @@ export interface TicketView {
 }
 
 const KEPT_FINISHED = 20;
+const TIP_ON_TASK = "a landing that checks its tip only is recorded on a task: give the landing its milestone and task";
+export const UNDER_ON_TASK = "under is recorded on a task: give the landing its milestone and task";
+const DEFERRED_ON_TASK = "deferred parts are recorded on a task: give the landing its milestone and task";
 const TICKET_LENGTH = 8;
 
 export const isActive = (ticket: Ticket): boolean => ticket.state === "queued" || ticket.state === "turn";
@@ -130,9 +135,10 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
   if (input.verified === undefined) await assertLinksFound(session.worktree, repo.root, repo.config.commands.landing?.link ?? []);
   if (input.verified !== undefined && input.files.some((name) => !isDocumentation(name, repo.config))) throw new TallyError("--verified-code is only for documentation/evidence on already checked code");
   if (input.check === "tip" && repo.config.commands.landing?.tip === "never") throw new TallyError("this repository checks each commit alone (commands.landing.tip is never), so a landing cannot ask to check its tip only");
-  if (input.check === "tip" && input.target === undefined) throw new TallyError("a landing that checks its tip only is recorded on a task: give the landing its milestone and task");
   const deferred = input.deferred ?? [];
-  if (deferred.length > 0 && input.target === undefined) throw new TallyError("deferred parts are recorded on a task: give the landing its milestone and task");
+  if (deferred.length > 0 && input.target === undefined) throw new TallyError(`${DEFERRED_ON_TASK}; a landing recorded from its commits' trailers takes none, since it may hold several tasks`);
+  if (input.target === undefined && input.check === "tip") await assertNamedAtJoin(repo, track, input.message, TIP_ON_TASK);
+  if (input.target === undefined && input.under !== undefined) await assertNamedAtJoin(repo, track, input.message, UNDER_ON_TASK);
   assertDeferred(deferred);
   await assertMayPark(repo, session, deferred);
   await checkCheckout(repo, [...input.files, ...committed]);
@@ -149,6 +155,7 @@ export async function joinQueue(repo: Repo, session: Session, input: JoinInput, 
     ...(input.verified === undefined ? {} : { verified: input.verified }),
     ...(deferred.length === 0 ? {} : { deferred: deferred.map(copyPart) }),
     ...(input.check === "tip" ? { check: "tip" as const } : {}),
+    ...(input.target === undefined && input.under !== undefined ? { under: [...input.under] } : {}),
     state: "queued",
     since: now.toISOString(),
     attempts: 0,

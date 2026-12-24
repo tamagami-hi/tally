@@ -16,10 +16,15 @@ function refusedToBuilder(repo: Repo, role: Role | undefined): void {
   if (role === "builder" && !buildersLand(repo.config)) throw new TallyError(BUILDER_DOES_NOT_LAND);
 }
 
-async function underTarget(repo: Repo, target: LandingTarget | undefined, under: readonly string[] | undefined): Promise<{ milestone: string; task: string; under?: string[] } | undefined> {
-  if (under === undefined) return target === undefined ? undefined : { milestone: target.milestone, task: target.task };
-  if (target === undefined) throw new TallyError("under is recorded on a task: give the landing its milestone and task");
-  return { milestone: target.milestone, task: target.task, under: await underOf(repo, under) };
+interface UnderTarget {
+  target?: { milestone: string; task: string; under?: string[] };
+  under?: string[];
+}
+
+async function underTarget(repo: Repo, target: LandingTarget | undefined, under: readonly string[] | undefined): Promise<UnderTarget> {
+  if (under === undefined) return target === undefined ? {} : { target: { milestone: target.milestone, task: target.task } };
+  if (target === undefined) return { under: await underOf(repo, under) };
+  return { target: { milestone: target.milestone, task: target.task, under: await underOf(repo, under) } };
 }
 
 export function withAdd<T extends object>(target: T | undefined, add: boolean | undefined): (T & { add?: true }) | undefined {
@@ -45,9 +50,10 @@ export function registerLandTools(server: ToolHost, source: RepoSource, role?: R
     },
     ({ sessionId, files, message, messageFile, milestone, task, deferred, check, under, add }) => inSession(source, sessionId, async (repo, session) => {
       refusedToBuilder(repo, role);
-      const target = withAdd(await underTarget(repo, landingTarget(milestone, task), under), add);
+      const built = await underTarget(repo, landingTarget(milestone, task), under);
+      const target = withAdd(built.target, add);
       const text = await messageOfLanding(session.worktree, message, messageFile);
-      const ticket = await joinQueue(repo, session, { files, deferred, check, ...(text === undefined ? {} : { message: text }), ...(target === undefined ? {} : { target }) });
+      const ticket = await joinQueue(repo, session, { files, deferred, check, ...(text === undefined ? {} : { message: text }), ...(target === undefined ? {} : { target }), ...(built.under === undefined ? {} : { under: built.under }) });
       await advance(repo, new Date(), moving);
       if (moving) await writeTicketFiles(repo);
       return ok(await ticketView(repo, ticket.id, moving));

@@ -40,7 +40,7 @@ describe("land_start with deferred parts", () => {
     const plain = await s.call("land_start", { sessionId: s.data, ...LANDING, milestone: "A1", task: "t1" });
 
     expect(adrift.isError).toBe(true);
-    expect(adrift.text).toBe("deferred parts are recorded on a task: give the landing its milestone and task");
+    expect(adrift.text).toBe("deferred parts are recorded on a task: give the landing its milestone and task; a landing recorded from its commits' trailers takes none, since it may hold several tasks");
     expect(malformed.text).toBe("a deferred part's to takes MILESTONE:TASK, not 't2'");
     expect(plain.structured["state"]).toBe("turn");
   });
