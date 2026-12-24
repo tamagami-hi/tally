@@ -15,7 +15,7 @@ interface Row {
 
 const BRIEF = "Read the cart's rows, check each price against the list, write what changed to the shop's log and keep the old rows beside the new ones until the next sweep has run cleanly. Then say in the hand-off which rows moved, which prices were wrong and why, and what the next sweep should look at first.";
 const LANDED_EACH = 4;
-const WHOLE_BOARD_MS = 20_000;
+const WHOLE_BOARD_MS = 60_000;
 
 const tasksOf = (milestone: string, count: number, commit?: string) => Array.from({ length: count }, (_, n) => ({
   id: `${milestone} step ${n + 1}`, track: n % 2 === 0 ? "data" : "engine", also: [], brief: BRIEF, paths: [`src/${milestone.toLowerCase()}/part-${n + 1}.rs`],

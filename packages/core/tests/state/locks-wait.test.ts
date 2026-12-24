@@ -7,6 +7,18 @@ import { makeTracked } from "../support/tracked.ts";
 
 const FAST = { pollMs: 20 };
 
+function watched(): { signal: AbortSignal; pausing: Promise<void> } {
+  const { signal } = new AbortController();
+  const listen = signal.addEventListener.bind(signal);
+  const pausing = new Promise<void>((paused) => {
+    signal.addEventListener = (...args: Parameters<AbortSignal["addEventListener"]>) => {
+      paused();
+      listen(...args);
+    };
+  });
+  return { signal, pausing };
+}
+
 async function twoSessions() {
   const { repo, trees } = await makeTracked();
   const data = await openSession(repo, { worktree: trees["data"]!, track: "data", agent: "a" });
@@ -77,13 +89,14 @@ describe("a lock asked for with a wait", () => {
 
   test("takes nothing for a session that ended while it waited", async () => {
     const { repo, data, engine } = await twoSessions();
+    const { signal, pausing } = watched();
 
-    const waiting = acquireLockWaiting(repo, engine, "evidence", "y", { seconds: 5, ...FAST });
-    await delay(100);
+    const ended = acquireLockWaiting(repo, engine, "evidence", "y", { seconds: 5, signal, ...FAST }).then(() => undefined, (error: unknown) => error);
+    await pausing;
     await closeSession(repo, engine.id);
     await releaseLock(repo, data, "evidence");
 
-    await expect(waiting).rejects.toThrow(`session ${engine.id} ended while it waited for 'evidence'`);
+    expect(await ended).toMatchObject({ message: `session ${engine.id} ended while it waited for 'evidence'` });
     expect(await listLocks(repo)).toEqual([]);
   });
 });
