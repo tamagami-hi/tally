@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { quoted } from "./runner.ts";
 
 export const LANDING_FOLDER = ".temp/tally/landing";
-export const QUIET_LIMIT_SECONDS = 120;
+export const QUIET_LIMIT_SECONDS = 300;
 export const SERVICE_STOPPED_EXIT = 3;
 
 export interface TicketFiles {

@@ -102,10 +102,11 @@ describe("the waiting script", () => {
     expect(ran.err).toBe("tally: the service has not moved ticket t1 for 2 seconds, so this script stops waiting; call land_wait with ticket t1 to see where it stands\n");
   }, 20_000);
 
-  test("says two minutes in its sentence at the limit it is written with", () => {
+  test("waits five minutes for a beat by default, and says so in its sentence", () => {
     const files = ticketFiles("/w", "t1");
 
-    expect(waitScript({ ticket: "t1", files })).toContain("for 2 minutes, so this script stops waiting; call land_wait with ticket t1");
+    expect(waitScript({ ticket: "t1", files })).toContain("limit=300\n");
+    expect(waitScript({ ticket: "t1", files })).toContain("for 5 minutes, so this script stops waiting; call land_wait with ticket t1");
     expect(files).toEqual({ script: "/w/.temp/tally/landing/t1.wait.sh", state: "/w/.temp/tally/landing/t1.state", alive: "/w/.temp/tally/landing/t1.alive", end: "/w/.temp/tally/landing/t1.end" });
   });
 });
