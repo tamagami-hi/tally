@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { beatAt, holderOf, joined, lineBench, nowSeconds, placeNames, step, ticketNames } from "../support/line-sh.ts";
+import { steadyRounds } from "../../src/land/line-shell.ts";
+import { FAST, beatAt, holderOf, joined, lineBench, nowSeconds, placeNames, seenSteady, step, ticketNames } from "../support/line-sh.ts";
 
 const TOOK = 'line_try && printf %s "$line_place"';
 
@@ -39,8 +40,9 @@ describe("the build line's steps, one at a time under sh", () => {
     await step(bench, { ticket: holder }, TOOK);
     await beatAt(bench, holder, nowSeconds() - 100);
     const waiter = await joined(bench, { track: "web" });
+    await seenSteady(bench, waiter, holder);
 
-    const tried = await step(bench, { ticket: waiter }, TOOK);
+    const tried = await step(bench, { ticket: waiter, round: 1 }, TOOK);
 
     expect([tried.out, await holderOf(bench, 1), await ticketNames(bench), await placeNames(bench)]).toEqual(["1", waiter, [waiter], ["1"]]);
   });
@@ -52,11 +54,13 @@ describe("the build line's steps, one at a time under sh", () => {
     await beatAt(bench, dead, nowSeconds() - 100);
     const late = await joined(bench, { track: "web" });
     const quick = await joined(bench, { track: "docs" });
+    await seenSteady(bench, late, dead);
+    await seenSteady(bench, quick, dead);
 
-    const sawQuiet = await step(bench, { ticket: late }, 'line_quiet "$line_dir/places/1"');
-    const tookIt = await step(bench, { ticket: quick }, "line_free 1 && line_claim 1 && line_took 1");
-    const seized = await step(bench, { ticket: late }, "line_seize 1");
-    const inspected = await step(bench, { ticket: late }, "line_inspect 1");
+    const sawQuiet = await step(bench, { ticket: late, round: 1 }, 'line_quiet "$line_dir/places/1"');
+    const tookIt = await step(bench, { ticket: quick, round: 1 }, "line_free 1 && line_claim 1 && line_took 1");
+    const seized = await step(bench, { ticket: late, round: 1 }, "line_seize 1");
+    const inspected = await step(bench, { ticket: late, round: 1 }, "line_inspect 1");
 
     expect([sawQuiet.code, tookIt.code, seized.code, inspected.code]).toEqual([0, 0, 0, 1]);
     expect([await holderOf(bench, 1), await placeNames(bench)]).toEqual([quick, ["1"]]);
@@ -98,8 +102,9 @@ describe("the build line's steps, one at a time under sh", () => {
     const killed = await joined(bench);
     await beatAt(bench, killed, nowSeconds() - 100);
     const next = await joined(bench, { track: "web" });
+    await seenSteady(bench, next, killed);
 
-    const position = await step(bench, { ticket: next }, "line_sweep; line_position; printf %s $line_pos");
+    const position = await step(bench, { ticket: next, round: 1 }, "line_sweep; line_position; printf %s $line_pos");
 
     expect([position.out, await ticketNames(bench)]).toEqual(["1", [next]]);
   });
@@ -149,4 +154,23 @@ describe("the build line's steps, one at a time under sh", () => {
     expect(kept).toEqual(["api\n", "build\n", "sh\0-c\0echo 'a b' \"c\"\0"]);
     expect(Number((await readFile(join(folder, "pid"), "utf8")).trim())).toBeGreaterThan(0);
   });
+
+  test("two looks in one round count once: the sweep and the try in one round raise a dead holder's count by one, so it is freed at the steady round and not before", async () => {
+    const bench = await lineBench(1);
+    const dead = await joined(bench);
+    await step(bench, { ticket: dead }, TOOK);
+    await beatAt(bench, dead, nowSeconds() - 100);
+    const waiter = await joined(bench, { track: "web" });
+
+    const took: string[] = [];
+    const counts: string[] = [];
+    for (let round = 1; round <= steadyRounds(FAST); round += 1) {
+      took.push((await step(bench, { ticket: waiter, round }, 'line_sweep; line_position; if [ "$line_pos" = 1 ] && line_try; then printf took; fi')).out);
+      counts.push((await readFile(join(bench.dir, "tickets", waiter, "seen", dead), "utf8").catch(() => "")).trim().split(" ")[1] ?? "");
+    }
+
+    expect(took).toEqual([...Array.from({ length: steadyRounds(FAST) - 1 }, () => ""), "took"]);
+    expect(counts.slice(0, -1)).toEqual(Array.from({ length: steadyRounds(FAST) - 1 }, (_, index) => String(index + 1)));
+  });
 });
+

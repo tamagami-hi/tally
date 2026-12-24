@@ -91,8 +91,8 @@ describe("the build line after the machine sleeps", () => {
     await writeFile(next.go, "");
   }, LIMIT_MS);
 
-  test("its timing keeps a late round shorter than a live beat can grow quiet in, and waits enough steady rounds for every beater to have slept out its beat", () => {
-    expect(() => lineFunctions({ ...LINE_TIMING, lateSeconds: 25 })).toThrow("a line's late round (25 s) must be shorter than its quiet limit less its beat (25 s)");
+  test("its timing keeps the quiet limit longer than the beat, and waits enough rounds for every beater to have slept out its beat", () => {
+    expect(() => lineFunctions({ ...LINE_TIMING, quietSeconds: 5 })).toThrow("a line's quiet limit (5 s) must be longer than its beat (5 s)");
     expect([steadyRounds(LINE_TIMING), steadyRounds(SLEEPY)]).toEqual([5, 3]);
     expect(lineFunctions(LINE_TIMING).length).toBeGreaterThan(0);
   });

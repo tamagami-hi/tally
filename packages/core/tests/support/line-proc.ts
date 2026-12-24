@@ -1,5 +1,5 @@
-import { execFileSync, spawn } from "node:child_process";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { spawn } from "node:child_process";
+import { readFile, readdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { lineFunctions, lineState, lineTraps, type LineTiming } from "../../src/land/line-shell.ts";
 import { quoted } from "../../src/land/runner.ts";
@@ -24,14 +24,29 @@ export interface Hall {
   lib: string;
 }
 
-export async function hall(timing: LineTiming = SLEEPY): Promise<Hall> {
+export const offsetOf = (at: Pick<Hall, "root">): string => join(at.root, "offset");
+
+const movedClock = (offset: string): string => `line_now() { echo $(( $(date +%s) + $(cat ${quoted(offset)} 2>/dev/null || echo 0) )); }`;
+
+export async function hall(timing: LineTiming = SLEEPY, options: { clock?: boolean } = {}): Promise<Hall> {
   const root = await tmpDir("tally-hall-");
   const lib = join(root, "line.sh");
-  await writeFile(lib, `${["set -u", ...lineState, ...lineFunctions(timing)].join("\n")}\n`);
+  const clock = options.clock === true ? [movedClock(join(root, "offset"))] : [];
+  await writeFile(lib, `${["set -u", ...lineState, ...lineFunctions(timing), ...clock].join("\n")}\n`);
   return { root, dir: join(root, "lines", "build"), lib };
 }
 
-export function lineScript(at: Hall, name: string): string {
+export async function jump(at: Pick<Hall, "root">, seconds: number): Promise<void> {
+  const now = Number((await readFile(offsetOf(at), "utf8").catch(() => "0")).trim());
+  await writeFile(`${offsetOf(at)}.tmp`, `${now + seconds}\n`);
+  await rename(`${offsetOf(at)}.tmp`, offsetOf(at));
+}
+
+export interface ScriptOptions {
+  noSleep?: boolean;
+}
+
+export function lineScript(at: Hall, name: string, options: ScriptOptions = {}): string {
   const took = join(at.root, `${name}.took`);
   const go = join(at.root, `${name}.go`);
   const rounds = join(at.root, `${name}.rounds`);
@@ -39,6 +54,7 @@ export function lineScript(at: Hall, name: string): string {
   return [
     `exec 2>> ${quoted(said)}`,
     `. ${quoted(at.lib)}`,
+    ...(options.noSleep === true ? ["sleep() { :; }"] : []),
     `line_dir=${quoted(at.dir)}; line_name=build; line_places=1; line_track=${quoted(name)}; line_kind=green`,
     `line_still() { printf 'r\\n' >> ${quoted(rounds)}; return 0; }`,
     ...lineTraps,
@@ -48,11 +64,11 @@ export function lineScript(at: Hall, name: string): string {
   ].join("\n");
 }
 
-export function lineProc(at: Hall, name: string): LineProc {
+export function lineProc(at: Hall, name: string, options: ScriptOptions = {}): LineProc {
   const took = join(at.root, `${name}.took`);
   const go = join(at.root, `${name}.go`);
   const rounds = join(at.root, `${name}.rounds`);
-  const child = spawn("sh", ["-c", lineScript(at, name)], { detached: true, stdio: "ignore" });
+  const child = spawn("sh", ["-c", lineScript(at, name, options)], { detached: true, stdio: "ignore" });
   ownGroup(child.pid);
   return {
     name,
@@ -62,19 +78,6 @@ export function lineProc(at: Hall, name: string): LineProc {
     rounds: async () => (await readFile(rounds, "utf8").catch(() => "")).split("\n").filter((line) => line !== "").length,
     done: new Promise((finished) => child.on("exit", (code) => finished(code))),
   };
-}
-
-export const saidBy = (at: Hall, name: string): Promise<string> => readFile(join(at.root, `${name}.said`), "utf8").catch(() => "");
-
-export interface Member {
-  pid: number;
-  ppid: number;
-  args: string;
-}
-
-export function membersOf(group: number): Member[] {
-  const listed = execFileSync("ps", ["-eo", "pid=,ppid=,pgid=,args="], { encoding: "utf8" });
-  return listed.split("\n").map((line) => line.trim().split(/\s+/)).filter((parts) => Number(parts[2]) === group).map((parts) => ({ pid: Number(parts[0]), ppid: Number(parts[1]), args: parts.slice(3).join(" ") }));
 }
 
 export const ticketsIn = async (at: Hall): Promise<string[]> => (await readdir(join(at.dir, "tickets")).catch(() => [])).sort();

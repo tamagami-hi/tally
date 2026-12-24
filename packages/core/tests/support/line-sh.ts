@@ -1,11 +1,11 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { lineFunctions, lineState, type LineTiming } from "../../src/land/line-shell.ts";
+import { lineFunctions, lineState, steadyRounds, type LineTiming } from "../../src/land/line-shell.ts";
 import { quoted } from "../../src/land/runner.ts";
 import { tmpDir } from "./tmp.ts";
 
-export const FAST: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1, lateSeconds: 2 };
+export const FAST: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1 };
 
 export interface Ran {
   code: number;
@@ -30,6 +30,7 @@ export interface Who {
   ticket?: string;
   track?: string;
   kind?: string;
+  round?: number;
 }
 
 export function step(bench: LineBench, who: Who, code: string, args: readonly string[] = []): Promise<Ran> {
@@ -40,7 +41,7 @@ export function step(bench: LineBench, who: Who, code: string, args: readonly st
     `line_track=${quoted(who.track ?? "api")}`,
     `line_kind=${quoted(who.kind ?? "green")}`,
   ];
-  const script = [`. ${quoted(bench.lib)}`, ...vars, ...(who.ticket === undefined ? [] : [`line_ticket=${quoted(who.ticket)}`]), code].join("\n");
+  const script = [`. ${quoted(bench.lib)}`, ...vars, ...(who.ticket === undefined ? [] : [`line_ticket=${quoted(who.ticket)}`]), ...(who.round === undefined ? [] : [`line_round_no=${who.round}`]), code].join("\n");
   return new Promise((done) => {
     execFile("sh", ["-c", script, "step", ...args], (error, stdout, stderr) => {
       const exit = error === null ? 0 : typeof error.code === "number" ? error.code : 1;
@@ -56,6 +57,12 @@ export async function joined(bench: LineBench, who: Who = {}, command: readonly 
 }
 
 export const nowSeconds = (): number => Math.floor(Date.now() / 1000);
+
+export async function seenSteady(bench: LineBench, waiter: string, ticket: string, round = 1, timing: LineTiming = FAST): Promise<void> {
+  const beat = (await readFile(join(bench.dir, "tickets", ticket, "beat"), "utf8")).trim().split(" ")[0] ?? "";
+  await mkdir(join(bench.dir, "tickets", waiter, "seen"), { recursive: true });
+  await writeFile(join(bench.dir, "tickets", waiter, "seen", ticket), `${beat} ${steadyRounds(timing)} ${round}\n`);
+}
 
 export async function beatAt(bench: LineBench, ticket: string, seconds: number): Promise<void> {
   await writeFile(join(bench.dir, "tickets", ticket, "beat"), `${seconds} ${ticket}\n`);
