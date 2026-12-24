@@ -101,6 +101,11 @@ interface Held {
   until: number;
 }
 
+interface Kept {
+  problems: string[];
+  failed?: { error: unknown };
+}
+
 export class Watcher {
   readonly intervalMs: number;
   private readonly source: RepoGetter;
@@ -188,6 +193,32 @@ export class Watcher {
     this.logged = this.failure;
   }
 
+  private async housekeeping(repo: Repo): Promise<string[]> {
+    await finishPendingClose(repo);
+    await takeResults(repo);
+    this.hold((await closeIdleSessions(repo)).problems);
+    return (await closeIdleTracks(repo, undefined, this.disk)).problems;
+  }
+
+  private async beat(repo: Repo): Promise<void> {
+    this.hold(this.unsaid(await writeTicketFiles(repo)));
+  }
+
+  private async moveQueue(repo: Repo): Promise<string[]> {
+    const kept: Kept = await this.housekeeping(repo).then((problems): Kept => ({ problems }), (error: unknown): Kept => ({ problems: [], failed: { error } }));
+    if (kept.failed?.error instanceof CloseBusy) {
+      await this.beat(repo);
+      throw kept.failed.error;
+    }
+    try {
+      await advance(repo, new Date(), QUEUE_MOVES);
+    } finally {
+      await this.beat(repo);
+    }
+    if (kept.failed !== undefined) throw kept.failed.error;
+    return kept.problems;
+  }
+
   private tick(): Promise<void> {
     if (this.busy) return this.inFlight;
     this.busy = true;
@@ -195,12 +226,7 @@ export class Watcher {
       try {
         const repo = await this.source();
         this.name = repo.name;
-        await finishPendingClose(repo);
-        await takeResults(repo);
-        this.hold((await closeIdleSessions(repo)).problems);
-        const idle = await closeIdleTracks(repo, undefined, this.disk);
-        await advance(repo, new Date(), QUEUE_MOVES);
-        this.hold(this.unsaid(await writeTicketFiles(repo)));
+        const idle = await this.moveQueue(repo);
         await flushPendingPhase(repo);
         const now = await fingerprint(repo);
         if (now !== this.last) {
@@ -209,7 +235,7 @@ export class Watcher {
           this.latest = fresh;
           for (const listener of this.listeners) listener(fresh);
         }
-        this.failure = this.failing(idle.problems);
+        this.failure = this.failing(idle);
       } catch (error: unknown) {
         if (!(error instanceof CloseBusy)) this.failure = this.failing([messageOf(error)]);
       } finally {
