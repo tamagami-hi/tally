@@ -13,7 +13,7 @@ import { readProject, type Project } from "./project.ts";
 import { inRulebookOrder, waitingRules } from "./rulebook.ts";
 import { recordsWaiting } from "../records/waiting.ts";
 import { checkoutState } from "../land/operator.ts";
-import { atLevel, type BriefCycle, landing, rulebookOf, type Brief, type BriefLevel, type BriefRule, type BriefTask, type FullBrief, type Tailoring, type Working } from "./brief-level.ts";
+import { HOW_TO_LAND, atLevel, type BriefCycle, landing, rulebookOf, type Brief, type BriefLevel, type BriefRule, type BriefTask, type FullBrief, type Tailoring, type Working } from "./brief-level.ts";
 import { readCycles } from "../cycles/file.ts";
 import { isComplete } from "../cycles/list.ts";
 import { askOf } from "../cycles/state.ts";
@@ -111,7 +111,7 @@ export async function sessionBrief(repo: Repo, session: Session, level: BriefLev
   const tasks = unlandedTasks(ledger, session.track, claims);
   const cycle = await briefCycle(repo, session, ledger);
   const shared = { rulebook: rulebookOf(all, rules.length), ...operator, cycle, working: working(await listSessions(repo), claims, session) };
-  if (level === "land") return { level, ...shared, track: { name: session.track, tasks: tasks.map(landing) } };
+  if (level === "land") return { level, ...shared, track: { name: session.track, tasks: tasks.map(landing) }, landing: HOW_TO_LAND };
   const project = await readProject(repo);
   const handoff = await readHandoff(repo, session.track);
   const full: FullBrief = {

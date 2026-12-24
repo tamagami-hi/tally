@@ -23,7 +23,7 @@ export const ROLE_PROTOCOL: Readonly<Record<Role, string>> = {
     "2. task_claim a task before you change a file for it.",
     "3. Build to its accept lines and its cited records. covering answers what else covers a file. Where the brief and a record differ, say so before building: note_post to the main track, kind request, with record set to the record's id.",
     "4. Run each check with the runner line session_open gave, so the run is recorded; evidence_record records a run already made.",
-    "5. Unless the work order says lands: false, land_start, then land_wait; with lands: false, go to step 6. task_wait marks a task that waits on another.",
+    "5. Unless the work order says lands: false, land_start, then run its run once in the background and read its output when it exits (land_wait is the polling way); with lands: false, go to step 6. task_wait marks a task that waits on another.",
     "6. handoff_write what the next session needs, then session_close.",
     "A decision marked disputed is not built to: tell the main track with note_post. One marked unconfirmed is the coordinator's record of the operator's words, not yet confirmed by the operator.",
     "A choice that is the operator's goes to question_add. Never push, release or deploy.",

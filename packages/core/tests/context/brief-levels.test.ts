@@ -49,14 +49,15 @@ describe("the brief's levels", () => {
     expect(brief.track?.handoff).toMatchObject({ lines: ["RED is in"] });
   });
 
-  test("land keeps the tasks by milestone, id, claim and wait, who works and the rulebook, and nothing else", async () => {
+  test("land keeps the tasks by milestone, id, claim and wait, who works, the rulebook and how to land, and nothing else", async () => {
     const { repo, data } = await briefed();
 
     const brief = await sessionBrief(repo, data, "land");
 
-    expect(keys(brief)).toEqual(["cycle", "level", "rulebook", "track", "working"]);
+    expect(keys(brief)).toEqual(["cycle", "landing", "level", "rulebook", "track", "working"]);
     expect(keys(brief.track ?? {})).toEqual(["name", "tasks"]);
     expect(brief.track?.tasks[0]).toEqual({ milestone: "B2", id: "4 manifest" });
+    expect(brief.landing).toBe("land_start, then run its run once in the background and read its output when it exits: 0 landed, 1 failed, 2 cancelled. Where run comes only at turn, run it then and poll land_wait.");
   });
 
   test("keeps the records waiting and the checkout for an operator at every level, and the rules to tailor at full only", async () => {
@@ -120,7 +121,7 @@ describe("what each level keeps of a task, and of an operator's brief", () => {
 
     expect(keys(full)).toEqual(["checkout", "cycle", "decisions", "entries", "level", "missing", "openQuestions", "project", "recordsWaiting", "rulebook", "rules", "track", "working"]);
     expect(keys(work)).toEqual(["checkout", "cycle", "decisions", "entries", "level", "openQuestions", "project", "recordsWaiting", "rulebook", "rules", "track", "working"]);
-    expect(keys(land)).toEqual(["checkout", "cycle", "decisions", "level", "recordsWaiting", "rulebook", "track", "working"]);
+    expect(keys(land)).toEqual(["checkout", "cycle", "decisions", "landing", "level", "recordsWaiting", "rulebook", "track", "working"]);
   });
 
   test("land reads nothing it does not answer, so a project record that does not parse cannot stop it", async () => {

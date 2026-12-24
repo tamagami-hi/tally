@@ -52,7 +52,7 @@ describe("the builder's protocol", () => {
   test("lands at step 5 unless the work order says lands: false, and then goes on to the hand-off", () => {
     const steps = ROLE_PROTOCOL.builder.split("\n");
 
-    expect(steps.find((line) => line.startsWith("5. "))).toBe("5. Unless the work order says lands: false, land_start, then land_wait; with lands: false, go to step 6. task_wait marks a task that waits on another.");
+    expect(steps.find((line) => line.startsWith("5. "))).toBe("5. Unless the work order says lands: false, land_start, then run its run once in the background and read its output when it exits (land_wait is the polling way); with lands: false, go to step 6. task_wait marks a task that waits on another.");
     expect(steps.find((line) => line.startsWith("6. "))).toBe("6. handoff_write what the next session needs, then session_close.");
     expect(ROLE_PROTOCOL.builder.length).toBeLessThanOrEqual(1_500);
   });

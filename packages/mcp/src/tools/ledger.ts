@@ -56,7 +56,7 @@ function scopedTrack(repo: Repo, session: Session, given: string | undefined): s
 export function registerLedgerTools(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "board_get",
-    { description: "The build's status as the board shows it: stages, milestones, tasks, tracks, problems, and the live claims and locks. A row is `finished` when its tasks are all on main (or it is built) and ledger_check lists no gap for it. A whole board may be cut to fit: ask for rows 'open' unless you need finished work. scope 'mine' keeps the session's track: its rows, tasks and notes, its branch beside main, its claims.", inputSchema: { scope: SCOPE, rows: ROWS, fields: FIELDS.describe("the top-level keys to keep, such as rows or claims"), cycle: CYCLE, ...WHERE } },
+    { description: "The build's status as the board shows it: stages, milestones, tasks, tracks, files two tracks change (`overlaps`), problems, live claims and locks. A row is `finished` when its tasks are all on main (or it is built) and ledger_check lists no gap for it. A whole board may be cut to fit: ask for rows 'open' unless you need finished work. scope 'mine' keeps the session's track: its rows, tasks and notes, its branch beside main, its claims.", inputSchema: { scope: SCOPE, rows: ROWS, fields: FIELDS.describe("the top-level keys to keep, such as rows or claims"), cycle: CYCLE, ...WHERE } },
     ({ scope, rows, fields, cycle, sessionId, repo: name }) => reading(source, { sessionId, repo: name, cycle }, async (repo) => {
       const ledger = await new Records(repo).readLedger();
       const status = await collect(repo, ledger);

@@ -89,7 +89,10 @@ export interface Brief {
   working: Working[];
   openQuestions?: number;
   missing?: string[];
+  landing?: string;
 }
+
+export const HOW_TO_LAND = "land_start, then run its run once in the background and read its output when it exits: 0 landed, 1 failed, 2 cancelled. Where run comes only at turn, run it then and poll land_wait.";
 
 const latest = (times: readonly string[]): string | null => times.reduce<string | null>((newest, time) => (newest === null || Date.parse(time) > Date.parse(newest) ? time : newest), null);
 
