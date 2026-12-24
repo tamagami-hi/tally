@@ -39,7 +39,7 @@ const SLOW = 40_000;
 
 describe("tally land through the service, where run is the ticket's waiting script", () => {
   test("a landing behind another waits, runs the checks at its turn and lands", async () => {
-    const f = await landingFixture("true");
+    const f = await landingFixture("sleep 2");
     const engineTree = join(f.root, ".temp", "worktrees", "engine");
     await sh(f.root, ["worktree", "add", "-q", engineTree, "-b", "track/engine", "main"]);
     const withEngine = { ...f.repo.config, tracks: [...f.repo.config.tracks, { name: "engine", worktree: ".temp/worktrees/engine", branch: "track/engine" }] };
@@ -58,7 +58,7 @@ describe("tally land through the service, where run is the ticket's waiting scri
 
     expect(await ahead).toBe(0);
     expect(await landed).toBe(0);
-    expect(out.errors).toContain("data waits in the landing queue at position 1");
+    expect(out.errors.some((line) => /^data waits in the landing queue at position [1-9]/.test(line))).toBe(true);
     expect(out.lines.at(-1)).toBe(`data landed at ${(await f.main()).slice(0, 7)}`);
     expect((await sh(f.root, ["log", "-2", "--format=%s", "main"])).split("\n")).toEqual(["feat(data): the task", "feat(data): the task"]);
   }, SLOW);

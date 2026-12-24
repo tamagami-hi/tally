@@ -7,6 +7,17 @@ import { advance } from "../../core/src/land/turn.ts";
 import { edit } from "../../core/tests/support/landing.ts";
 import { landing, ready } from "../../core/tests/support/queue.ts";
 
+const UNTIL_MS = 10_000;
+
+async function heard(path: string, other: string | undefined): Promise<string | undefined> {
+  const until = Date.now() + UNTIL_MS;
+  for (;;) {
+    const beat = await readFile(path, "utf8").catch(() => undefined);
+    if ((beat !== undefined && beat !== other) || Date.now() > until) return beat;
+    await delay(50);
+  }
+}
+
 async function behindAnother() {
   const q = await ready();
   await edit(q.engine.tree, "src/e.rs");
@@ -23,10 +34,8 @@ describe("the watcher and a ticket's files", () => {
     const files = ticketFiles(q.tree, q.ticket.id);
     const watcher = new Watcher(q.repo, { intervalMs: 50, log: () => undefined });
     watcher.start();
-    await delay(400);
-    const first = await readFile(files.alive, "utf8");
-    await delay(400);
-    const later = await readFile(files.alive, "utf8");
+    const first = await heard(files.alive, undefined);
+    const later = await heard(files.alive, first);
     await watcher.stop();
 
     expect((await readFile(files.state, "utf8")).startsWith("queued\n-\n")).toBe(true);
