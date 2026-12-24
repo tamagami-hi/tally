@@ -36,8 +36,8 @@ function fault(ledger: Ledger, said: string, names: readonly string[]): string |
 export async function assertNamedAtJoin(repo: Repo, track: Track, message: string | undefined, refusal: string): Promise<void> {
   const ledger = await new Records(repo).readLedger();
   const commits = (await branchNames(repo, track.branch)).reverse();
-  const faults = commits.flatMap((one) => fault(ledger, `${one.commit} '${one.subject}'`, one.names) ?? []);
+  const unnamed = commits.flatMap((one) => fault(ledger, `${one.commit} '${one.subject}'`, one.names) ?? []);
   const fresh = message === undefined ? undefined : fault(ledger, `the new commit '${message.split("\n", 1)[0] ?? ""}'`, await namesOfMessage(repo, message));
-  const all = commits.length === 0 && message === undefined ? ["it brings no commit"] : [...faults, ...(fresh === undefined ? [] : [fresh])];
+  const all = commits.length === 0 && message === undefined ? ["it brings no commit"] : [...unnamed, ...(fresh === undefined ? [] : [fresh])];
   if (all.length > 0) throw new TallyError(`${refusal}, ${NAME_EACH}: ${all.join("; ")}`);
 }
