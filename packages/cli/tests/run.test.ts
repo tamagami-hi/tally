@@ -193,15 +193,16 @@ describe("the command line", () => {
     expect(await sh(repo.root, ["status", "--porcelain"])).toBe("");
   });
 
-  test("land that succeeds but cannot record says so with the commit, and exits 0", async () => {
+  test("land refuses a milestone the ledger does not have before anything lands, since 0.13.1", async () => {
     const { repo, tree } = await withTrack();
     await writeFile(join(tree, "a.rs"), "a");
+    const before = await sh(repo.root, ["rev-parse", "main"]);
     const console = io(repo.root);
 
-    expect(await run(["land", "data", "--message", ".temp/m.txt", "--milestone", "NOPE", "--task", "x", "a.rs"], console)).toBe(0);
+    expect(await run(["land", "data", "--message", ".temp/m.txt", "--milestone", "NOPE", "--task", "x", "a.rs"], console)).toBe(1);
 
-    const head = await sh(repo.root, ["rev-parse", "--short=7", "HEAD"]);
-    expect(console.errors).toEqual([`landed at ${head}, but recording NOPE 'x' failed: no milestone 'NOPE'; known: B2; finish it with tally task land NOPE 'x' ${head}`]);
+    expect(console.errors).toEqual(["no milestone 'NOPE'; known: B2"]);
+    expect(await sh(repo.root, ["rev-parse", "main"])).toBe(before);
   });
 
   test("land refuses a milestone without a task before anything lands", async () => {

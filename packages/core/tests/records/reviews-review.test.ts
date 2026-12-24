@@ -48,6 +48,7 @@ describe("what Part C's review found", () => {
 
   test("land_start reads no reviews where they are not required", async () => {
     const q = await ready();
+    await new Records(q.repo).update((ledger) => ({ ledger: { ...ledger, milestones: [{ id: "A1", stage: "A", name: "reader", track: "data", weight: 1, tasks: [{ id: "t1", track: "data", status: "planned", also: [] }] }] }, message: "planned" }));
     await writeFile(reviewsPath(q.repo), "not json");
     await edit(q.tree, "src/a.rs");
 
