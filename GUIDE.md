@@ -203,7 +203,7 @@ Landings take turns in one queue per repository, first come, first served.
 
 `land_cancel` takes a ticket out before its turn.
 
-A turn is lost when its script isn't started within 2 minutes (the problem says to run the ticket's `run` when you join the queue, so that it starts at the turn), stops for 1 minute without a result, or runs past 1 hour. The next ticket then gets its turn. If `main` moved while the checks ran, the turn is prepared again and the ticket's `note` says to run the new script.
+A turn is lost when its script isn't started within 2 minutes (where the service moves the queue, the problem says to run the ticket's `run` when you join the queue, so that it starts at the turn), stops for 1 minute without a result, or runs past 1 hour. The next ticket then gets its turn. If `main` moved while the checks ran, the turn is prepared again and the ticket's `note` says to run the new script.
 
 A landing refuses a commit that changes `docs/records/`: records change only through the tools.
 

@@ -199,7 +199,7 @@ export class Watcher {
         await takeResults(repo);
         this.hold((await closeIdleSessions(repo)).problems);
         const idle = await closeIdleTracks(repo, undefined, this.disk);
-        await advance(repo);
+        await advance(repo, new Date(), QUEUE_MOVES);
         this.hold(this.unsaid(await writeTicketFiles(repo)));
         await flushPendingPhase(repo);
         const now = await fingerprint(repo);

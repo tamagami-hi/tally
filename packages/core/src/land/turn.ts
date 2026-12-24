@@ -154,11 +154,13 @@ async function readResult(folder: string): Promise<Result | undefined> {
   }
 }
 
-async function stalled(result: string, startedAt: string, now: Date): Promise<string | undefined> {
+const RUN_AT_JOIN = "; run the ticket's run when you join the queue, and it starts at the turn";
+
+async function stalled(result: string, startedAt: string, now: Date, moving: boolean): Promise<string | undefined> {
   const waited = now.getTime() - new Date(startedAt).getTime();
   if (waited > LIMIT_MS) return `it passed the turn's limit of ${LIMIT_MS / 60_000} minutes`;
   const beat = await stat(`${result}.beat`).catch(() => undefined);
-  if (beat === undefined) return waited > START_MS ? `the script was not started within ${START_MS / 60_000} minutes; run the ticket's run when you join the queue, and it starts at the turn` : undefined;
+  if (beat === undefined) return waited > START_MS ? `the script was not started within ${START_MS / 60_000} minutes${moving ? RUN_AT_JOIN : ""}` : undefined;
   return now.getTime() - beat.mtimeMs > STALL_MS ? "the script stopped and left no result" : undefined;
 }
 
@@ -175,7 +177,7 @@ async function follow(ticket: Ticket, made: Committed, top: string): Promise<str
   return moved;
 }
 
-async function settle(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket | undefined> {
+async function settle(repo: Repo, ticket: Ticket, now: Date, moving: boolean): Promise<Ticket | undefined> {
   const { turn, committed: made } = ticket;
   if (turn === undefined || made === undefined) return failed(ticket, made, now, "the ticket lost its turn's details");
   const landedNow = (note: string | undefined): Ticket => ended(ticket, "landed", now, { landed: { head: short(turn.rebased), commits: turn.commits.map(short) }, ...(note === undefined ? {} : { note }) });
@@ -186,7 +188,7 @@ async function settle(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket | u
   }
   const result = await readResult(turn.result);
   if (result === undefined) {
-    const why = await stalled(turn.result, turn.startedAt, now);
+    const why = await stalled(turn.result, turn.startedAt, now, moving);
     return why === undefined ? undefined : failed(ticket, made, now, `its turn timed out: ${why}`);
   }
   try {
@@ -206,11 +208,11 @@ async function settle(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket | u
   }
 }
 
-async function step(repo: Repo, now: Date): Promise<Ticket | undefined> {
+async function step(repo: Repo, now: Date, moving: boolean): Promise<Ticket | undefined> {
   return withLock(statePath(repo, "locks", "landing.lock"), async () => {
     const head = (await queueFile(repo).read()).tickets.find(isActive);
     if (head === undefined) return undefined;
-    const next = head.state === "queued" ? await prepare(repo, head, now) : await settle(repo, head, now);
+    const next = head.state === "queued" ? await prepare(repo, head, now) : await settle(repo, head, now, moving);
     if (next === undefined) return undefined;
     const { ticket, swapped } = await swapTicket(repo, head, next);
     if (swapped) return ticket;
@@ -231,10 +233,10 @@ async function recorded(repo: Repo, ticket: Ticket): Promise<void> {
   await flushWhenFree(repo);
 }
 
-export async function advance(repo: Repo, now = new Date()): Promise<void> {
+export async function advance(repo: Repo, now = new Date(), moving = false): Promise<void> {
   try {
     for (let steps = 0; steps < MAX_STEPS; steps += 1) {
-      const moved = await step(repo, now);
+      const moved = await step(repo, now, moving);
       if (moved === undefined || moved.state === "turn") return;
       if (moved.state === "landed") await recorded(repo, moved);
     }
@@ -249,7 +251,7 @@ const MS_PER_SECOND = 1000;
 export async function waitForTicket(repo: Repo, ticket: string, after: string | undefined, seconds: number, moving = false): Promise<TicketView> {
   const until = Date.now() + seconds * MS_PER_SECOND;
   for (;;) {
-    await advance(repo);
+    await advance(repo, new Date(), moving);
     const view = await ticketView(repo, ticket, moving);
     if ((view.state !== "queued" && view.state !== after) || Date.now() >= until) return view;
     await new Promise((done) => setTimeout(done, POLL_MS));

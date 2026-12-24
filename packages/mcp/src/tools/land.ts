@@ -48,7 +48,7 @@ export function registerLandTools(server: ToolHost, source: RepoSource, role?: R
       const target = withAdd(await underTarget(repo, landingTarget(milestone, task), under), add);
       const text = await messageOfLanding(session.worktree, message, messageFile);
       const ticket = await joinQueue(repo, session, { files, deferred, check, ...(text === undefined ? {} : { message: text }), ...(target === undefined ? {} : { target }) });
-      await advance(repo);
+      await advance(repo, new Date(), moving);
       if (moving) await writeTicketFiles(repo);
       return ok(await ticketView(repo, ticket.id, moving));
     }),

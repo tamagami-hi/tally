@@ -104,7 +104,7 @@ export function cliRoutes(hub: Hub, run: CliRunner | undefined, workspace: strin
       ...(verified === undefined ? {} : { verified }),
       ...(target === undefined ? {} : { target }),
     });
-    await advance(repo);
+    await advance(repo, new Date(), QUEUE_MOVES);
     await writeTicketFiles(repo);
     return c.json({ repo: repo.name, ...(await ticketView(repo, ticket.id, QUEUE_MOVES)) });
   });
