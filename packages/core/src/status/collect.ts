@@ -65,7 +65,7 @@ async function liveState(repo: Repo, now: Date): Promise<GitState> {
   return { time: now, tracks: await branches(root, main, now.getTime() / 1000), main: (await gitOut(root, ["log", "-1", "--format=%h %s", main])) ?? "", origin, unpushed, today };
 }
 
-export async function collect(repo: Repo, ledger: Ledger, now = new Date()): Promise<StatusData> {
+export async function collect(repo: Repo, ledger: Ledger, now = new Date(), track?: string): Promise<StatusData> {
   const { root, config } = repo;
   const main = config.mainBranch;
   const archived = await archivedMilestones(repo);
@@ -95,6 +95,6 @@ export async function collect(repo: Repo, ledger: Ledger, now = new Date()): Pro
     nextRow: questions.nextRow,
     problems,
     toConfirm: toConfirm(decisions.value),
-    overlaps: await boardOverlaps(repo),
+    overlaps: await boardOverlaps(repo, track),
   };
 }
