@@ -1,5 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, test } from "vitest";
 import { lineFolder } from "../../src/land/line-shell.ts";
 import { listEvidence } from "../../src/records/evidence.ts";
@@ -26,7 +27,8 @@ describe("evidence_run and the build line", () => {
     const session = await openSession(tracked.repo, { worktree: tracked.other, agent: "claude" });
     const ledger = await new Records(tracked.repo).readLedger();
 
-    const running = runEvidence(tracked.repo, session, ledger, { milestone: "B2", task: "T9 store", kind: "green", command: ["sh", "-c", "echo ran"], lineTiming: FAST });
+    const called = new Date();
+    const running = runEvidence(tracked.repo, session, ledger, { milestone: "B2", task: "T9 store", kind: "green", command: ["sh", "-c", "echo ran"], lineTiming: FAST }, called);
     await until(async () => (await lineTickets(tracked.root)).length === 2, "the run to join the line");
     const kinds = await ticketKinds(tracked.root);
     const joinedAt = Number((await lineTickets(tracked.root))[1]?.split("-")[1]);
@@ -39,6 +41,7 @@ describe("evidence_run and the build line", () => {
     expect(kept.recorded).toBe(true);
     expect(kept.record.waited).toBeGreaterThanOrEqual(2);
     expect(kept.record.seconds).toBeLessThan(kept.record.waited ?? 0);
+    expect(kept.record.started).toBe(new Date(called.getTime() + (kept.record.waited ?? 0) * 1000).toISOString());
     expect(await readFile(kept.logPath, "utf8")).toBe("ran\n");
     expect(await isThere(`${kept.logPath}.waited`)).toBe(false);
     expect(await lineTickets(tracked.root)).toEqual([]);
@@ -68,4 +71,27 @@ describe("evidence_run and the build line", () => {
     await expect(refused).rejects.toThrow(`the build line's folder ${lineFolder(tracked.root, "build")} could not be written: `);
     expect(await listEvidence(tracked.repo, "B2", "T9 store")).toEqual([]);
   });
+
+  test("a call given up while it waits leaves the line: no ticket, no run, no record, and the holder untouched", async () => {
+    const tracked = await lined([BUILD]);
+    const holder = await held(tracked);
+    const session = await openSession(tracked.repo, { worktree: tracked.other, agent: "claude" });
+    const ledger = await new Records(tracked.repo).readLedger();
+    const giving = new AbortController();
+
+    const running = runEvidence(tracked.repo, session, ledger, { milestone: "B2", task: "T9 store", kind: "green", command: ["sh", "-c", ": > ../../../ran"], lineTiming: FAST }, new Date(), giving.signal);
+    await until(async () => (await lineTickets(tracked.root)).length === 2, "the run to join the line");
+    const [own] = await lineTickets(tracked.root);
+    giving.abort();
+    const outcome = await Promise.race([running.then(() => "recorded", (error: unknown) => String(error)), delay(15_000).then(() => "still waiting after the call was given up")]);
+    const left = await lineTickets(tracked.root);
+    const place = await readFile(join(lineFolder(tracked.root, "build"), "places", "1"), "utf8").catch(() => "");
+    await release(join(tracked.root, "go"));
+    await Promise.all([holder.done, running.catch(() => undefined)]);
+
+    expect(outcome).toContain("the call was given up while it waited in the build line, so nothing ran and nothing is recorded");
+    expect([left, place.trim().split(" ")[1], await isThere(join(tracked.root, "ran"))]).toEqual([[own], own, false]);
+    expect(await listEvidence(tracked.repo, "B2", "T9 store")).toEqual([]);
+  }, LIMIT_MS);
 });
+

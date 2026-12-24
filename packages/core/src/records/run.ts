@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { createWriteStream } from "node:fs";
+import { createWriteStream, existsSync } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { TallyError } from "../errors.ts";
@@ -73,7 +73,43 @@ async function waitedOf(line: InTheLine, text: string): Promise<{ waited?: numbe
   return { waited: Number(said) };
 }
 
-export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, input: RunInput, now = new Date()): Promise<Kept & { logPath: string }> {
+interface Ran {
+  exit: number;
+  text: string;
+  gaveUp: boolean;
+}
+
+function ran(session: Session, input: RunInput, line: InTheLine, logPath: string, env: NodeJS.ProcessEnv, signal: AbortSignal | undefined): Promise<Ran> {
+  const [program = "", ...args] = line.argv;
+  return new Promise((done, fail) => {
+    const chunks: string[] = [];
+    const file = createWriteStream(logPath);
+    const child = spawn(program, args, { cwd: session.worktree, env, stdio: ["ignore", "pipe", "pipe"] });
+    let gaveUp = false;
+    const giveUp = (): void => {
+      if (line.waited === undefined || existsSync(line.waited)) return;
+      gaveUp = true;
+      child.kill("SIGTERM");
+    };
+    signal?.addEventListener("abort", giveUp, { once: true });
+    if (signal?.aborted === true) giveUp();
+    const take = (chunk: Buffer): void => {
+      file.write(chunk);
+      chunks.push(chunk.toString("utf8"));
+    };
+    child.stdout.on("data", take);
+    child.stderr.on("data", take);
+    child.on("error", (error) => fail(startFailure(session, input, program, error)));
+    child.on("close", (code) => {
+      signal?.removeEventListener("abort", giveUp);
+      file.end(() => done({ exit: code ?? 1, text: chunks.join(""), gaveUp }));
+    });
+  });
+}
+
+const MS_PER_SECOND = 1000;
+
+export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, input: RunInput, now = new Date(), signal?: AbortSignal): Promise<Kept & { logPath: string }> {
   if (input.command[0] === undefined) throw new TallyError("the command is empty");
   const stored = storedKind(input.kind);
   const track = writableTrack(repo, session, ledger, input);
@@ -82,23 +118,14 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
   const stamp = now.toISOString().replaceAll(/[:.]/g, "-");
   const logPath = join(folder, `${stamp}-${input.kind}-${safeName(input.task)}.log`);
   const line = await throughTheLine(repo, session, input, logPath);
-  const [program = "", ...args] = line.argv;
   const env = await landingEnvironment(repo, session.worktree, session.track);
   const ranOn = await treeState(session.worktree, session.track);
   const started = Date.now();
-  const { exit, text } = await new Promise<{ exit: number; text: string }>((done, fail) => {
-    const chunks: string[] = [];
-    const file = createWriteStream(logPath);
-    const child = spawn(program, args, { cwd: session.worktree, env, stdio: ["ignore", "pipe", "pipe"] });
-    const take = (chunk: Buffer): void => {
-      file.write(chunk);
-      chunks.push(chunk.toString("utf8"));
-    };
-    child.stdout.on("data", take);
-    child.stderr.on("data", take);
-    child.on("error", (error) => fail(startFailure(session, input, program, error)));
-    child.on("close", (code) => file.end(() => done({ exit: code ?? 1, text: chunks.join("") })));
-  });
+  const { exit, text, gaveUp } = await ran(session, input, line, logPath, env, signal);
+  if (gaveUp) {
+    await rm(line.waited ?? "", { force: true });
+    throw new TallyError(`the call was given up while it waited in the ${line.name ?? ""} line, so nothing ran and nothing is recorded`);
+  }
   const counted = totalsOf(text, repo.config.commands.totals);
   const waited = await waitedOf(line, text);
   const kept = await keepRun(repo, session, track, withSummary({
@@ -107,8 +134,8 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     ...stored,
     command: input.command,
     cwd: session.worktree,
-    started: now.toISOString(),
-    seconds: Math.max(0, (Date.now() - started) / 1000 - (waited.waited ?? 0)),
+    started: new Date(now.getTime() + (waited.waited ?? 0) * MS_PER_SECOND).toISOString(),
+    seconds: Math.max(0, (Date.now() - started) / MS_PER_SECOND - (waited.waited ?? 0)),
     exit,
     logPath,
     ...(input.note === undefined ? {} : { note: input.note }),

@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import type { ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { KINDS_AND_WORDS, Records, assertTargetLandable, assertTargetWritable, landAndRecord, landingLog, landingTarget, landTrack, loggedTests, runEvidence, trackOf, type CommandPlace } from "@tally/core";
 import { withAdd } from "./land.ts";
@@ -36,11 +37,13 @@ function registerLandRun(server: ToolHost, source: RepoSource): void {
   );
 }
 
+const signalOf = (extra: unknown): AbortSignal | undefined => (extra as Partial<ServerContext> | undefined)?.mcpReq?.signal;
+
 function registerEvidenceRun(server: ToolHost, source: RepoSource): void {
   server.registerTool(
     "evidence_run",
     { description: EVIDENCE_RUN, inputSchema: runInput },
-    ({ sessionId, ...input }) => inSession(source, sessionId, async (repo, session) => ok(await runEvidence(repo, session, await new Records(repo).readLedger(), defined(input)))),
+    ({ sessionId, ...input }, extra: unknown) => inSession(source, sessionId, async (repo, session) => ok(await runEvidence(repo, session, await new Records(repo).readLedger(), defined(input), new Date(), signalOf(extra)))),
   );
 }
 
