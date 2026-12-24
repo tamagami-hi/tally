@@ -32,6 +32,6 @@ function outside(repo: Repo, ledger: Ledger, track: string, one: Said): string[]
 }
 
 export function assertTrailersWritable(repo: Repo, ledger: Ledger, track: string, said: readonly Said[]): void {
-  const faults = said.flatMap((one) => outside(repo, ledger, track, one));
-  if (faults.length > 0) throw new TallyError(`${track}'s landing may not record what its commits name: ${faults.join("; ")}; ${GUARD_WAY}`);
+  const outsideTrack = said.flatMap((one) => outside(repo, ledger, track, one));
+  if (outsideTrack.length > 0) throw new TallyError(`${track}'s landing may not record what its commits name: ${outsideTrack.join("; ")}; ${GUARD_WAY}`);
 }
