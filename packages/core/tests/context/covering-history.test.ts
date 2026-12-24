@@ -45,6 +45,18 @@ describe("covering's tasks: why a file is as it is", () => {
     expect(answer.tasksTotal).toBe(2);
   });
 
+  test("a commit recorded on two tasks gives a row to each", async () => {
+    const tracked = await makeTracked();
+    const commit = await touch(tracked.root, "src/a.rs", "feat: both");
+    await recorded(tracked, "4 manifest", commit);
+    await recorded(tracked, "5 transcoder", commit);
+
+    const answer = await covering(tracked.repo, { paths: ["src/a.rs"] });
+
+    expect(answer.tasks.map((row) => row.task).sort()).toEqual(["B2:4 manifest", "B2:5 transcoder"]);
+    expect(answer.tasksTotal).toBe(2);
+  });
+
   test("a folder asked about covers what lies in it, and a path that begins with a dash is read as a path", async () => {
     const tracked = await makeTracked();
     const commit = await touch(tracked.root, "src/deep/a.rs", "feat: deep");

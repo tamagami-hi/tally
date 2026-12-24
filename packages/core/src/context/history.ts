@@ -36,20 +36,26 @@ type Home = Omit<HistoryRow, "commit" | "on">;
 const END_OF_COMMIT = "\0";
 const END_OF_FIELD = "\u001f";
 
-function homesIn(ledger: Ledger, cycle: number | undefined, into: Map<string, Home>): Map<string, Home> {
+type Homes = ReadonlyMap<string, readonly Home[]>;
+
+function homesIn(ledger: Ledger, cycle: number | undefined, into: Homes): Homes {
   const at = cycle === undefined ? {} : { cycle };
   const entries: [string, Home][] = [
     ...ledger.other.map((entry): [string, Home] => [entry.commit.slice(0, SHORT), { other: entry.note, ...at }]),
     ...ledger.milestones.flatMap((milestone) => milestone.tasks.flatMap((task) => [task.commit, ...task.also].flatMap((commit): [string, Home][] => (commit === undefined ? [] : [[commit.slice(0, SHORT), { task: refOf(milestone.id, task.id), ...(task.cites === undefined ? {} : { cites: task.cites }), ...at }]])))),
   ];
-  return new Map([...entries.filter(([commit]) => !into.has(commit)), ...into]);
+  const gathered = new Map(into);
+  for (const [commit, home] of entries) gathered.set(commit, [...(gathered.get(commit) ?? []), home]);
+  return gathered;
 }
 
-async function homes(repo: Repo): Promise<Map<string, Home>> {
+async function homes(repo: Repo): Promise<Homes> {
   const closed = await closedLedgersByCycle(repo);
   const current = homesIn(await new Records(repo).readLedger(), undefined, new Map());
   return closed.ledgers.reduce((sum, { n, ledger }) => homesIn(ledger, n, sum), current);
 }
+
+const rowOf = (home: Home, commit: string, on: string): HistoryRow => ({ ...(home.task === undefined ? {} : { task: home.task }), ...(home.other === undefined ? {} : { other: home.other }), commit, on, ...(home.cites === undefined ? {} : { cites: home.cites }), ...(home.cycle === undefined ? {} : { cycle: home.cycle }) });
 
 async function touching(repo: Repo, files: readonly string[]): Promise<{ commit: string; on: string }[]> {
   if (files.length === 0) return [];
@@ -65,12 +71,12 @@ export async function historyOf(repo: Repo, files: readonly string[], most = MOS
   let seen: ReadonlySet<string> = new Set();
   let rows: HistoryRow[] = [];
   for (const { commit, on } of await touching(repo, files)) {
-    const home = known.get(commit.slice(0, SHORT));
-    if (home === undefined) continue;
-    const key = home.task === undefined ? commit : `${home.task} ${home.cycle ?? ""}`;
-    if (seen.has(key)) continue;
-    seen = new Set([...seen, key]);
-    rows = [...rows, { ...(home.task === undefined ? {} : { task: home.task }), ...(home.other === undefined ? {} : { other: home.other }), commit, on, ...(home.cites === undefined ? {} : { cites: home.cites }), ...(home.cycle === undefined ? {} : { cycle: home.cycle }) }];
+    for (const home of known.get(commit.slice(0, SHORT)) ?? []) {
+      const key = home.task === undefined ? `${commit} other` : `${home.task} ${home.cycle ?? ""}`;
+      if (seen.has(key)) continue;
+      seen = new Set([...seen, key]);
+      rows = [...rows, rowOf(home, commit, on)];
+    }
   }
   return { rows: rows.slice(0, most), total: rows.length };
 }
