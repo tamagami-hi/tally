@@ -4,7 +4,8 @@ import { landTrack } from "../../src/land/run.ts";
 import { advance } from "../../src/land/turn.ts";
 import { Records } from "../../src/store/records.ts";
 import { edit } from "../support/landing.ts";
-import { ready, type Queued } from "../support/queue.ts";
+import { pickUpCommits } from "../../src/land/pickup.ts";
+import { ready, runHead, type Queued } from "../support/queue.ts";
 import { sh } from "../support/repo.ts";
 
 const GUARD = "a task is landed by its own track's landing or by an operator session: land it there, or take the trailer out";
@@ -60,14 +61,14 @@ describe("a landing with no task, and a trailer that names another track's task"
     expect(await q.main()).toBe(main);
   });
 
-  test("is refused by the direct landing, and one that records its own target does not read the trailers", async () => {
+  test("is refused by the direct landing, with a target of its own or none", async () => {
     const q = await ready();
     await planned(q);
     await named(q.engine.tree, "src/e.rs", "feat: e", "Task: M2:5 the fix");
     const deps = { runTests: async () => undefined, log: () => undefined };
 
     await expect(landTrack(q.repo, { track: "engine", files: [] }, deps)).rejects.toThrow("names M2:5 the fix, a task of track data");
-    await expect(landTrack(q.repo, { track: "engine", files: [], withTarget: true }, deps)).resolves.toMatchObject({ track: "engine" });
+    await expect(landTrack(q.repo, { track: "engine", files: [], withTarget: true }, deps)).rejects.toThrow("names M2:5 the fix, a task of track data");
   });
 
   test("a task of the main track is judged by the same rule as task_land", async () => {
@@ -76,5 +77,52 @@ describe("a landing with no task, and a trailer that names another track's task"
     await named(q.engine.tree, "src/e.rs", "feat: e", "Task: M2:7 main's");
 
     await expect(joinQueue(q.repo, q.engine.session, { files: [] })).rejects.toThrow("names M2:7 main's, a task of track main");
+  });
+});
+
+describe("a landing with a target of its own, and a trailer that names another track's task", () => {
+  test("is refused at the join and at the turn, as a landing with none is", async () => {
+    const q = await ready();
+    await planned(q);
+    const other = await named(q.engine.tree, "src/e.rs", "feat: e", "Task: M2:5 the fix");
+    const own = { milestone: "M2", task: "6 web" };
+
+    await expect(joinQueue(q.repo, q.engine.session, { files: [], target: own })).rejects.toThrow(`${other} 'feat: e' names M2:5 the fix, a task of track data`);
+    await sh(q.engine.tree, ["reset", "-q", "--hard", "HEAD~1"]);
+    await named(q.engine.tree, "src/f.rs", "feat: f", "Task: M2:6 web");
+    const ticket = await joinQueue(q.repo, q.engine.session, { files: [], target: own });
+    const late = await named(q.engine.tree, "src/g.rs", "feat: g", "Task: M2:5 the fix");
+    await advance(q.repo);
+
+    const failed = (await tickets(q)).find((one) => one.id === ticket.id);
+    expect(failed?.state).toBe("failed");
+    expect(failed?.problem).toContain(`${late} 'feat: g' names M2:5 the fix, a task of track data`);
+  });
+
+  test("lands as before when its commits name only its own tasks, or nothing", async () => {
+    const q = await ready();
+    await planned(q);
+    await named(q.engine.tree, "src/e.rs", "feat: e", "Task: M2:6 web");
+    await named(q.engine.tree, "src/f.rs", "feat: f");
+
+    expect(await joinQueue(q.repo, q.engine.session, { files: [], target: { milestone: "M2", task: "6 web" } })).toMatchObject({ state: "queued" });
+  });
+
+  test("after a recording that fails, the pickup records nothing the track may not write, since such a commit never lands", async () => {
+    const q = await ready();
+    await planned(q);
+    await named(q.engine.tree, "src/e.rs", "feat: e", "Task: M2:5 the fix");
+    const joined = await joinQueue(q.repo, q.engine.session, { files: [], target: { milestone: "M2", task: "6 web" } }).catch((error: unknown) => error);
+    if (!(joined instanceof Error)) {
+      await new Records(q.repo).update((ledger) => ({ ledger: { ...ledger, milestones: ledger.milestones.map((one) => ({ ...one, tasks: one.tasks.filter((task) => task.id !== "6 web") })) }, message: "6 web removed" }));
+      await advance(q.repo);
+      expect(await runHead(q.repo)).toBe(0);
+      await advance(q.repo);
+    }
+
+    await pickUpCommits(q.repo, new Date(Date.now() + 31_000));
+
+    const fix = (await new Records(q.repo).readLedger()).milestones[0]?.tasks.find((task) => task.id === "5 the fix");
+    expect(fix?.status).toBe("planned");
   });
 });

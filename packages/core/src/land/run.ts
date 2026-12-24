@@ -75,7 +75,7 @@ async function fastForward({ repo, main }: Attempt, target: string): Promise<voi
 
 async function assertLands({ repo, options, track, tree, main }: Attempt, tip: string): Promise<void> {
   checkTrackPaths(track, { files: options.files, committed: await filesChanged(tree, `${main}..${tip}`) }, true);
-  if (options.withTarget !== true) await checkLandingTrailers(repo, track, tree, `${main}..${tip}`);
+  await checkLandingTrailers(repo, track, tree, `${main}..${tip}`);
 }
 
 async function landInWorktree(attempt: Attempt): Promise<void> {
@@ -138,7 +138,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
     await assertBaseLanded(repo, track.name);
     const committed = await branchChanges(repo, track.branch);
     checkTrackPaths(track, { files: options.files, committed: await branchBrings(repo, track.branch, committed) });
-    if (options.withTarget !== true) await checkDirectTrailers(repo, track, options.messageFile === undefined ? undefined : resolve(options.messageFile));
+    await checkDirectTrailers(repo, track, options.messageFile === undefined ? undefined : resolve(options.messageFile));
     if (options.verifiedCode === undefined) await assertLinksFound(tree, root, config.commands.landing?.link ?? []);
     await checkCheckout(repo, [...options.files, ...committed]);
     await checkWorktree(tree, track.branch, options, config);

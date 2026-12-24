@@ -45,35 +45,39 @@ function assertAllNamed(ledger: Ledger, said: readonly Said[], refusal: string):
   if (all.length > 0) throw new TallyError(`${refusal}, ${NAME_EACH}: ${all.join("; ")}`);
 }
 
-export interface Untargeted {
+export interface Landing {
   track: string;
+  targeted: boolean;
   check?: "each" | "tip" | undefined;
   under?: readonly string[] | undefined;
 }
 
-const refusalOf = (landing: Untargeted): string | undefined => (landing.check === "tip" ? TIP_ON_TASK : landing.under === undefined ? undefined : UNDER_ON_TASK);
+const refusalOf = (landing: Landing): string | undefined => {
+  if (landing.targeted) return undefined;
+  return landing.check === "tip" ? TIP_ON_TASK : landing.under === undefined ? undefined : UNDER_ON_TASK;
+};
 
 const NO_LEDGER: Ledger = { schema: 1, baseline: "-------", milestones: [], other: [] };
 
 const ledgerIfNamed = async (repo: Repo, said: readonly Said[]): Promise<Ledger> => (said.some((one) => one.names.length > 0) ? new Records(repo).readLedger() : NO_LEDGER);
 
-async function assertUntargeted(repo: Repo, landing: Untargeted, said: readonly Said[]): Promise<void> {
+async function assertLandingTrailers(repo: Repo, landing: Landing, said: readonly Said[]): Promise<void> {
   const ledger = await ledgerIfNamed(repo, said);
   assertTrailersWritable(repo, ledger, landing.track, said);
   const refusal = refusalOf(landing);
   if (refusal !== undefined) assertAllNamed(ledger, said, refusal);
 }
 
-export async function checkJoinTrailers(repo: Repo, track: Track, landing: Untargeted, message: string | undefined): Promise<void> {
+export async function checkJoinTrailers(repo: Repo, track: Track, landing: Landing, message: string | undefined): Promise<void> {
   const commits = (await branchNames(repo, track.branch)).reverse().map(saidOf);
   const fresh = message === undefined ? [] : [{ said: `the new commit '${message.split("\n", 1)[0] ?? ""}'`, names: await namesOfMessage(repo, message) }];
-  await assertUntargeted(repo, landing, [...commits, ...fresh]);
+  await assertLandingTrailers(repo, landing, [...commits, ...fresh]);
 }
 
-export async function checkTurnTrailers(repo: Repo, landing: Untargeted, commits: readonly string[]): Promise<void> {
+export async function checkTurnTrailers(repo: Repo, landing: Landing, commits: readonly string[]): Promise<void> {
   if (commits.length === 0) return;
   const said = (await trailersOfCommits(repo.root, commits)).map(saidOf);
-  await assertUntargeted(repo, landing, said);
+  await assertLandingTrailers(repo, landing, said);
 }
 
 export async function checkDirectTrailers(repo: Repo, track: Track, messageFile: string | undefined): Promise<void> {

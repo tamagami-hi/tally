@@ -119,7 +119,7 @@ async function prepare(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket> {
     await refuseRecordChanges(repo, checkout, base, top);
     const changed = await filesChanged(root, `${base}..${top}`);
     checkTrackPaths(track, { files: ticket.files, committed: changed }, true);
-    if (ticket.target === undefined) await checkTurnTrailers(repo, ticket, commits);
+    await checkTurnTrailers(repo, { ...ticket, targeted: ticket.target !== undefined }, commits);
     await checkCheckout(repo, changed);
     if (ticket.verified !== undefined && commits.length > 0) return await landVerified(repo, ticket, made, checkout, top, commits, now);
     if (commits.length === 0) return ended(ticket, "landed", now, { committed: made, landed: { head: short(base), commits: [] }, note: "nothing new to land" });
