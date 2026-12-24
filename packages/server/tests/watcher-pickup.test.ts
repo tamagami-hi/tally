@@ -140,7 +140,7 @@ describe("the tick picks up the commits that name their task", () => {
     watcher.start();
     try {
       await vi.waitFor(async () => expect(findTask(findMilestone(await new Records(tracked.repo).readLedger(), "B2"), "8 later")).toMatchObject({ status: "landed", commit }), PATIENCE);
-      expect(runs.length).toBe(2);
+      await vi.waitFor(() => expect(runs.length).toBe(2), PATIENCE);
     } finally {
       await watcher.stop();
     }
