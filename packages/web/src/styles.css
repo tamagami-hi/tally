@@ -159,6 +159,9 @@ h1, h2, h3, p { margin: 0; }
 
 .tracks { display: grid; gap: var(--gap); }
 .tracks > .shared { margin-top: 0; padding-top: 0; border-top: 0; }
+.shared-file { display: grid; font-family: var(--mono); font-size: 12px; }
+.shared-path { white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.shared-tracks { color: var(--faint); }
 .track { border: 1px solid var(--line); border-left: 4px solid var(--branch); border-radius: var(--radius); padding: var(--gap-s) var(--pad-s); background: var(--panel); min-width: 0; overflow: hidden; }
 .track.main { border: 2px solid var(--accent); padding-top: 0; }
 .track-top { display: flex; align-items: center; justify-content: space-between; gap: var(--pad-s); }

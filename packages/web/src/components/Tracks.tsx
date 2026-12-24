@@ -69,12 +69,12 @@ function Shared({ overlaps }: { overlaps: Overlaps | undefined }) {
       </summary>
       <ul>
         {overlaps.files.map((one) => (
-          <li key={one.file} className="file">
-            <span className="truncate" title={one.file}>{one.file}</span>
-            <span className="diff">{one.tracks.join(", ")}</span>
+          <li key={one.file} className="shared-file">
+            <span className="shared-path">{one.file}</span>
+            <span className="shared-tracks">{one.tracks.join(", ")}</span>
           </li>
         ))}
-        {more > 0 ? <li className="file">and {more} more</li> : null}
+        {more > 0 ? <li className="shared-file"><span className="shared-tracks">and {more} more</span></li> : null}
       </ul>
     </details>
   );
