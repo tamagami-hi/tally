@@ -29,8 +29,10 @@ describe("a problem the watcher said once", () => {
       await vi.waitFor(() => expect(watcher.lastFailure).toMatch(UNWRITABLE), PATIENCE);
       await rm(folder);
       await vi.waitFor(() => expect(watcher.lastFailure).toBeUndefined(), PATIENCE);
+      await watcher.stop();
       await rm(folder, { recursive: true, force: true });
       await writeFile(folder, "not a folder");
+      watcher.start();
       await vi.waitFor(() => expect(watcher.lastFailure).toMatch(UNWRITABLE), PATIENCE);
     } finally {
       await watcher.stop();
