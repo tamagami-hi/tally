@@ -34,10 +34,14 @@ export interface LandInput {
 
 export const ADD_IT = "give add: true to add it as a new task";
 
+const spelledAs = (id: string): string => id.trim().toLowerCase();
+
 export function assertLandable(ledger: Ledger, target: { milestone: string; task: string; add?: boolean | undefined }): void {
   const milestone = findMilestone(ledger, target.milestone);
-  if (target.add === true || findTask(milestone, target.task) !== undefined) return;
-  throw new TallyError(`${notPlanned(milestone, target.task)}; ${ADD_IT}`);
+  if (findTask(milestone, target.task) !== undefined) return;
+  if (target.add !== true) throw new TallyError(`${notPlanned(milestone, target.task)}; ${ADD_IT}`);
+  const twin = milestone.tasks.find((task) => spelledAs(task.id) === spelledAs(target.task));
+  if (twin !== undefined) throw new TallyError(`'${target.task}' differs from '${twin.id}' in ${milestone.id} only by letter case or spaces at its ends; land it as '${twin.id}'`);
 }
 
 export interface WaitInput {
