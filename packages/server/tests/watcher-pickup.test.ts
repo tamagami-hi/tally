@@ -61,13 +61,15 @@ describe("the tick picks up the commits that name their task", () => {
     let clock = Date.parse("2026-12-24T10:00:00.000Z");
     const { calls, pickUp } = counting(async () => { throw new TallyError("the ledger could not be written"); });
     const lines: string[] = [];
-    const watcher = new Watcher(tracked.repo, { intervalMs: 25, log: (line) => lines.push(line), pickUp, now: () => clock });
+    const ticks: number[] = [];
+    const watcher = new Watcher(tracked.repo, { intervalMs: 25, log: (line) => lines.push(line), pickUp, now: () => { ticks.push(1); return clock; } });
 
     watcher.start();
     try {
       await vi.waitFor(() => expect(watcher.lastFailure).toMatch(/the commits' Task trailers were not picked up: the ledger could not be written; tried again when main moves or in 5 minutes/), PATIENCE);
       clock += 2 * 60_000;
-      await new Promise((done) => setTimeout(done, 300));
+      const seen = ticks.length;
+      await vi.waitFor(() => expect(ticks.length).toBeGreaterThan(seen + 10), PATIENCE);
       expect(calls.length).toBe(1);
       clock += PICKUP_PAUSE_MS;
       await vi.waitFor(() => expect(calls.length).toBe(2), PATIENCE);
