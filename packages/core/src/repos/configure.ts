@@ -8,6 +8,7 @@ import { readJson, writeJsonAtomic } from "../store/json.ts";
 import { withLock } from "../store/lock.ts";
 import { SCRATCH_ROOT } from "../state/scratch.ts";
 import { CONFIG_FILE, RECORDS_DIR, type Repo } from "../store/records.ts";
+import { writeOpenRunners, type RunnersWritten } from "./runners-again.ts";
 
 type Keyed = Record<string, unknown>;
 
@@ -60,7 +61,9 @@ function withReviewsFrom(current: Keyed, given: Keyed, now: Date): Keyed {
   return { ...given, [REVIEWS]: { ...asked, from } };
 }
 
-export async function configureRepo(repo: Repo, session: Pick<Session, "track" | "agent">, asked: Keyed, now = new Date()): Promise<{ config: Config; changed: string[]; commit: string | null }> {
+const RUNNERS_FOLLOW = "commands";
+
+export async function configureRepo(repo: Repo, session: Pick<Session, "track" | "agent">, asked: Keyed, now = new Date()): Promise<{ config: Config; changed: string[]; commit: string | null; runners?: RunnersWritten }> {
   if (!isOperator(repo, session)) throw new TallyError("only an operator session changes the config; a track that wants a change asks a question with question_add");
   const changed = Object.keys(asked);
   if (changed.length === 0) throw new TallyError("changing the config needs at least one of its keys");
@@ -75,5 +78,6 @@ export async function configureRepo(repo: Repo, session: Pick<Session, "track" |
     return fitting;
   });
   const commit = await commitRecords(repo, `config changed by ${session.agent}: ${changed.join(", ")}`);
-  return { config, changed, commit };
+  if (!changed.includes(RUNNERS_FOLLOW)) return { config, changed, commit };
+  return { config, changed, commit, runners: await writeOpenRunners(repo) };
 }
