@@ -10,7 +10,7 @@ import { keepsContextAsRecords } from "../schema/config.ts";
 import type { Ledger, Milestone, Task } from "../schema/ledger.ts";
 import { listClaims, type Claim } from "../state/claims.ts";
 import { listLocks, type HeldLock } from "../state/locks.ts";
-import { listSessions, type Session } from "../state/sessions.ts";
+import { isOperator, listSessions, type Session } from "../state/sessions.ts";
 import { openQuestions } from "../status/questions.ts";
 import { ownersOf } from "../status/summary.ts";
 import type { Repo } from "../store/records.ts";
@@ -25,6 +25,16 @@ export interface PackInput {
   track?: string;
   milestone?: string;
   task?: string;
+  session?: Session;
+}
+
+const NEEDS_TRACK = "a track pack needs the track";
+
+function packTrack(repo: Repo, input: PackInput): string {
+  if (input.track !== undefined) return input.track;
+  if (input.session === undefined) throw new TallyError(NEEDS_TRACK);
+  if (isOperator(repo, input.session)) throw new TallyError(`${NEEDS_TRACK}: this session is an operator's, on ${repo.config.mainBranch}; give track`);
+  return input.session.track;
 }
 
 export interface Pack {
@@ -59,10 +69,8 @@ export async function contextPack(repo: Repo, input: PackInput): Promise<Pack> {
   switch (input.level) {
     case "project":
       return project(repo, ledger, { claims, locks, sessions });
-    case "track": {
-      if (input.track === undefined) throw new TallyError("a track pack needs the track");
-      return track(repo, ledger, input.track, claims, locks, sessions);
-    }
+    case "track":
+      return track(repo, ledger, packTrack(repo, input), claims, locks, sessions);
     case "milestone": {
       if (input.milestone === undefined) throw new TallyError("a milestone pack needs the milestone");
       return milestone(repo, findMilestone(ledger, input.milestone), claims);

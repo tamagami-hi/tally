@@ -55,7 +55,7 @@ Any client that speaks streamable HTTP can use the `/mcp` URL instead. The servi
 ## 4. A session's first minute
 
 1. `session_open` with the absolute path of your worktree, your track's name (from `config.json`) and who you are. The path must be that track's worktree and on its branch, or the harness refuses and says which. The repository's own checkout on its main branch opens an operator session, which may write any track.
-2. `context_pack` at your level: `project` (the rules, the milestones, who is working), `track` (your tasks, your current hand-off), `milestone`, or `task` (the task, its evidence so far, the hand-off). Read that instead of ten documents; it is assembled from the records at that moment.
+2. `context_pack` at your level: `project` (the rules, the milestones, who is working), `track` (your tasks, your current hand-off; with your `sessionId` and no `track` it is your session's track, and an operator session on `main`, which has none, is told to give `track`), `milestone`, or `task` (the task, its evidence so far, the hand-off). Read that instead of ten documents; it is assembled from the records at that moment.
 3. A plan section the pack points at is a file in your worktree: read it there. The board's Docs page shows the same documents.
 
 ## 5. A task's life
