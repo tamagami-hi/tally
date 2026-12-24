@@ -105,4 +105,22 @@ describe("the runner and the build line", () => {
 
     expect(partial).toEqual([]);
   }, LIMIT_MS);
+
+  test("two lines do not hold each other up: a run of the second line's kind runs while the first line is full", async () => {
+    const { tree, other, root } = await lined([BUILD, { name: "lint", places: 1, kinds: ["clippy"] }]);
+    const holder = startRun(tree, ["green", ...TASK, "--", ...holding(join(root, "held"), join(root, "go"))]);
+    await until(() => isThere(join(root, "held")), "the holder to take the build line's place");
+
+    const lint = startRun(other, ["clippy", "--task", "B2:T9 store", "--", "true"]);
+    let ended = false;
+    void lint.done.then(() => (ended = true));
+    await until(() => ended || lint.err().includes("waiting"), "the lint run to end or to wait");
+    const waitedBehindTheBuild = lint.err().includes("waiting");
+    await release(join(root, "go"));
+    const [linted] = await Promise.all([lint.done, holder.done]);
+
+    expect([waitedBehindTheBuild, linted.code]).toEqual([false, 0]);
+    expect(await lineTickets(root, "lint")).toEqual([]);
+  }, LIMIT_MS);
 });
+
