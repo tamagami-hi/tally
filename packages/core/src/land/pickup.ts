@@ -37,15 +37,20 @@ async function inFlight(repo: Repo, now: Date): Promise<ReadonlySet<string>> {
   return new Set([...commits, ...(await markedCommits(repo, now))].map(shortOf));
 }
 
-async function decided(repo: Repo, now: Date, most: number): Promise<Planned | undefined> {
-  return withLock(landingLockPath(repo), async () => {
-    const ledger = await new Records(repo).readLedger();
-    const owed = await owedCommits(repo, ledger);
-    if (owed.missing.length === 0) return undefined;
-    const flying = await inFlight(repo, now);
-    const commits = owed.missing.map(hashOfLine).filter((commit) => !flying.has(shortOf(commit))).reverse();
-    return plansOf(ledger, await trailersOfCommits(repo.root, commits), most);
-  }, DECIDING);
+export type Between = () => Promise<unknown>;
+
+const nothingBetween: Between = async () => undefined;
+
+const inFlightUnderLock = (repo: Repo, now: Date): Promise<ReadonlySet<string>> => withLock(landingLockPath(repo), () => inFlight(repo, now), DECIDING);
+
+async function decided(repo: Repo, now: Date, most: number, between: Between): Promise<Planned | undefined> {
+  const ledger = await new Records(repo).readLedger();
+  const owed = await owedCommits(repo, ledger);
+  if (owed.missing.length === 0) return undefined;
+  const read = await trailersOfCommits(repo.root, owed.missing.map(hashOfLine).reverse());
+  await between();
+  const flyingAfterTheOwedRead = await inFlightUnderLock(repo, now);
+  return plansOf(ledger, read.filter((one) => !flyingAfterTheOwedRead.has(shortOf(one.commit))), most);
 }
 
 export async function committedRecords(repo: Repo, messages: readonly string[]): Promise<{ commit: string | null; problem?: string }> {
@@ -65,8 +70,8 @@ export async function recordNamed(repo: Repo, planned: Planned, extra: Extra, no
   return { recorded: done.messages, commit, left: planned.left, more: planned.more, problems: [...done.problems, ...(problem === undefined ? [] : [problem])] };
 }
 
-export async function pickUpCommits(repo: Repo, now = new Date(), most = MOST_PICKED): Promise<PickedUp> {
-  const planned = await decided(repo, now, most);
+export async function pickUpCommits(repo: Repo, now = new Date(), most = MOST_PICKED, between: Between = nothingBetween): Promise<PickedUp> {
+  const planned = await decided(repo, now, most, between);
   if (planned === undefined || planned.plans.length === 0) return { ...NOTHING, left: planned?.left ?? 0 };
   await checkOnMain(repo);
   return recordNamed(repo, planned, {}, now);

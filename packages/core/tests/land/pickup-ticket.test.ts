@@ -117,6 +117,19 @@ describe("a landing's commits, seen by the pickup and by the landing's own recor
     expect(await recordingOf(q.repo, ticket.id)).toBe(`M2 '5 the fix': landed at ${second}`);
   });
 
+  test("a recording that comes between the pickup's read of what main owes and its read of what is in flight leaves nothing recorded twice", async () => {
+    const q = await ready();
+    await planned(q);
+    const commit = await onBranch(q, "src/a.rs", "feat: a", "Task: M2:6 the rest");
+    const ticket = await landedBy(q, [commit], { target: { milestone: "M2", task: "5 the fix" } });
+
+    const picked = await pickUpCommits(q.repo, later(1), undefined, () => recordLanded(q.repo, ticket, later(1)));
+
+    expect(picked.recorded).toEqual([]);
+    expect(await taskOf(q.repo, "5 the fix")).toMatchObject({ status: "landed", commit });
+    expect(await taskOf(q.repo, "6 the rest")).toMatchObject({ status: "planned" });
+  });
+
   test("a landing never recorded is the pickup's once thirty seconds have passed", async () => {
     const { q, first } = await landedWithTask();
 
