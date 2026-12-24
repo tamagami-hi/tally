@@ -1,7 +1,8 @@
 import { resolve } from "node:path";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { TallyError, advance, joinQueue, landingTarget, ticketStates, ticketView, trackSession, waitForTicket } from "@tally/core";
+import { TallyError, advance, joinQueue, landingTarget, ticketStates, ticketView, trackSession, waitForTicket, writeTicketFiles } from "@tally/core";
+import { QUEUE_MOVES } from "./watcher.ts";
 import { insideWorkspace } from "./folders.ts";
 import { Forbidden } from "./guard.ts";
 import type { Hub } from "./hub.ts";
@@ -104,14 +105,15 @@ export function cliRoutes(hub: Hub, run: CliRunner | undefined, workspace: strin
       ...(target === undefined ? {} : { target }),
     });
     await advance(repo);
-    return c.json({ repo: repo.name, ...(await ticketView(repo, ticket.id)) });
+    await writeTicketFiles(repo);
+    return c.json({ repo: repo.name, ...(await ticketView(repo, ticket.id, QUEUE_MOVES)) });
   });
   api.get("/cli/land/:name/:ticket", async (c) => {
     cliOnly(c);
     const after = z.enum(ticketStates).optional().safeParse(c.req.query("after"));
     const seconds = Math.min(Math.max(Number(c.req.query("seconds") ?? MAX_WAIT_SECONDS) || 1, 1), MAX_WAIT_SECONDS);
     const repo = await hub.repos.get(c.req.param("name"));
-    return c.json({ repo: repo.name, ...(await waitForTicket(repo, c.req.param("ticket"), after.success ? after.data : undefined, seconds)) });
+    return c.json({ repo: repo.name, ...(await waitForTicket(repo, c.req.param("ticket"), after.success ? after.data : undefined, seconds, QUEUE_MOVES)) });
   });
   return api;
 }

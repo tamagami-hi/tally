@@ -1,7 +1,7 @@
 import { readFile, realpath } from "node:fs/promises";
 import { relative, resolve } from "node:path";
 import { z } from "zod";
-import { COORDINATOR_LANDS, TallyError, advance, buildersLand, cancelLanding, joinQueue, landingTarget, ticketStates, ticketView, underOf, waitForTicket, type LandingTarget, type Repo } from "@tally/core";
+import { COORDINATOR_LANDS, TallyError, advance, buildersLand, cancelLanding, joinQueue, landingTarget, ticketStates, ticketView, underOf, waitForTicket, writeTicketFiles, type LandingTarget, type Repo } from "@tally/core";
 import { deferredInput } from "../deferred-input.ts";
 import { ok } from "../respond.ts";
 import { inSession, type RepoSource } from "../source.ts";
@@ -36,7 +36,7 @@ async function messageOfLanding(worktree: string, message: string | undefined, m
   return readFile(real, "utf8");
 }
 
-export function registerLandTools(server: ToolHost, source: RepoSource, role?: Role): void {
+export function registerLandTools(server: ToolHost, source: RepoSource, role?: Role, moving = false): void {
   server.registerTool(
     "land_start",
     {
@@ -49,7 +49,8 @@ export function registerLandTools(server: ToolHost, source: RepoSource, role?: R
       const text = await messageOfLanding(session.worktree, message, messageFile);
       const ticket = await joinQueue(repo, session, { files, deferred, check, ...(text === undefined ? {} : { message: text }), ...(target === undefined ? {} : { target }) });
       await advance(repo);
-      return ok(await ticketView(repo, ticket.id));
+      if (moving) await writeTicketFiles(repo);
+      return ok(await ticketView(repo, ticket.id, moving));
     }),
   );
   server.registerTool(
@@ -58,14 +59,14 @@ export function registerLandTools(server: ToolHost, source: RepoSource, role?: R
       description: "Wait up to 30 seconds for a landing ticket to leave the state given in `after`. `turn`: run the `run` command now; `landed` and `failed` end the ticket, and a failure's `problem` names the commit, the exit and the log. Call again while it is `queued`, or at `turn` while the script runs.",
       inputSchema: { sessionId: z.string(), ticket: z.string(), after: z.enum(ticketStates).optional().describe("the state you last saw"), seconds: z.number().int().positive().max(MAX_WAIT_SECONDS).default(MAX_WAIT_SECONDS) },
     },
-    ({ sessionId, ticket, after, seconds }) => inSession(source, sessionId, async (repo) => ok(await waitForTicket(repo, ticket, after, seconds))),
+    ({ sessionId, ticket, after, seconds }) => inSession(source, sessionId, async (repo) => ok(await waitForTicket(repo, ticket, after, seconds, moving))),
   );
   server.registerTool(
     "land_cancel",
     { description: "Take a ticket out of the landing queue, or stop one at its turn: its commit is undone, and the script runs no more commits and stops the running check and what it started in its process group. Refused once the ticket has landed.", inputSchema: { sessionId: z.string(), ticket: z.string() } },
     ({ sessionId, ticket }) => inSession(source, sessionId, async (repo, session) => {
       await cancelLanding(repo, session, ticket);
-      return ok(await ticketView(repo, ticket));
+      return ok(await ticketView(repo, ticket, moving));
     }),
   );
 }

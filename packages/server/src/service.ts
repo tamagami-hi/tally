@@ -7,6 +7,7 @@ import { cliRoutes, type CliRunner } from "./cli-api.ts";
 import { listFolders } from "./folders.ts";
 import { guarded } from "./guard.ts";
 import type { Hub } from "./hub.ts";
+import { QUEUE_MOVES } from "./watcher.ts";
 import { operatorRoutes } from "./operator.ts";
 import { eventStream, repoRoutes } from "./repo-api.ts";
 import { staticFiles } from "./static.ts";
@@ -39,7 +40,7 @@ export function createServiceApp({ hub, webDir, workspace, defaults, cli, usage,
   app.route("/api", repoRoutes(() => hub.default()));
   app.all("/api/*", (c) => c.json({ error: "not found" }, 404));
   hub.follow((roots) => endpoints.keepListed(roots));
-  const whole: EndpointAt = async (_c, role) => endpoints.at(addressOf("/mcp", role), () => mcpEndpoint(manyRepos(hub.repos), usage, role));
+  const whole: EndpointAt = async (_c, role) => endpoints.at(addressOf("/mcp", role), () => mcpEndpoint(manyRepos(hub.repos), usage, role, QUEUE_MOVES));
   app.all("/mcp", serving(whole));
   app.all(ASK_ADDRESS, serving(async () => endpoints.at(ASK_ADDRESS, () => askEndpoint())));
   servingRoles(app, "/mcp", whole);
@@ -47,7 +48,7 @@ export function createServiceApp({ hub, webDir, workspace, defaults, cli, usage,
     const name = c.req.param("name") ?? "";
     const entry = (await hub.repos.entries()).find((listed) => listed.name === name);
     if (entry === undefined) return c.json({ error: `no repository ${name} is listed; repo_list names those that are` }, 404);
-    return endpoints.at(addressOf(`/r/${name}/mcp`, role), () => mcpEndpoint(boundRepo(hub.repos, name), usage, role), { name, root: entry.root });
+    return endpoints.at(addressOf(`/r/${name}/mcp`, role), () => mcpEndpoint(boundRepo(hub.repos, name), usage, role, QUEUE_MOVES), { name, root: entry.root });
   };
   app.all("/r/:name/mcp", serving(bound));
   servingRoles(app, "/r/:name/mcp", bound);

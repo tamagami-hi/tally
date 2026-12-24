@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { stat } from "node:fs/promises";
 import { isAbsolute } from "node:path";
 import { z } from "zod";
 import { TallyError } from "../errors.ts";
@@ -15,6 +16,8 @@ import { assertTargetLandable } from "./record.ts";
 import { checkTrackPaths } from "./checks.ts";
 import { branchBrings, branchChanges, checkCheckout } from "./operator.ts";
 import { isDocumentation, statePath, trackOf, worktreeOf } from "./paths.ts";
+import { runningOf } from "./running.ts";
+import { ticketFiles } from "./wait-script.ts";
 
 export const ticketStates = ["queued", "turn", "landed", "failed", "cancelled"] as const;
 
@@ -72,7 +75,7 @@ export interface TicketView {
   state: Ticket["state"];
   check?: "tip";
   position: number | null;
-  ahead: { track: string; agent: string; state: Ticket["state"]; since: string }[];
+  ahead: { track: string; agent: string; state: Ticket["state"]; since: string; running?: string }[];
   run?: string;
   landed?: Ticket["landed"];
   note?: string;
@@ -180,17 +183,29 @@ export async function cancelTicket(repo: Repo, session: Session, id: string, now
   });
 }
 
-export async function ticketView(repo: Repo, id: string): Promise<TicketView> {
+async function aheadOf(repo: Repo, one: Ticket, now: Date): Promise<TicketView["ahead"][number]> {
+  const running = await runningOf(repo, one, now);
+  return { track: one.track, agent: one.agent, state: one.state, since: one.turn?.startedAt ?? one.since, ...(running === undefined ? {} : { running }) };
+}
+
+async function runOf(ticket: Ticket, moving: boolean): Promise<string | undefined> {
+  const { script } = ticketFiles(ticket.worktree, ticket.id);
+  if (moving && isActive(ticket) && (await stat(script).then(() => true, () => false))) return `sh ${script}`;
+  return ticket.state === "turn" && ticket.turn !== undefined ? `sh ${ticket.turn.script}` : undefined;
+}
+
+export async function ticketView(repo: Repo, id: string, moving = false, now = new Date()): Promise<TicketView> {
   const { ticket, queue } = await findTicket(repo, id);
   const active = queue.tickets.filter(isActive);
   const index = active.findIndex((one) => one.id === id);
+  const run = await runOf(ticket, moving);
   return {
     ticket: ticket.id,
     state: ticket.state,
     ...(ticket.check === "tip" ? { check: "tip" as const } : {}),
     position: index === -1 ? null : index,
-    ahead: index === -1 ? [] : active.slice(0, index).map((one) => ({ track: one.track, agent: one.agent, state: one.state, since: one.turn?.startedAt ?? one.since })),
-    ...(ticket.state === "turn" && ticket.turn !== undefined ? { run: `sh ${ticket.turn.script}` } : {}),
+    ahead: index === -1 ? [] : await Promise.all(active.slice(0, index).map((one) => aheadOf(repo, one, now))),
+    ...(run === undefined ? {} : { run }),
     ...(ticket.landed === undefined ? {} : { landed: ticket.landed }),
     ...(ticket.note === undefined ? {} : { note: ticket.note }),
     ...(ticket.problem === undefined ? {} : { problem: ticket.problem }),

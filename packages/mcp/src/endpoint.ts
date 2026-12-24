@@ -162,10 +162,10 @@ export function endpointFor(build: (revision: Revision) => McpServer): McpEndpoi
   };
 }
 
-export function mcpEndpoint(from: Repo | RepoSource, usage?: Usage, role?: Role): McpEndpoint {
+export function mcpEndpoint(from: Repo | RepoSource, usage?: Usage, role?: Role, moving = false): McpEndpoint {
   const source = isSource(from) ? from : oneRepo(from);
   const place = commandsRunIn();
-  return endpointFor(() => createTallyServer(source, DECORATORS, place, usage, role));
+  return endpointFor(() => createTallyServer(source, DECORATORS, place, usage, role, moving));
 }
 
 export const askEndpoint = (): McpEndpoint => endpointFor((revision) => createAskServer(revision));

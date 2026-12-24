@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { CONTEXT_DIR, CloseBusy, Records, advance, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, statePath, takeResults, worktrees, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
+import { CONTEXT_DIR, CloseBusy, Records, advance, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
 import { commitCount, commitGraph, graphBranches, type LaidCommit } from "./graph.ts";
 
 export interface QueuedLanding {
@@ -10,6 +10,7 @@ export interface QueuedLanding {
   agent: string;
   state: "queued" | "turn";
   since: string;
+  running?: string;
 }
 
 export interface LiveState {
@@ -60,7 +61,10 @@ export async function fingerprint(repo: Repo): Promise<string> {
 
 async function landings(repo: Repo): Promise<QueuedLanding[]> {
   const waiting = (await queueFile(repo).read()).tickets.filter(isActive);
-  return waiting.map((ticket) => ({ ticket: ticket.id, track: ticket.track, agent: ticket.agent, state: ticket.state === "turn" ? "turn" : "queued", since: ticket.turn?.startedAt ?? ticket.since }));
+  return Promise.all(waiting.map(async (ticket): Promise<QueuedLanding> => {
+    const running = await runningOf(repo, ticket);
+    return { ticket: ticket.id, track: ticket.track, agent: ticket.agent, state: ticket.state === "turn" ? "turn" : "queued", since: ticket.turn?.startedAt ?? ticket.since, ...(running === undefined ? {} : { running }) };
+  }));
 }
 
 export async function snapshot(repo: Repo): Promise<Snapshot> {
@@ -89,6 +93,7 @@ const toStderr = (line: string): void => void process.stderr.write(`${line}\n`);
 const UNNAMED = "a repository";
 
 export const PROBLEM_HOLD_MS = 60 * 60 * 1000;
+export const QUEUE_MOVES = true;
 export const DEFAULT_INTERVAL_MS = 2_000;
 
 interface Held {
@@ -107,6 +112,7 @@ export class Watcher {
   private inFlight: Promise<void> = Promise.resolve();
   private failure: string | undefined;
   private held: readonly Held[] = [];
+  private said: ReadonlySet<string> = new Set();
   private readonly holdMs: number;
   private readonly now: () => number;
   private readonly log: (line: string) => void;
@@ -169,6 +175,12 @@ export class Watcher {
     return all.length === 0 ? undefined : all.join("; ");
   }
 
+  private unsaid(problems: readonly string[]): string[] {
+    const fresh = problems.filter((problem) => !this.said.has(problem));
+    this.said = new Set([...this.said, ...fresh]);
+    return fresh;
+  }
+
   private told(): void {
     if (this.failure === this.logged) return;
     if (this.failure !== undefined) this.log(problemLine(this.name, this.failure));
@@ -188,6 +200,7 @@ export class Watcher {
         this.hold((await closeIdleSessions(repo)).problems);
         const idle = await closeIdleTracks(repo, undefined, this.disk);
         await advance(repo);
+        this.hold(this.unsaid(await writeTicketFiles(repo)));
         await flushPendingPhase(repo);
         const now = await fingerprint(repo);
         if (now !== this.last) {

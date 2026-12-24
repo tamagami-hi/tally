@@ -6,7 +6,7 @@ import { guarded } from "./guard.ts";
 import { roleRoutes, serving, servingRoles, type EndpointAt } from "./roles.ts";
 import { eventStream, repoRoutes } from "./repo-api.ts";
 import { staticFiles } from "./static.ts";
-import type { Watcher } from "./watcher.ts";
+import { QUEUE_MOVES, type Watcher } from "./watcher.ts";
 
 export { redactedConfig } from "./repo-api.ts";
 
@@ -26,7 +26,7 @@ export function createApp({ repo, watcher, webDir, usage, endpoints = new Endpoi
   app.route("/api", repoRoutes(async () => ({ repo: await live.current(), watcher })));
   app.get("/api/*", (c) => c.json({ error: "not found" }, 404));
   const source = oneRepo(repo);
-  const at: EndpointAt = async (_c, role) => endpoints.at(addressOf("/mcp", role), () => mcpEndpoint(source, usage, role));
+  const at: EndpointAt = async (_c, role) => endpoints.at(addressOf("/mcp", role), () => mcpEndpoint(source, usage, role, QUEUE_MOVES));
   app.all("/mcp", serving(at));
   servingRoles(app, "/mcp", at);
   app.get("/events", (c) => eventStream(c, watcher));

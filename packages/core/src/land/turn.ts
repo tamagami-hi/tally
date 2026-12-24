@@ -17,9 +17,10 @@ import { fingerprint, statePath, trackOf } from "./paths.ts";
 import { isActive, putTicket, queueFile, swapTicket, ticketView, type Ticket, type TicketView } from "./queue.ts";
 import { recordLanding } from "./record.ts";
 import { stageNamed } from "./stage.ts";
-import { LOGS } from "./runner.ts";
+import { LANDING_FOLDER } from "./wait-script.ts";
+import { turnLogPath } from "./running.ts";
 
-export const LANDING_DIR = ".temp/tally/landing";
+export const LANDING_DIR = LANDING_FOLDER;
 
 const START_MS = 120_000;
 const STALL_MS = 60_000;
@@ -125,7 +126,7 @@ async function prepare(repo: Repo, ticket: Ticket, now: Date): Promise<Ticket> {
     const result = join(ticket.worktree, LANDING_DIR, name);
     const script = `${result}.sh`;
     await mkdir(dirname(script), { recursive: true });
-    await writeFile(`${script}.tmp`, landScript({ repo, track, tree: ticket.worktree, checkout, plan, resultDir: result, log: join(root, LOGS, track.name, `land-${name}.log`), name, owner: ownerFile(ticket) }));
+    await writeFile(`${script}.tmp`, landScript({ repo, track, tree: ticket.worktree, checkout, plan, resultDir: result, log: turnLogPath(repo, track.name, name), name, owner: ownerFile(ticket) }));
     await chmod(`${script}.tmp`, 0o755);
     await rename(`${script}.tmp`, script);
     await writeFile(`${ownerFile(ticket)}.tmp`, `${name}\n`);
@@ -157,7 +158,7 @@ async function stalled(result: string, startedAt: string, now: Date): Promise<st
   const waited = now.getTime() - new Date(startedAt).getTime();
   if (waited > LIMIT_MS) return `it passed the turn's limit of ${LIMIT_MS / 60_000} minutes`;
   const beat = await stat(`${result}.beat`).catch(() => undefined);
-  if (beat === undefined) return waited > START_MS ? `the script was not started within ${START_MS / 60_000} minutes` : undefined;
+  if (beat === undefined) return waited > START_MS ? `the script was not started within ${START_MS / 60_000} minutes; run the ticket's run when you join the queue, and it starts at the turn` : undefined;
   return now.getTime() - beat.mtimeMs > STALL_MS ? "the script stopped and left no result" : undefined;
 }
 
@@ -245,11 +246,11 @@ export async function advance(repo: Repo, now = new Date()): Promise<void> {
 const POLL_MS = 400;
 const MS_PER_SECOND = 1000;
 
-export async function waitForTicket(repo: Repo, ticket: string, after: string | undefined, seconds: number): Promise<TicketView> {
+export async function waitForTicket(repo: Repo, ticket: string, after: string | undefined, seconds: number, moving = false): Promise<TicketView> {
   const until = Date.now() + seconds * MS_PER_SECOND;
   for (;;) {
     await advance(repo);
-    const view = await ticketView(repo, ticket);
+    const view = await ticketView(repo, ticket, moving);
     if ((view.state !== "queued" && view.state !== after) || Date.now() >= until) return view;
     await new Promise((done) => setTimeout(done, POLL_MS));
   }

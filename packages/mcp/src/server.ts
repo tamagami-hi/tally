@@ -36,17 +36,17 @@ export { SERVER_VERSION } from "./server-info.ts";
 
 export type Revision = "legacy" | "modern";
 
-export function createTallyServer(from: Repo | RepoSource, decorators: readonly Decorator[] = DECORATORS, place: CommandPlace = commandsRunIn(), usage?: Usage, role?: Role): McpServer {
+export function createTallyServer(from: Repo | RepoSource, decorators: readonly Decorator[] = DECORATORS, place: CommandPlace = commandsRunIn(), usage?: Usage, role?: Role, moving = false): McpServer {
   const source = isSource(from) ? from : oneRepo(from);
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }, { instructions: role === undefined ? source.instructions : ROLE_PROTOCOL[role] });
   const tools = decorating(server, source, { decorators, place, usage, ...(role === undefined ? {} : { role }) });
-  registerAll(tools, source, place, role);
+  registerAll(tools, source, place, role, moving);
   listing(server, tools.listed());
   server.server.registerCapabilities({ tools: { listChanged: false } });
   return server;
 }
 
-function registerAll(tools: Decorated, source: RepoSource, place: CommandPlace, role?: Role): void {
+function registerAll(tools: Decorated, source: RepoSource, place: CommandPlace, role: Role | undefined, moving: boolean): void {
   registerSessionTools(tools, source, place, role);
   registerLedgerTools(tools, source);
   registerMilestoneTools(tools, source);
@@ -54,7 +54,7 @@ function registerAll(tools: Decorated, source: RepoSource, place: CommandPlace, 
   registerReviewTools(tools, source);
   registerRecordTools(tools, source);
   registerCommandTools(tools, source, place);
-  registerLandTools(tools, source, role);
+  registerLandTools(tools, source, role, moving);
   registerNoteTools(tools, source);
   registerDocTools(tools, source);
   registerQuestionTools(tools, source);
@@ -98,6 +98,6 @@ export const usageNow = (usage: Usage | undefined, place: CommandPlace = command
 
 export function listedEntries(place: CommandPlace): Tool[] {
   const tools = decorating(new McpServer({ name: SERVER_NAME, version: SERVER_VERSION }), LISTING_ONLY, { place });
-  registerAll(tools, LISTING_ONLY, place);
+  registerAll(tools, LISTING_ONLY, place, undefined, false);
   return tools.listed().map(listEntry);
 }
