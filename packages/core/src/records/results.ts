@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { TallyError, messageOf } from "../errors.ts";
 import { worktreeOf } from "../land/paths.ts";
 import { withoutTaskList } from "../ledger/items.ts";
+import { splitRef } from "../ledger/refs.ts";
 import { RESULTS } from "../land/runner.ts";
 import { listClaims } from "../state/claims.ts";
 import { listSessions, markSeen, type Session } from "../state/sessions.ts";
@@ -80,9 +81,9 @@ function runnerAt(place: Place, now: Date): Session {
 
 async function taskOf(repo: Repo, session: Session, named: string): Promise<{ milestone: string; task: string }> {
   if (named !== "") {
-    const cut = named.indexOf(":");
-    if (cut <= 0 || cut === named.length - 1) throw new TallyError(`--task takes MILESTONE:TASK, not '${named}'`);
-    return { milestone: named.slice(0, cut), task: named.slice(cut + 1) };
+    const ref = splitRef(named);
+    if (ref === undefined) throw new TallyError(`--task takes MILESTONE:TASK, not '${named}'`);
+    return ref;
   }
   const held = (await listClaims(repo)).find((claim) => claim.sessionId === session.id);
   if (held === undefined) throw new TallyError("the run names no task, and no session in this worktree holds one; pass --task MILESTONE:TASK");

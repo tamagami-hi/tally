@@ -1,5 +1,6 @@
 import { TallyError } from "../errors.ts";
 import { provedCommit } from "../git/proved.ts";
+import { splitRef } from "../ledger/refs.ts";
 import { gitMust } from "../git/run.ts";
 import { isWithdrawn, marksOf } from "../records/decision-record.ts";
 import { readDecisions, type Decision, type DecisionState } from "../records/decisions.ts";
@@ -57,10 +58,9 @@ const matches = (decision: Decision, files: readonly string[]): boolean => (deci
 
 async function citedOf(repo: Repo, task: string | undefined): Promise<OrderCited[]> {
   if (task === undefined) return [];
-  const at = task.indexOf(":");
-  const milestone = at < 0 ? task : task.slice(0, at);
-  const found = (await new Records(repo).readLedger()).milestones.find((one) => one.id === milestone)?.tasks.find((one) => one.id === task.slice(at + 1));
-  if (at < 0 || found === undefined) throw new TallyError(`no task '${task}'; give task as MILESTONE:TASK`);
+  const ref = splitRef(task);
+  const found = ref === undefined ? undefined : (await new Records(repo).readLedger()).milestones.find((one) => one.id === ref.milestone)?.tasks.find((one) => one.id === ref.task);
+  if (found === undefined) throw new TallyError(`no task '${task}'; give task as MILESTONE:TASK`);
   return citedRecords(repo, found.cites ?? []);
 }
 
