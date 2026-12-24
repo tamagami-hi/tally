@@ -354,7 +354,7 @@ describe("the tally MCP server", () => {
     expect(ran.structured).toMatchObject({ record: { kind: "green", exit: 0, summary: { passed: 3 } } });
     expect(((await call("evidence_list", { milestone: "B2", task: "4 manifest" })).structured!["records"] as unknown[]).length).toBe(1);
     const note = await call("handoff_write", { sessionId: data, task: "4 manifest", lines: ["RED is in", "next: publication"] });
-    expect(note.structured).toMatchObject({ handoff: { current: { lines: ["RED is in", "next: publication"] } } });
+    expect(note.structured).toMatchObject({ track: "data", task: "4 manifest", lines: 2, earlier: 0 });
     expect((await call("handoff_read", { track: "data" })).structured).toMatchObject({ current: { from: "a" } });
     const pack = await call("context_pack", { level: "task", milestone: "B2", task: "4 manifest" });
     expect(pack.text).toContain("# B2 / 4 manifest (track data)");

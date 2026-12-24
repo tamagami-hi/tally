@@ -1,7 +1,7 @@
 import type { ServerContext } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
-  Records, MOST_LOCK_WAIT_SECONDS, acquireLockWaiting, KINDS_AND_WORDS, isOfKind, storedKind, findMilestone, latestHistory, listEvidence, listLocks, listManual, manualResults, readHandoff, recordEvidence, recordManual, releaseLock, writeHandoff, type ManualCheck,
+  Records, MOST_LOCK_WAIT_SECONDS, acquireLockWaiting, KINDS_AND_WORDS, isOfKind, storedKind, findMilestone, latestHistory, listEvidence, listLocks, listManual, manualResults, readHandoff, recordEvidence, recordManual, releaseLock, writeHandoff, type Handoff, type ManualCheck,
 } from "@tally/core";
 import { FIELDS, LIMIT, lastStarted, pick, startedSince } from "../filters.ts";
 import { defined } from "../defined.ts";
@@ -10,6 +10,20 @@ import { CYCLE, WHERE, inSession, reading, type RepoSource } from "../source.ts"
 import type { ToolHost } from "../decorate.ts";
 
 const summaryValue = z.union([z.number(), z.string(), z.boolean()]);
+
+interface WrittenHandoff {
+  track: string;
+  task?: string;
+  at: string;
+  lines: number;
+  earlier: number;
+  commit: string | null;
+}
+
+function written({ handoff, commit }: { handoff: Handoff; commit: string | null }): WrittenHandoff {
+  const { current } = handoff;
+  return { track: handoff.track, ...(current?.task === undefined ? {} : { task: current.task }), at: current?.at ?? "", lines: current?.lines.length ?? 0, earlier: handoff.history.length, commit };
+}
 
 const DEFAULT_RECORDS = 20;
 
@@ -54,8 +68,8 @@ export function registerRecordTools(server: ToolHost, source: RepoSource): void 
   );
   server.registerTool(
     "handoff_write",
-    { description: "Leave the track's hand-off note (at most 60 lines): what the next session cannot find in the commits.", inputSchema: { sessionId: z.string(), task: z.string().optional(), lines: z.array(z.string()).min(1) } },
-    ({ sessionId, task, lines }) => inSession(source, sessionId, async (repo, session) => ok(await writeHandoff(repo, session, { ...(task === undefined ? {} : { task }), lines }))),
+    { description: "Leave the track's hand-off note (at most 60 lines): what the next session cannot find in the commits. Answers what it wrote; handoff_read has the notes.", inputSchema: { sessionId: z.string(), task: z.string().optional(), lines: z.array(z.string()).min(1) } },
+    ({ sessionId, task, lines }) => inSession(source, sessionId, async (repo, session) => ok(written(await writeHandoff(repo, session, { ...(task === undefined ? {} : { task }), lines })))),
   );
   server.registerTool(
     "handoff_read",

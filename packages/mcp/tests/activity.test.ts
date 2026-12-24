@@ -132,7 +132,7 @@ describe("the activity log through the tools", () => {
     const written = await call("handoff_write", { sessionId: data, lines: ["a note"] });
 
     expect(written.isError).toBe(false);
-    expect(written.structured["handoff"]).toMatchObject({ current: { lines: ["a note"] } });
+    expect(written.structured).toMatchObject({ track: "data", lines: 1 });
     expect(written.structured["activityProblem"]).toMatch(/^could not take the lock /);
     expect(written.text).toMatch(/\nthe activity log was not written: could not take the lock /);
     expect((await call("handoff_read", { track: "data" })).structured).toMatchObject({ current: { lines: ["a note"] } });
