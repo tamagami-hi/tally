@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { closeTrack, declaredOverlaps, editTrack, landOrder, listTracks, openTrackWithPlan, openTrials, readTracks } from "@tally/core";
+import { closeTrack, declaredOverlaps, editTrack, landOrder, listTracks, noPathsNotice, openTrackWithPlan, openTrials, readTracks } from "@tally/core";
 import { plannedTasks } from "../planned-task.ts";
 import { ok } from "../respond.ts";
 import { CYCLE, WHERE, inSession, reading, type RepoSource } from "../source.ts";
@@ -22,7 +22,8 @@ export function registerTrackTools(server: ToolHost, source: RepoSource): void {
     ({ sessionId, name, purpose, parent, paths, plan }) => inSession(source, sessionId, async (repo, session) => {
       const input = { name, purpose, ...(parent === undefined ? {} : { parent }), ...(paths === undefined ? {} : { paths }) };
       const { track, runner, scratch, commit, ...planned } = await openTrackWithPlan(repo, session, input, plan);
-      return ok({ ...track, runner, scratch, commit, ...planned, declared: await declaredOverlaps(repo, track.name, track.paths) });
+      const notice = noPathsNotice(track);
+      return ok({ ...track, runner, scratch, commit, ...planned, declared: await declaredOverlaps(repo, track.name, track.paths), ...(notice === undefined ? {} : { notice }) });
     }),
   );
   server.registerTool(

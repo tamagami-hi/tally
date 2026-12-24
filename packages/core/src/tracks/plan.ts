@@ -63,3 +63,7 @@ export async function plannedOnMainNotice(repo: Repo, session: Session, track: s
   const main = repo.config.mainBranch;
   return `these tasks are on ${main}, the main branch's track, as no track was given; the tracks opened with track_open are ${lanes.join(", ")}; give track to plan tasks on one of them`;
 }
+
+export function noPathsNotice(track: { name: string; paths?: readonly string[] | undefined }): string | undefined {
+  return track.paths === undefined || track.paths.length === 0 ? `${track.name} has no paths, so it may land any file; track_edit with addPaths gives it paths` : undefined;
+}
