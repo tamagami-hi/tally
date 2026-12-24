@@ -11,7 +11,7 @@ import { tmpDir } from "../../core/tests/support/tmp.ts";
 import { makeTracked } from "../../core/tests/support/tracked.ts";
 import { serving } from "./support/calling.ts";
 
-const NOTE = "its config's locks key is read and no longer used: the named locks left with 0.15.0; commands.lines names a build line";
+const NOTE = "its config still holds a `locks` key, which nothing reads since 0.15.0; a build line (`commands.lines`) is what took its place";
 
 async function withoutLocks(): Promise<string> {
   const made = await makeTracked();

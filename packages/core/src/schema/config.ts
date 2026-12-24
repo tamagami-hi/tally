@@ -118,7 +118,7 @@ export const keepsContextAsRecords = (config: Pick<Config, "context">): boolean 
 
 export const buildersLand = (config: Pick<Config, "roles">): boolean => config.roles?.builder?.lands !== false;
 
-export const UNUSED_LOCKS = "its config's locks key is read and no longer used: the named locks left with 0.15.0; commands.lines names a build line";
+export const UNUSED_LOCKS = "its config still holds a `locks` key, which nothing reads since 0.15.0; a build line (`commands.lines`) is what took its place";
 
 export const unusedKeysNote = (config: Pick<Config, "locks">): string | undefined => (config.locks === undefined ? undefined : UNUSED_LOCKS);
 export type Track = z.infer<typeof trackSchema>;
