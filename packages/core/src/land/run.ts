@@ -132,7 +132,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
   return withLock(statePath(repo, "locks", "landing.lock"), async () => {
     const committed = await branchChanges(repo, track.branch);
     checkTrackPaths(track, { files: options.files, committed: await branchBrings(repo, track.branch, committed) });
-    await assertLinksFound(tree, root, config.commands.landing?.link ?? []);
+    if (options.verifiedCode === undefined) await assertLinksFound(tree, root, config.commands.landing?.link ?? []);
     await checkCheckout(repo, [...options.files, ...committed]);
     await checkWorktree(tree, track.branch, options, config);
     if (options.verifiedCode !== undefined && (await fingerprint(root, config)) !== options.verifiedCode) {
