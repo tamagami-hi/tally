@@ -4,7 +4,7 @@ import type { Ledger, Milestone, Task } from "../schema/ledger.ts";
 export const SHORT = 7;
 
 const EVERYONE = "all";
-const NO_OWNER = "-";
+export const NO_OWNER = "-";
 
 export function ownersOf(milestone: Pick<Milestone, "track" | "tasks">): string {
   if (milestone.track === EVERYONE) return EVERYONE;

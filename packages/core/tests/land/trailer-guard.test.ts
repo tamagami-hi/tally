@@ -3,6 +3,7 @@ import { joinQueue, queueFile } from "../../src/land/queue.ts";
 import { landTrack } from "../../src/land/run.ts";
 import { advance } from "../../src/land/turn.ts";
 import { Records } from "../../src/store/records.ts";
+import { claimTask } from "../../src/state/claims.ts";
 import { edit } from "../support/landing.ts";
 import { pickUpCommits } from "../../src/land/pickup.ts";
 import { ready, runHead, type Queued } from "../support/queue.ts";
@@ -126,3 +127,22 @@ describe("a landing with a target of its own, and a trailer that names another t
     expect(fix?.status).toBe("planned");
   });
 });
+
+describe("a trailer that names a task of no track", () => {
+  async function nobodys(q: Queued): Promise<void> {
+    await new Records(q.repo).update((ledger) => ({ ledger: { ...ledger, milestones: [{ id: "M2", stage: "A", name: "reader", track: "engine", weight: 1, tasks: [{ id: "6 web", track: "engine", status: "planned", also: [] }, { id: "8 nobody's", track: "-", status: "planned", also: [] }] }] }, message: "planned" }));
+  }
+
+  test("is refused at the join, with a target or without, as task_claim refuses the same session the task", async () => {
+    const q = await ready();
+    await nobodys(q);
+    const commit = await named(q.engine.tree, "src/e.rs", "feat: e", "Task: M2:8 nobody's");
+    const said = `${commit} 'feat: e' names M2:8 nobody's, a task of no track, which an operator session lands`;
+
+    await expect(joinQueue(q.repo, q.engine.session, { files: [] })).rejects.toThrow(said);
+    await expect(joinQueue(q.repo, q.engine.session, { files: [], target: { milestone: "M2", task: "6 web" } })).rejects.toThrow(said);
+    await expect(claimTask(q.repo, q.engine.session, await new Records(q.repo).readLedger(), "M2", "8 nobody's")).rejects.toThrow("may not write track -'s records");
+    expect(await tickets(q)).toEqual([]);
+  });
+});
+

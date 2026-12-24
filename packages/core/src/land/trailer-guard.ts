@@ -1,4 +1,5 @@
 import { TallyError } from "../errors.ts";
+import { NO_OWNER } from "../ledger/items.ts";
 import { refOf, splitRef } from "../ledger/refs.ts";
 import type { NamedCommit } from "../ledger/trailers.ts";
 import type { Ledger } from "../schema/ledger.ts";
@@ -9,8 +10,6 @@ export interface Said {
   said: string;
   names: readonly string[];
 }
-
-const NO_OWNER = "-";
 
 export const GUARD_WAY = "a task is landed by its own track's landing or by an operator session: land it there, or take the trailer out";
 
@@ -25,9 +24,10 @@ function ownerOf(ledger: Ledger, name: string): string | undefined {
 function outside(repo: Repo, ledger: Ledger, track: string, one: Said): string[] {
   return [...new Set(one.names)].flatMap((name) => {
     const owner = ownerOf(ledger, name);
-    if (owner === undefined || owner === "" || owner === NO_OWNER || mayWrite(repo, { track }, owner)) return [];
+    if (owner === undefined || mayWrite(repo, { track }, owner)) return [];
     const ref = splitRef(name);
-    return ref === undefined ? [] : [`${one.said} names ${refOf(ref.milestone, ref.task)}, a task of track ${owner}`];
+    const whose = owner === NO_OWNER ? "a task of no track, which an operator session lands" : `a task of track ${owner}`;
+    return ref === undefined ? [] : [`${one.said} names ${refOf(ref.milestone, ref.task)}, ${whose}`];
   });
 }
 
