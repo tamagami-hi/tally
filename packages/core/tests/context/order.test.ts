@@ -72,6 +72,17 @@ describe("the work order", () => {
     expect(order.cycle).toEqual({ n: 1 });
   });
 
+  test("says how a commit names its task, and spells the task's own line when the order holds one", async () => {
+    const { repo, eng } = await ordered();
+    const two = await orderOf(repo, eng);
+    await new Records(repo).update((ledger) => ({ ledger: { ...ledger, milestones: ledger.milestones.map((one) => ({ ...one, tasks: one.tasks.filter((task) => task.id !== "2 write") })) }, message: "one task" }));
+
+    const one = await orderOf(repo, eng);
+
+    expect(two.trailer).toBe("End each commit's message with a trailer line naming its task, Task: MILESTONE:TASK, in a last paragraph of its own (Task: other for a commit that is no task's).");
+    expect(one.trailer).toBe("End each commit's message with the trailer line Task: A2:3 order, in a last paragraph of its own (Task: other for a commit that is no task's).");
+  });
+
   test("is answered at work, saying so, to an operator session", async () => {
     const { repo, operator } = await ordered();
 

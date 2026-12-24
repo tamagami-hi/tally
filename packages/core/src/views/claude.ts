@@ -10,6 +10,7 @@ import { Records, type Repo } from "../store/records.ts";
 
 export const STANDING_START = "<!-- tally:standing -->";
 export const STANDING_END = "<!-- /tally:standing -->";
+const NAMED_BY_TRAILER = "Each commit names its task in a trailer line, a last paragraph of its own: `Task: MILESTONE:TASK`, or `Task: other` for a commit that is no task's.";
 
 export interface StandingInput {
   stages: Config["stages"];
@@ -54,6 +55,7 @@ export function standingBlock(input: StandingInput): string {
     ...notListed(input.rows.length - open.length),
     "",
     `Tracks: ${tracks}. Open questions: ${questions}; the next row is ${nextRow}.`,
+    NAMED_BY_TRAILER,
     STANDING_END,
   ].join("\n");
 }

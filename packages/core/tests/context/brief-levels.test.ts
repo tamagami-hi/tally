@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { sessionBrief } from "../../src/context/brief.ts";
+import { trailerLine } from "../../src/context/brief-level.ts";
 import { putEntry, retireEntry } from "../../src/context/entries.ts";
 import { setProject } from "../../src/context/project.ts";
 import { tailorRule } from "../../src/context/rulebook.ts";
@@ -57,7 +58,11 @@ describe("the brief's levels", () => {
     expect(keys(brief)).toEqual(["cycle", "landing", "level", "rulebook", "track", "working"]);
     expect(keys(brief.track ?? {})).toEqual(["name", "tasks"]);
     expect(brief.track?.tasks[0]).toEqual({ milestone: "B2", id: "4 manifest" });
-    expect(brief.landing).toBe("land_start, then run its run once in the background and read its output when it exits: 0 landed, 1 failed, 2 cancelled. Where run comes only at turn, run it then and poll land_wait.");
+    expect(brief.landing).toBe("land_start, then run its run once in the background and read its output when it exits: 0 landed, 1 failed, 2 cancelled. Where run comes only at turn, run it then and poll land_wait. End each commit's message with a trailer line naming its task, Task: MILESTONE:TASK, in a last paragraph of its own (Task: other for a commit that is no task's).");
+  });
+
+  test("land spells the task's own trailer line when the track has one task to land", () => {
+    expect(trailerLine([{ milestone: "M2", id: "5 the fix" }])).toBe("End each commit's message with the trailer line Task: M2:5 the fix, in a last paragraph of its own (Task: other for a commit that is no task's).");
   });
 
   test("keeps the records waiting and the checkout for an operator at every level, and the rules to tailor at full only", async () => {

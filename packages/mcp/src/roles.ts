@@ -20,7 +20,7 @@ export const ROLE_PROTOCOL: Readonly<Record<Role, string>> = {
   builder: [
     "You build one track's tasks, in this order.",
     "1. session_open with `worktree`, the absolute path of the folder you work in. Its brief is your work order: the tasks, what done looks like (accept), and the records they cite, word for word. A record is the authority over any brief that restates it.",
-    "2. task_claim a task before you change a file for it.",
+    "2. task_claim a task before you change a file for it. End each commit's message with the trailer line Task: MILESTONE:TASK, in a last paragraph of its own.",
     "3. Build to its accept lines and its cited records. covering answers what else covers a file. Where the brief and a record differ, say so before building: note_post to the main track, kind request, with record set to the record's id.",
     "4. Run each check with the runner line session_open gave, so the run is recorded; evidence_record records a run already made.",
     "5. Unless the work order says lands: false, land_start, then run its run once in the background and read its output when it exits (land_wait is the polling way); with lands: false, go to step 6. task_wait marks a task that waits on another.",

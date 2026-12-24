@@ -51,6 +51,7 @@ describe("the standing block", () => {
 1 finished milestone is not listed; the board's Done page has it.
 
 Tracks: alpha (\`.temp/worktrees/alpha\`, \`track/alpha\`). Open questions: 36 (engine), 37 (engine); the next row is 38.
+Each commit names its task in a trailer line, a last paragraph of its own: \`Task: MILESTONE:TASK\`, or \`Task: other\` for a commit that is no task's.
 ${STANDING_END}`);
     const alone = standingBlock({ stages: [], stagePct: {}, overall: 0, rows: [], tracks: [], mainBranch: "main", questions: { rows: [], nextRow: null } });
     expect(alone).toContain("| --- | --- | --- | --- |\n\nTracks: none, work lands on main. Open questions: none; the next row is unknown.");

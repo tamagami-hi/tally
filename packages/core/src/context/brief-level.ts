@@ -94,6 +94,12 @@ export interface Brief {
 
 export const HOW_TO_LAND = "land_start, then run its run once in the background and read its output when it exits: 0 landed, 1 failed, 2 cancelled. Where run comes only at turn, run it then and poll land_wait.";
 
+export function trailerLine(tasks: readonly Pick<BriefTask, "milestone" | "id">[]): string {
+  const [only] = tasks.length === 1 ? tasks : [];
+  const line = only === undefined ? "a trailer line naming its task, Task: MILESTONE:TASK" : `the trailer line Task: ${only.milestone}:${only.id}`;
+  return `End each commit's message with ${line}, in a last paragraph of its own (Task: other for a commit that is no task's).`;
+}
+
 const latest = (times: readonly string[]): string | null => times.reduce<string | null>((newest, time) => (newest === null || Date.parse(time) > Date.parse(newest) ? time : newest), null);
 
 export function rulebookOf(entries: readonly Entry[], inForce: number): Rulebook {

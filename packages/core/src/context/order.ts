@@ -11,7 +11,7 @@ import { branches } from "../status/tracks.ts";
 import { tolerated } from "../store/json.ts";
 import { Records, type Repo } from "../store/records.ts";
 import { buildersLand } from "../schema/config.ts";
-import { rulebookOf, type BriefRule, type BriefTask, type Rulebook, type Working } from "./brief-level.ts";
+import { rulebookOf, trailerLine, type BriefRule, type BriefTask, type Rulebook, type Working } from "./brief-level.ts";
 import { readEntries, type Entry, type EntryKind } from "./entries.ts";
 import { isInForce } from "./find.ts";
 import { overlaps } from "./match.ts";
@@ -43,6 +43,7 @@ export interface OrderBrief {
   level: "order";
   lands: boolean;
   landing?: string;
+  trailer: string;
   track: { name: string; handoff: HandoffNote | null; tasks: OrderTask[] };
   cited: OrderCited[];
   citedLeftOut?: { ids: string[]; read: string };
@@ -170,6 +171,7 @@ export async function orderBrief(repo: Repo, session: Session, options: OrderOpt
     level: "order",
     lands,
     ...(lands ? {} : { landing: COORDINATOR_LANDS }),
+    trailer: trailerLine(tasks),
     track: { name: session.track, handoff: handoff.current ?? null, tasks },
     cited: fit.cited,
     ...(fit.leftOut.length === 0 ? {} : { citedLeftOut: { ids: fit.leftOut, read: READ_WHOLE } }),

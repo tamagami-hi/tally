@@ -56,4 +56,11 @@ describe("the builder's protocol", () => {
     expect(steps.find((line) => line.startsWith("6. "))).toBe("6. handoff_write what the next session needs, then session_close.");
     expect(ROLE_PROTOCOL.builder.length).toBeLessThanOrEqual(1_500);
   });
+
+  test("names a commit's task with its trailer at step 2, where the task is claimed", () => {
+    const steps = ROLE_PROTOCOL.builder.split("\n");
+
+    expect(steps.find((line) => line.startsWith("2. "))).toBe("2. task_claim a task before you change a file for it. End each commit's message with the trailer line Task: MILESTONE:TASK, in a last paragraph of its own.");
+    expect(ROLE_PROTOCOL.builder.length).toBeLessThanOrEqual(1_500);
+  });
 });
