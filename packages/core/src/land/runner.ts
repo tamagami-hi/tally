@@ -2,11 +2,14 @@ import { chmod, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { TallyError } from "../errors.ts";
 import type { Repo } from "../store/records.ts";
+import { lineBlock } from "./runner-line.ts";
+import { quoted } from "./quote.ts";
+import type { LineTiming } from "./line-shell.ts";
 
 export const RUNNER = ".temp/tally/run";
 export const RESULTS = ".temp/tally/results";
 export const LOGS = ".temp/tally/logs";
-export const RESULT_FIELDS = ["kind", "task", "note", "scope", "head", "dirty", "cwd", "started", "seconds", "exit", "log", "argv"] as const;
+export const RESULT_FIELDS = ["kind", "task", "note", "scope", "head", "dirty", "cwd", "started", "seconds", "exit", "log", "argv", "waited"] as const;
 export const STATUS_WORDS = ["--no-optional-locks", "status", "--porcelain"] as const;
 
 export const keptByTally = (track: string): string[] => [".temp/tally", `.temp/${track}/tally`, `.temp/${track}/landing`];
@@ -16,7 +19,7 @@ export const changesPathspec = (track: string): string[] => ["--", ".", ...keptB
 const VARIABLE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const USAGE = "usage: .temp/tally/run <kind> [--task MILESTONE:TASK] [--note TEXT] [--scope TEXT] -- <command...>";
 
-export const quoted = (value: string): string => `'${value.replaceAll("'", "'\\''")}'`;
+export { quoted };
 
 export function variable(name: string): string {
   if (!VARIABLE.test(name)) throw new TallyError(`the config names an environment variable a shell cannot set: '${name}'`);
@@ -36,10 +39,17 @@ export function environmentLines(repo: Repo, worktree: string, track: string): s
 
 const TASK_NEEDED = 'if [ -z "$task" ]; then echo "tally: a run in a trial names its task: --task MILESTONE:TASK" >&2; exit 2; fi';
 
-export function runnerScript(repo: Repo, worktree: string, track: string, options: { requireTask?: boolean } = {}): string {
+export interface RunnerOptions {
+  requireTask?: boolean;
+  timing?: LineTiming;
+}
+
+export function runnerScript(repo: Repo, worktree: string, track: string, options: RunnerOptions = {}): string {
+  const line = lineBlock(repo, options.timing);
   return [
     "#!/bin/sh",
     "set -u",
+    ...line.functions,
     `root=${quoted(repo.root)}`,
     `tree=${quoted(worktree)}`,
     `track=${quoted(track)}`,
@@ -59,6 +69,8 @@ export function runnerScript(repo: Repo, worktree: string, track: string, option
     "done",
     'if [ "$#" -lt 1 ]; then echo "$usage" >&2; exit 2; fi',
     ...(options.requireTask === true ? [TASK_NEEDED] : []),
+    "waited=0",
+    ...line.wait,
     'cwd="$(pwd -P)"',
     'id="$(date -u +%Y%m%dT%H%M%SZ)-$$"',
     `logs="$root/${LOGS}/$track"`,
@@ -92,6 +104,7 @@ export function runnerScript(repo: Repo, worktree: string, track: string, option
     'printf \'%s\\n\' "$started" > "$out/started"',
     'printf \'%s\\n\' "$(( $(date +%s) - began ))" > "$out/seconds"',
     'printf \'%s\\n\' "$log" > "$out/log"',
+    'printf \'%s\\n\' "$waited" > "$out/waited"',
     'mv "$out" "$results/$id"',
     'echo "tally: $kind exited $code; the log is $log; the result is $id" >&2',
     'exit "$code"',
@@ -99,7 +112,7 @@ export function runnerScript(repo: Repo, worktree: string, track: string, option
   ].join("\n");
 }
 
-export async function writeRunner(repo: Repo, worktree: string, track: string, options: { requireTask?: boolean } = {}): Promise<string> {
+export async function writeRunner(repo: Repo, worktree: string, track: string, options: RunnerOptions = {}): Promise<string> {
   const path = join(worktree, RUNNER);
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, runnerScript(repo, worktree, track, options));

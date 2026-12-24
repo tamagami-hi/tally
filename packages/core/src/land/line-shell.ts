@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { quoted } from "./runner.ts";
+import { quoted } from "./quote.ts";
 
 export const LINES_FOLDER = ".temp/tally/lines";
 export const SHOWN_COMMAND = 80;
