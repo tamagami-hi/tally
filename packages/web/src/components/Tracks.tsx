@@ -31,7 +31,7 @@ function Track({ track, state, paint }: { track: TrackRow; state: LiveState | un
   const queue = state?.queue ?? [];
   const place = queue.findIndex((ticket) => ticket.track === track.track);
   const turn = queue[place];
-  const landing = place === -1 ? null : turn?.state === "turn" ? <span className="chip chip-active">landing: {turn.running ?? "checks running"}</span> : <span className="chip chip-line">in the landing queue, {place} ahead</span>;
+  const landing = place === -1 ? null : turn?.state === "turn" ? <span className="chip chip-active chip-wrap">landing: {turn.running ?? "checks running"}</span> : <span className="chip chip-line chip-wrap">in the landing queue, {place} ahead</span>;
   const condition = track.dirty === 0 ? <span className="chip chip-done">clean</span> : <span className="chip chip-active">{track.dirty} uncommitted</span>;
   return (
     <li className={`track ${track.isMain ? "main" : ""}`} style={paint}>

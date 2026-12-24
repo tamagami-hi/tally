@@ -53,6 +53,7 @@ h1, h2, h3, p { margin: 0; }
 .chip-idle { background: var(--idle-soft); color: var(--muted); }
 .chip-warn { background: var(--warn-soft); color: var(--warn); }
 .chip-line { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+.chip-wrap { white-space: normal; max-width: 100%; overflow-wrap: anywhere; }
 
 .bar { display: block; height: 5px; background: var(--track); overflow: hidden; }
 .bar > i { display: block; height: 100%; background: var(--idle); transition: width 0.4s ease; }
