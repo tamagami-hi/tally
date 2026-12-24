@@ -80,6 +80,29 @@ describe("the tick picks up the commits that name their task", () => {
     expect(PICKUP_PAUSE_MS).toBe(5 * 60_000);
   });
 
+  test("a pickup cut at its most goes on at the next tick, but one cut with a problem waits like a failure", async () => {
+    const tracked = await makeTracked();
+    const going = counting(async () => ({ ...NOTHING, recorded: ["one"], more: true }));
+    const stuck = counting(async () => ({ ...NOTHING, more: true, problems: ["the ledger could not be written"] }));
+    const ticks: number[] = [];
+    const now = () => { ticks.push(1); return Date.now(); };
+    const moving = new Watcher(tracked.repo, { intervalMs: 25, log: () => undefined, pickUp: going.pickUp });
+    const waiting = new Watcher(tracked.repo, { intervalMs: 25, log: () => undefined, pickUp: stuck.pickUp, now });
+
+    moving.start();
+    waiting.start();
+    try {
+      await vi.waitFor(() => expect(going.calls.length).toBeGreaterThan(3), PATIENCE);
+      const seen = ticks.length;
+      await vi.waitFor(() => expect(ticks.length).toBeGreaterThan(seen + 10), PATIENCE);
+      expect(stuck.calls.length).toBe(1);
+      expect(waiting.lastFailure).toMatch(/were not picked up: the ledger could not be written/);
+    } finally {
+      await moving.stop();
+      await waiting.stop();
+    }
+  });
+
   test("a pickup that throws does not stop the queue, the beat or the board", async () => {
     const q = await ready();
     await edit(q.tree, "src/a.rs");

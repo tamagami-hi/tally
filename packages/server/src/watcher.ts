@@ -233,7 +233,8 @@ export class Watcher {
     if (head === null || !isDue(this.looked, head, now)) return;
     try {
       const done = await this.pickUp(repo);
-      this.looked = { head: done.more ? "" : head, at: now, failed: done.problems.length > 0 };
+      const failed = done.problems.length > 0;
+      this.looked = { head: done.more && !failed ? "" : head, at: now, failed };
       this.unpicked = done.problems.length === 0 ? undefined : pickupLine(done.problems.join("; "));
     } catch (error: unknown) {
       this.looked = { head, at: now, failed: true };
