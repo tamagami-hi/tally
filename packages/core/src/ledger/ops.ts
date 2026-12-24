@@ -120,12 +120,29 @@ export function plan(ledger: Ledger, input: PlanInput): Changed & { added: strin
   };
 }
 
+interface Earlier {
+  kept: string[];
+  said: string;
+}
+
+async function earlierCommit(task: Task | undefined, commit: string, resolve: ResolveCommit): Promise<Earlier> {
+  if (task?.status !== "landed" || task.commit === undefined || task.commit === commit) return { kept: [], said: "" };
+  try {
+    const earlier = await resolve(task.commit);
+    return earlier === commit ? { kept: [], said: "" } : { kept: [earlier], said: `; its earlier commit ${earlier} is kept in also` };
+  } catch (error: unknown) {
+    if (!(error instanceof TallyError)) throw error;
+    return { kept: [], said: `; its earlier commit ${task.commit} is not on main, so it is dropped` };
+  }
+}
+
 export async function land(ledger: Ledger, input: LandInput, resolve: ResolveCommit): Promise<Changed> {
   const milestone = findMilestone(ledger, input.milestone);
   const commit = await resolve(input.commit);
   const also: string[] = [];
   for (const extra of input.also ?? []) also.push(await resolve(extra));
   const existing = findTask(milestone, input.task);
+  const earlier = await earlierCommit(existing, commit, resolve);
   let tasks = milestone.tasks;
   if (existing === undefined) {
     const track = input.track ?? (milestone.track.includes("+") ? undefined : milestone.track);
@@ -134,7 +151,7 @@ export async function land(ledger: Ledger, input: LandInput, resolve: ResolveCom
   }
   const landed = tasks.map((task): Task => {
     if (task.id !== input.task) return task;
-    const merged = [...new Set([...task.also, ...also])].sort();
+    const merged = [...new Set([...task.also, ...also, ...earlier.kept])].filter((one) => one !== commit).sort();
     const at = task.status === "landed" ? task.landedAt : input.at;
     return withDeferred({ ...withoutWaits(task), status: "landed", commit, also: merged, ...(at === undefined ? {} : { landedAt: at }), ...(input.checked === undefined ? {} : { checked: input.checked }), ...(input.under === undefined ? {} : { under: [...input.under] }) }, input.deferred);
   });
@@ -146,7 +163,7 @@ export async function land(ledger: Ledger, input: LandInput, resolve: ResolveCom
   const freed = stopped.freed.length === 0 ? "" : `; no longer waiting on it: ${stopped.freed.join(", ")}`;
   return {
     ledger: stopped.ledger,
-    message: `${input.milestone} '${input.task}': landed at ${commit}${inPart}${freed}`,
+    message: `${input.milestone} '${input.task}': landed at ${commit}${inPart}${earlier.said}${freed}`,
   };
 }
 
