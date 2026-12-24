@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { TallyError } from "../errors.ts";
 import { landingEnvironment } from "../land/run.ts";
@@ -8,6 +8,9 @@ import type { Ledger } from "../schema/ledger.ts";
 import type { Repo } from "../store/records.ts";
 import type { Session } from "../state/sessions.ts";
 import { runnerLine } from "../land/runner.ts";
+import type { LineTiming } from "../land/line-shell.ts";
+import { inLine } from "../land/line-wrap.ts";
+import { lineOfKind } from "../schema/lines.ts";
 import { isUnstarted, keepRun, noticeOf, storedKind, withSummary, writableTrack, type Kept } from "./evidence.ts";
 import { safeName } from "./handoffs.ts";
 import { totalsOf } from "./totals.ts";
@@ -19,6 +22,7 @@ export interface RunInput {
   kind: string;
   command: readonly string[];
   note?: string;
+  lineTiming?: LineTiming;
 }
 
 const MOST_LAST_LINE = 200;
@@ -44,15 +48,41 @@ function told(session: Session, input: RunInput, kept: Kept, text: string): Kept
   return { ...kept, problem: `${kept.problem ?? "not recorded"}; ${lastLine(text)}; in your own shell: ${lineOf(session, input)}` };
 }
 
+const WHOLE_SECONDS = /^\d+$/;
+const NO_TELLING = "/dev/null";
+
+interface InTheLine {
+  argv: readonly string[];
+  name?: string;
+  waited?: string;
+}
+
+async function throughTheLine(repo: Repo, session: Session, input: RunInput, base: string): Promise<InTheLine> {
+  const line = lineOfKind(repo.config.commands.lines, input.kind);
+  if (line === undefined) return { argv: input.command };
+  const waited = `${base}.waited`;
+  const waiter = { track: session.track, kind: input.kind, waited, told: NO_TELLING, ...(input.lineTiming === undefined ? {} : { timing: input.lineTiming }) };
+  return { argv: await inLine(repo, line, waiter, input.command), name: line.name, waited };
+}
+
+async function waitedOf(line: InTheLine, text: string): Promise<{ waited?: number }> {
+  if (line.waited === undefined) return {};
+  const said = (await readFile(line.waited, "utf8").catch(() => "")).trim();
+  await rm(line.waited, { force: true });
+  if (!WHOLE_SECONDS.test(said)) throw new TallyError(`the ${line.name ?? ""} line could not be joined, so the command did not run and nothing is recorded; ${lastLine(text)}`);
+  return { waited: Number(said) };
+}
+
 export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, input: RunInput, now = new Date()): Promise<Kept & { logPath: string }> {
-  const [program, ...args] = input.command;
-  if (program === undefined) throw new TallyError("the command is empty");
+  if (input.command[0] === undefined) throw new TallyError("the command is empty");
   const stored = storedKind(input.kind);
   const track = writableTrack(repo, session, ledger, input);
   const folder = join(session.worktree, ".temp", safeName(session.track), "tally", safeName(input.milestone));
   await mkdir(folder, { recursive: true });
   const stamp = now.toISOString().replaceAll(/[:.]/g, "-");
   const logPath = join(folder, `${stamp}-${input.kind}-${safeName(input.task)}.log`);
+  const line = await throughTheLine(repo, session, input, logPath);
+  const [program = "", ...args] = line.argv;
   const env = await landingEnvironment(repo, session.worktree, session.track);
   const ranOn = await treeState(session.worktree, session.track);
   const started = Date.now();
@@ -70,6 +100,7 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     child.on("close", (code) => file.end(() => done({ exit: code ?? 1, text: chunks.join("") })));
   });
   const counted = totalsOf(text, repo.config.commands.totals);
+  const waited = await waitedOf(line, text);
   const kept = await keepRun(repo, session, track, withSummary({
     milestone: input.milestone,
     task: input.task,
@@ -77,11 +108,12 @@ export async function runEvidence(repo: Repo, session: Session, ledger: Ledger, 
     command: input.command,
     cwd: session.worktree,
     started: now.toISOString(),
-    seconds: (Date.now() - started) / 1000,
+    seconds: Math.max(0, (Date.now() - started) / 1000 - (waited.waited ?? 0)),
     exit,
     logPath,
     ...(input.note === undefined ? {} : { note: input.note }),
     ...ranOn,
+    ...waited,
   }, counted));
   const notice = noticeOf(counted.stopped, kept.notice);
   return { ...told(session, input, { ...kept, ...(notice === undefined ? {} : { notice }) }, text), logPath };

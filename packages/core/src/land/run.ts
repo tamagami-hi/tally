@@ -7,6 +7,8 @@ import type { Repo } from "../store/records.ts";
 import { LANDING_RETRIES, withLock } from "../store/lock.ts";
 import { assertBaseLanded } from "../tracks/on.ts";
 import { assertLinksFound } from "./checkout.ts";
+import type { LineTiming } from "./line-shell.ts";
+import { linedTests } from "./line-wrap.ts";
 import { checkArguments, checkTrackPaths, checkWorktree, type LandOptions } from "./checks.ts";
 import { testCommits, undoCommit } from "./clean.ts";
 import { branchBrings, branchChanges, checkCheckout, filesChanged } from "./operator.ts";
@@ -23,6 +25,7 @@ export interface LandDeps {
   runTests: RunTests;
   log: (line: string) => void;
   afterTests?: () => Promise<void>;
+  lineTiming?: LineTiming;
 }
 
 export interface Landed {
@@ -156,7 +159,7 @@ export async function landTrack(repo: Repo, options: LandOptions, deps: LandDeps
     }
     const main = await gitMust(root, ["rev-parse", config.mainBranch]);
     await gitMust(tree, ["rebase", "--autostash", config.mainBranch]);
-    const attempt: Attempt = { repo, options, deps, track, tree, main };
+    const attempt: Attempt = { repo, options, deps: { ...deps, runTests: linedTests(repo, track.name, deps.runTests, deps.lineTiming) }, track, tree, main };
     const { landing } = config.commands;
     await (landing === undefined ? landInWorktree(attempt) : landTested(attempt, landing));
     const head = await gitMust(root, ["rev-parse", "--short=7", "HEAD"]);
