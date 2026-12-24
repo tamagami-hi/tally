@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readdir, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { CONTEXT_DIR, CloseBusy, Records, advance, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
+import { CONTEXT_DIR, CloseBusy, Records, advance, pickUpCommits, type PickedUp, finishPendingClose, closeIdleSessions, closeIdleTracks, collect, flushPendingPhase, isActive, queueFile, evidenceFiles, manualFiles, gitOut, listClaims, listLocks, listSessions, messageOf, runningOf, statePath, takeResults, worktrees, writeTicketFiles, type Claim, type DiskOptions, type HeldLock, type Repo, type Session, type StatusData } from "@tally/core";
 import { commitCount, commitGraph, graphBranches, type LaidCommit } from "./graph.ts";
 
 export interface QueuedLanding {
@@ -99,6 +99,7 @@ const toStderr = (line: string): void => void process.stderr.write(`${line}\n`);
 const UNNAMED = "a repository";
 
 export const PROBLEM_HOLD_MS = 60 * 60 * 1000;
+export const PICKUP_PAUSE_MS = 5 * 60 * 1000;
 export const QUEUE_MOVES = true;
 export const DEFAULT_INTERVAL_MS = 2_000;
 
@@ -111,6 +112,18 @@ interface Kept {
   problems: string[];
   failed?: { error: unknown };
 }
+
+interface Looked {
+  head: string;
+  at: number;
+  failed: boolean;
+}
+
+export type PickUp = (repo: Repo) => Promise<PickedUp>;
+
+const pickupLine = (why: string): string => `the commits' Task trailers were not picked up: ${why}; tried again when main moves or in ${PICKUP_PAUSE_MS / 60_000} minutes`;
+
+const isDue = (looked: Looked | undefined, head: string, now: number): boolean => looked === undefined || looked.head !== head || (looked.failed && now - looked.at >= PICKUP_PAUSE_MS);
 
 export class Watcher {
   readonly intervalMs: number;
@@ -130,18 +143,22 @@ export class Watcher {
   private readonly disk: DiskOptions;
   private name: string;
   private logged: string | undefined;
+  private looked: Looked | undefined;
+  private unpicked: string | undefined;
+  private readonly pickUp: PickUp;
   private halt: () => void = () => undefined;
   readonly stopped = new Promise<void>((done) => {
     this.halt = done;
   });
 
-  constructor(repo: Repo | RepoGetter, options: { intervalMs?: number; holdMs?: number; now?: () => number; log?: (line: string) => void; name?: string; disk?: DiskOptions } = {}) {
+  constructor(repo: Repo | RepoGetter, options: { intervalMs?: number; holdMs?: number; now?: () => number; log?: (line: string) => void; name?: string; disk?: DiskOptions; pickUp?: PickUp } = {}) {
     this.source = typeof repo === "function" ? repo : () => Promise.resolve(repo);
     this.intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
     this.holdMs = options.holdMs ?? PROBLEM_HOLD_MS;
     this.now = options.now ?? Date.now;
     this.log = options.log ?? toStderr;
     this.disk = options.disk ?? {};
+    this.pickUp = options.pickUp ?? ((one) => pickUpCommits(one));
     this.name = options.name ?? (typeof repo === "function" ? UNNAMED : repo.name);
   }
 
@@ -182,7 +199,7 @@ export class Watcher {
   }
 
   private failing(problems: readonly string[]): string | undefined {
-    const all = [...this.hold([]), ...problems];
+    const all = [...this.hold([]), ...(this.unpicked === undefined ? [] : [this.unpicked]), ...problems];
     return all.length === 0 ? undefined : all.join("; ");
   }
 
@@ -210,6 +227,20 @@ export class Watcher {
     this.hold(this.unsaid(await writeTicketFiles(repo)));
   }
 
+  private async pickedUp(repo: Repo): Promise<void> {
+    const head = await gitOut(repo.root, ["rev-parse", "--verify", "-q", `refs/heads/${repo.config.mainBranch}`]).catch(() => null);
+    const now = this.now();
+    if (head === null || !isDue(this.looked, head, now)) return;
+    try {
+      const done = await this.pickUp(repo);
+      this.looked = { head: done.more ? "" : head, at: now, failed: done.problems.length > 0 };
+      this.unpicked = done.problems.length === 0 ? undefined : pickupLine(done.problems.join("; "));
+    } catch (error: unknown) {
+      this.looked = { head, at: now, failed: true };
+      this.unpicked = pickupLine(messageOf(error));
+    }
+  }
+
   private async moveQueue(repo: Repo): Promise<string[]> {
     const kept: Kept = await this.housekeeping(repo).then((problems): Kept => ({ problems }), (error: unknown): Kept => ({ problems: [], failed: { error } }));
     if (kept.failed?.error instanceof CloseBusy) {
@@ -220,6 +251,7 @@ export class Watcher {
       await advance(repo, new Date(), QUEUE_MOVES);
     } finally {
       await this.beat(repo);
+      await this.pickedUp(repo);
     }
     if (kept.failed !== undefined) throw kept.failed.error;
     return kept.problems;

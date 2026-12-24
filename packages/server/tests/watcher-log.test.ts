@@ -41,7 +41,7 @@ describe("the watcher's lines in the service's output", () => {
     const watcher = new Watcher(() => {
       ticks += 1;
       return Promise.resolve(repo);
-    }, { intervalMs: STEP_MS, log: (line) => lines.push(line) });
+    }, { intervalMs: STEP_MS, log: (line) => lines.push(line), pickUp: async () => ({ recorded: [], commit: null, left: 0, more: false, problems: [] }) });
 
     watcher.start();
     await until(() => ticks >= 4 && watcher.lastFailure !== undefined);

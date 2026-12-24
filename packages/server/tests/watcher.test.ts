@@ -92,7 +92,7 @@ describe("the watcher", () => {
     await initRecords(repo.root, config, (await repo.head()).slice(0, 7));
     await sh(repo.root, ["add", "-A"]);
     await sh(repo.root, ["commit", "-q", "-m", "records: init"]);
-    const watcher = new Watcher(await openRepo(repo.root), { intervalMs: 20 });
+    const watcher = new Watcher(await openRepo(repo.root), { intervalMs: 20, pickUp: async () => ({ recorded: [], commit: null, left: 0, more: false, problems: [] }) });
     const seen: string[] = [];
     watcher.subscribe((snapshot) => seen.push(snapshot.status.main));
     const ledger = join(repo.root, "docs", "records", "ledger.json");
