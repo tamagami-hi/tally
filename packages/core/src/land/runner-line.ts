@@ -6,9 +6,10 @@ import { quoted } from "./quote.ts";
 export interface LineBlock {
   functions: string[];
   wait: string[];
+  result: string[];
 }
 
-const NONE: LineBlock = { functions: [], wait: [] };
+const NONE: LineBlock = { functions: [], wait: [], result: [] };
 
 export function lineBlock(repo: Repo, timing?: LineTiming): LineBlock {
   const lines = (repo.config.commands.lines ?? []).filter((line) => runnerKindsOf(line).length > 0);
@@ -17,6 +18,7 @@ export function lineBlock(repo: Repo, timing?: LineTiming): LineBlock {
   return {
     functions: [...lineState, "line_name=''", "line_places=0", "line_dir=''", "line_track=''", "line_kind=''", ...lineFunctions(timing)],
     wait: [
+      "waited=''",
       'case "$kind" in',
       ...branches,
       "esac",
@@ -28,5 +30,6 @@ export function lineBlock(repo: Repo, timing?: LineTiming): LineBlock {
       "  waited=$(( $(date +%s) - line_from ))",
       "fi",
     ],
+    result: ['[ -z "$waited" ] || printf \'%s\\n\' "$waited" > "$out/waited"'],
   };
 }

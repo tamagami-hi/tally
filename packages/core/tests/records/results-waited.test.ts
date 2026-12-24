@@ -1,4 +1,4 @@
-import { rm, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
 import { RESULTS } from "../../src/land/runner.ts";
@@ -20,11 +20,9 @@ describe("a run record's time in the line", () => {
     expect(typeof record?.seconds).toBe("number");
   });
 
-  test("is left out for a result an older runner wrote, which has none", async () => {
+  test("is left out for a result that has none, as a runner with no line or an older runner leaves", async () => {
     const { repo, tree } = await lined(undefined);
     await startRun(tree, ["green", "--task", "B2:4 manifest", "--", "true"]).done;
-    const [result] = await results(tree);
-    await rm(join(tree, RESULTS, result?.["id"] ?? "", "waited"));
 
     await takeResults(repo);
 

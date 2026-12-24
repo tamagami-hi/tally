@@ -9,18 +9,17 @@ const LIMIT_MS = 60_000;
 const TASK = ["--task", "B2:4 manifest"];
 
 describe("the runner and the build line", () => {
-  test("with no line in the config, the runner holds no line and no trap, says nothing more and its result gains only waited, 0", async () => {
+  test("with no line in the config, the runner holds no line, no trap and no waited, says nothing more, and leaves the result 0.14.3 left", async () => {
     const { repo, tree } = await lined(undefined);
 
     const ran = await startRun(tree, ["green", ...TASK, "--", "sh", "-c", "echo hello"]).done;
 
     const script = await readFile(join(tree, RUNNER), "utf8");
-    expect([script.includes("line_"), script.includes("trap")]).toEqual([false, false]);
+    expect([script.includes("line_"), script.includes("trap"), script.includes("waited")]).toEqual([false, false, false]);
     expect(runnerScript(repo, tree, "data")).toBe(script);
     expect(ran.err).toMatch(/^tally: green exited 0; the log is \S+; the result is \S+\n$/);
     const [result] = await results(tree);
-    expect(Object.keys(result ?? {}).filter((name) => name !== "id").sort()).toEqual(["argv", "cwd", "dirty", "exit", "head", "kind", "log", "note", "scope", "seconds", "started", "task", "waited"]);
-    expect(result?.["waited"]).toBe("0\n");
+    expect(Object.keys(result ?? {}).filter((name) => name !== "id").sort()).toEqual(["argv", "cwd", "dirty", "exit", "head", "kind", "log", "note", "scope", "seconds", "started", "task"]);
   });
 
   test("with one place, a second run of a listed kind waits for the first, says who holds the place, and records the seconds it waited apart from its own", async () => {
@@ -45,7 +44,7 @@ describe("the runner and the build line", () => {
     expect(await lineTickets(root)).toEqual([]);
   }, LIMIT_MS);
 
-  test("a kind no line names starts at once while the line is full, and records waited 0", async () => {
+  test("a kind no line names starts at once while the line is full, and writes no waited", async () => {
     const { tree, other, root } = await lined([BUILD]);
     const holder = startRun(tree, ["green", ...TASK, "--", ...holding(join(root, "held"), join(root, "go"))]);
     await until(() => isThere(join(root, "held")), "the holder to start");
@@ -56,7 +55,7 @@ describe("the runner and the build line", () => {
     await holder.done;
 
     expect([quick.code, stillHeld, quick.err.includes("waiting")]).toEqual([0, true, false]);
-    expect((await results(other))[0]?.["waited"]).toBe("0\n");
+    expect(Object.hasOwn((await results(other))[0] ?? {}, "waited")).toBe(false);
   }, LIMIT_MS);
 
   test("with two places, two runs hold a place at once", async () => {
@@ -132,6 +131,14 @@ describe("the runner and the build line", () => {
     expect(script).toContain("  'green'|'land') line_name='build'; line_places=1;");
     expect(script).not.toContain("'landing'");
     expect(runnerScript(landingOnly, tree, "data").includes("line_")).toBe(false);
+  });
+
+  test("a run that joins a line and finds its place free records waited 0", async () => {
+    const { tree } = await lined([BUILD]);
+
+    await startRun(tree, ["green", "--task", "B2:4 manifest", "--", "true"]).done;
+
+    expect((await results(tree))[0]?.["waited"]).toBe("0\n");
   });
 });
 
