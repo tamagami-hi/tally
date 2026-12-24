@@ -29,9 +29,10 @@ export function withLines(repo: Repo, lines: readonly Line[] | undefined): Repo 
   return { ...repo, config: { ...repo.config, commands: { ...commands, ...(lines === undefined ? {} : { lines: [...lines] }) } } };
 }
 
-export async function lined(lines?: readonly Line[]): Promise<Lined> {
+export async function lined(lines?: readonly Line[], env: Record<string, string> = {}): Promise<Lined> {
   const tracked = await makeTracked();
-  const repo = withLines(tracked.repo, lines);
+  const configured = { ...tracked.repo, config: { ...tracked.repo.config, commands: { ...tracked.repo.config.commands, env: { ...tracked.repo.config.commands.env, ...env } } } };
+  const repo = withLines(configured, lines);
   const tree = tracked.trees["data"] ?? "";
   const other = tracked.trees["engine"] ?? "";
   await writeRunner(repo, tree, "data", { timing: FAST });
