@@ -116,11 +116,11 @@ Short-lived session state stays outside Git. Closing a session releases its clai
 A ticket moves from `queued` to `turn` and ends as `landed`, `failed` or `cancelled`. The [queue implementation](packages/core/src/land/queue.ts) distinguishes waiting for permission to run from actually executing a landing.
 
 1. **Request.** `land_start` returns a ticket. If a track has a path restriction, Tally checks the named files and changes already on the branch. Naming a permitted file cannot hide an unrelated commit.
-2. **Wait.** `land_wait` reports changes in ticket state. At its turn the candidate is checked against the current main branch. Run the command returned for that turn in the agent's own shell when using the container service.
+2. **Wait.** In the service, the ticket's `run` is a waiting script: run it once in the background and it prints the ticket's place, runs the turn's checks in the agent's own shell, and exits with how the landing ended (0 landed, 1 failed, 2 cancelled). `land_wait` is the polling way, and the server over stdio, which has no tick, answers the command only at the turn. At its turn the candidate is checked against the current main branch.
 3. **Check.** With `commands.landing` configured, Tally tests candidate commits in a clean detached checkout. Path-based rules choose checks per commit. A commit with no matching check is refused. Tip-only checking is an explicit alternative.
 4. **Integrate.** Successful checks allow a fast-forward. A failed check leaves main unchanged. If the landing created a commit, its changes return to the staging area so the agent can fix and retry.
 
-If main moves while a turn's checks run, for example because the operator commits straight to main, the turn is prepared again on the new main and the agent runs the turn's command again. Commit to main between landings rather than during a turn.
+If main moves while a turn's checks run, for example because the operator commits straight to main, the turn is prepared again on the new main and its command runs again (the waiting script does that by itself). Commit to main between landings rather than during a turn.
 
 | Failure to investigate | Relevant implementation or test |
 | --- | --- |
@@ -206,7 +206,7 @@ For HTTP, start the service first. Choose an endpoint based on the work the clie
 | `/mcp/reviewer` | Inspect changes and evidence, then record findings |
 | `/mcp/ask` | Try a client-side question without writing a decision |
 
-In **v0.12.1**, the general endpoint exposes **73 tools** with host command execution available and **71** in agent-run mode. Role-specific endpoints expose smaller sets. The default Docker image uses `TALLY_COMMANDS=agent`, omitting `evidence_run` and `land_run`. The agent runs project checks in its own shell, where the project's toolchain is installed.
+In **v0.13.0**, the general endpoint exposes **73 tools** with host command execution available and **71** in agent-run mode, as in v0.12.1: a landing runs in one background command, a landing on a task that is not planned needs `add`, and `handoff_write` answers a short acknowledgement. Role-specific endpoints expose smaller sets. The default Docker image uses `TALLY_COMMANDS=agent`, omitting `evidence_run` and `land_run`. The agent runs project checks in its own shell, where the project's toolchain is installed.
 
 ### A builder session
 
@@ -216,7 +216,7 @@ In **v0.12.1**, the general endpoint exposes **73 tools** with host command exec
 | Claim | `task_claim` | One active task, named by its full ID, with its acceptance criteria and cited decisions. A partial ID is refused with the planned tasks listed. |
 | Check scope | `covering` | Decisions relevant to the task or changed paths |
 | Verify | Runner script or `evidence_record` | Command result and supporting log |
-| Integrate | `land_start` → `land_wait` | Ticket state, command for the turn and final outcome |
+| Integrate | `land_start`, then its `run` in the background | Ticket, the waiting script's output and its exit code (`land_wait` is the polling way) |
 | Hand off | `handoff_write` → `session_close` | Outstanding work, open questions and the last verified result |
 
 A repository can set `roles.builder.lands` to false. In that case the builder leaves a handoff for the coordinator. A reviewer uses `review_record` to preserve findings. Named locks coordinate access to a shared resource, while notes and the session inbox let tracks flag dependencies without sharing a checkout.
