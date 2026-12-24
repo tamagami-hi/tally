@@ -1,0 +1,72 @@
+import { messageOf } from "../errors.ts";
+import { SHORT } from "../ledger/items.ts";
+import { hashOfLine, owedCommits } from "../ledger/owed.ts";
+import { trailersOfCommits } from "../ledger/trailers.ts";
+import { commitRecords, flushWhenFree, landingLockPath } from "../records/commit.ts";
+import { plansOf, recordPlans, type Extra, type Planned } from "../records/from-commits.ts";
+import { listSessions } from "../state/sessions.ts";
+import { withLock, type Retries } from "../store/lock.ts";
+import { Records, type Repo } from "../store/records.ts";
+import { checkOnMain } from "./operator.ts";
+import { queueFile } from "./queue.ts";
+import { awaitsRecording } from "./ticket-files.ts";
+
+export const MOST_PICKED = 100;
+const DECIDING: Retries = { retries: 10, minTimeout: 100, maxTimeout: 250 };
+const SUBJECT = "from Task trailers";
+
+export interface PickedUp {
+  recorded: string[];
+  commit: string | null;
+  left: number;
+  more: boolean;
+  problems: string[];
+}
+
+const NOTHING: PickedUp = { recorded: [], commit: null, left: 0, more: false, problems: [] };
+
+const shortOf = (commit: string): string => commit.slice(0, SHORT);
+
+async function inFlight(repo: Repo, now: Date): Promise<ReadonlySet<string>> {
+  const tickets = (await queueFile(repo).read()).tickets;
+  const commits = tickets.flatMap((ticket) => {
+    if (ticket.state === "turn") return ticket.turn?.commits ?? [];
+    return awaitsRecording(ticket, now) ? (ticket.landed?.commits ?? []) : [];
+  });
+  return new Set(commits.map(shortOf));
+}
+
+async function decided(repo: Repo, now: Date, most: number): Promise<Planned | undefined> {
+  return withLock(landingLockPath(repo), async () => {
+    const ledger = await new Records(repo).readLedger();
+    const owed = await owedCommits(repo, ledger);
+    if (owed.missing.length === 0) return undefined;
+    const flying = await inFlight(repo, now);
+    const commits = owed.missing.map(hashOfLine).filter((commit) => !flying.has(shortOf(commit))).reverse();
+    return plansOf(ledger, await trailersOfCommits(repo.root, commits), most);
+  }, DECIDING);
+}
+
+export async function committedRecords(repo: Repo, messages: readonly string[]): Promise<{ commit: string | null; problem?: string }> {
+  if (messages.length === 0) return { commit: null };
+  try {
+    const commit = await commitRecords(repo, `${SUBJECT}: ${messages.join("; ")}`);
+    if ((await listSessions(repo)).length === 0) await flushWhenFree(repo);
+    return { commit };
+  } catch (error: unknown) {
+    return { commit: null, problem: `the records from Task trailers were written and wait on disk, not committed: ${messageOf(error)}` };
+  }
+}
+
+export async function recordNamed(repo: Repo, planned: Planned, extra: Extra, now: Date): Promise<PickedUp> {
+  const done = await recordPlans(repo, planned.plans, extra, now);
+  const { commit, problem } = await committedRecords(repo, done.messages);
+  return { recorded: done.messages, commit, left: planned.left, more: planned.more, problems: [...done.problems, ...(problem === undefined ? [] : [problem])] };
+}
+
+export async function pickUpCommits(repo: Repo, now = new Date(), most = MOST_PICKED): Promise<PickedUp> {
+  const planned = await decided(repo, now, most);
+  if (planned === undefined || planned.plans.length === 0) return { ...NOTHING, left: planned?.left ?? 0 };
+  await checkOnMain(repo);
+  return recordNamed(repo, planned, {}, now);
+}

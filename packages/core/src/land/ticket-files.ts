@@ -50,7 +50,7 @@ async function activeFiles(repo: Repo, ticket: Ticket, now: Date): Promise<void>
 
 export const RECORDING_WAIT_MS = 30_000;
 
-function awaitsRecording(ticket: Ticket, now: Date): boolean {
+export function awaitsRecording(ticket: Ticket, now: Date): boolean {
   if (ticket.state !== "landed" || ticket.target === undefined || (ticket.landed?.commits.length ?? 0) === 0 || ticket.landed?.recording !== undefined) return false;
   return now.getTime() - Date.parse(ticket.endedAt ?? ticket.since) < RECORDING_WAIT_MS;
 }
