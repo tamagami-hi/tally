@@ -1,5 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { afterEach } from "vitest";
+import "./tmp.ts";
 
 const GONE_WITHIN_MS = 5_000;
 const LOOK_EVERY_MS = 20;

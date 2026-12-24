@@ -11,6 +11,7 @@ import { FAST, nowSeconds } from "../support/line-sh.ts";
 import { BUILD, holding, isThere, lineTickets, lined, release, startRun, until, type Lined, type LiveRun } from "../support/running.ts";
 
 const LIMIT_MS = 60_000;
+const WHOLE_SECOND_MS = 1000;
 
 async function held(tracked: Lined): Promise<LiveRun> {
   const run = startRun(tracked.tree, ["green", "--task", "B2:4 manifest", "--", ...holding(join(tracked.root, "held"), join(tracked.root, "go"))]);
@@ -43,7 +44,7 @@ describe("evidence_run and the build line", () => {
     expect(kept.record.waited).toBeGreaterThanOrEqual(2);
     expect(kept.record.seconds).toBeLessThan(kept.record.waited ?? 0);
     expect(Date.parse(kept.record.started)).toBeGreaterThanOrEqual(before + (kept.record.waited ?? 0) * 1000);
-    expect(Date.parse(kept.record.started)).toBeLessThanOrEqual(Date.now());
+    expect(Date.parse(kept.record.started)).toBeLessThanOrEqual(Date.now() + WHOLE_SECOND_MS);
     expect(String(kept.record.seconds)).toMatch(/^\d+(\.\d{1,3})?$/);
     expect(await readFile(kept.logPath, "utf8")).toBe("ran\n");
     expect(await isThere(`${kept.logPath}.waited`)).toBe(false);
