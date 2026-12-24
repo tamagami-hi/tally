@@ -1599,5 +1599,5 @@ The planner's verification of 0.13.0 (its own run of the suite, the driver on th
 
 Not taken, as the planner decided: a check of ids in an import of decisions, reading a named file literally where git reads a pattern, and the move of a landed task.
 
-What was measured: the tool list did not change in this round (73 tools and 74,298 characters where commands run, 71 and 71,527 where none runs, the builder's 27,030, the reviewer's 18,282; the four fingerprints hold). **The suite:** 2,650 tests passed and one gated check in 406 files (2,626 in 396 at 0.13.0). Each item's tests were seen failing on their assertions first, or, for a control or a test made robust, passing before and after.
+What was measured: the tool list did not change in this round (73 tools and 74,298 characters where commands run, 71 and 71,527 where none runs, the builder's 27,030, the reviewer's 18,282; the four fingerprints hold). **The suite:** 2,650 tests passed and one gated check in 406 files (2,626 in 396 at 0.13.0). Each item's tests were seen failing on their assertions first, or, for a control or a test made robust, passing before and after. In the built image the private end-to-end driver passed 166 steps (165 at 0.13.0), expecting 0.13.1: among them, a landing that names a milestone the ledger does not have is refused at `land_start` and nothing is committed.
 
