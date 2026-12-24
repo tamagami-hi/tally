@@ -12,12 +12,12 @@ describe("decision_record and an id's letter case", () => {
     expect((await readDecisions(repo)).decisions.map((one) => one.id)).toEqual(["OPS-1"]);
   });
 
-  test("takes the same id in another group", async () => {
+  test("refuses the same id in another group, in any letter case, since 0.13.0, and writes nothing", async () => {
     const { repo, operator } = await cycling();
     await recordDecision(repo, operator, { group: "core", id: "OPS-1", text: "one", said: "one" }, AT);
 
-    await recordDecision(repo, operator, { group: "web", id: "ops-1", text: "two", said: "two" }, AT);
+    await expect(recordDecision(repo, operator, { group: "web", id: "ops-1", text: "two", said: "two" }, AT)).rejects.toThrow("OPS-1 is already a decision of core; the next free id is OPS-2");
 
-    expect((await readDecisions(repo)).decisions.map((one) => [one.group, one.id])).toEqual([["core", "OPS-1"], ["web", "ops-1"]]);
+    expect((await readDecisions(repo)).decisions.map((one) => [one.group, one.id])).toEqual([["core", "OPS-1"]]);
   });
 });
