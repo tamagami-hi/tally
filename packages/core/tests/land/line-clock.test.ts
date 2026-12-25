@@ -32,6 +32,15 @@ async function holding(at: Hall): Promise<{ holder: LineProc; held: string }> {
   return { holder, held: (await ticketOf(at, "holder")) ?? "" };
 }
 
+async function tookWithin(proc: LineProc, ms: number): Promise<boolean> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    if (await isThere(proc.took)) return true;
+    await delay(100);
+  }
+  return isThere(proc.took);
+}
+
 const sparedHolder = async (at: Hall, waiter: LineProc, held: string): Promise<boolean[]> => [await isThere(waiter.took), (await holderOfPlace(at)) === held, (await ticketsIn(at)).includes(held)];
 
 describe("the build line against a wall clock that jumps", () => {
@@ -82,6 +91,20 @@ describe("the build line against a wall clock that jumps", () => {
     }
     await until(() => isThere(waiter.took), "the waiter to take the dead holder's place");
 
+    expect(await holderOfPlace(at)).toBe(await ticketOf(at, "waiter"));
+  }, LIMIT_MS);
+
+  test("a clock stepped back ten times the quiet limit costs a round, not the step: a holder that dies after it is freed once its last beat is past the quiet limit", async () => {
+    const at = await hall(CLOCK, { clock: true });
+    const { holder, held } = await holding(at);
+    const waiter = lineProc(at, "waiter");
+    await roundsPast(waiter, 2);
+
+    await jump(at, -10 * CLOCK.quietSeconds);
+    await beatChanges(at, held, 1);
+    signalGroup(holder, "SIGKILL");
+
+    expect(await tookWithin(waiter, 3 * CLOCK.quietSeconds * 1000)).toBe(true);
     expect(await holderOfPlace(at)).toBe(await ticketOf(at, "waiter"));
   }, LIMIT_MS);
 

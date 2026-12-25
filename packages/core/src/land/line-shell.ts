@@ -229,6 +229,7 @@ const waiting = (timing: LineTiming): string[] => [
   "  line_round_no=0; line_counted_at=''; line_slept=0",
   "  while :; do",
   '    line_started="$(line_now)"',
+  `    if [ -n "$line_counted_at" ] && [ "$line_started" -lt "$line_counted_at" ]; then line_counted_at=$((line_started - ${timing.pollSeconds})); fi`,
   `    if [ -z "$line_counted_at" ] || { [ $(( line_started - line_counted_at )) -ge ${timing.pollSeconds} ] && [ "$line_slept" -ge ${timing.pollSeconds} ]; }; then line_round_no=$((line_round_no + 1)); line_counted_at="$line_started"; fi`,
   '    if ! [ -d "$line_dir/tickets/$line_ticket" ]; then line_join "$@" || return 1; line_beating; fi',
   "    line_still || { line_end; return 2; }",
