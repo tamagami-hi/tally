@@ -7,7 +7,7 @@ import { ownGroup } from "./groups.ts";
 import { boundedWait } from "./running.ts";
 import { tmpDir } from "./tmp.ts";
 
-export const SLEEPY: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1, lateSeconds: 2 };
+export const SLEEPY: LineTiming = { beatSeconds: 1, quietSeconds: 5, pollSeconds: 1 };
 
 export interface LineProc {
   name: string;
@@ -44,7 +44,10 @@ export async function jump(at: Pick<Hall, "root">, seconds: number): Promise<voi
 
 export interface ScriptOptions {
   noSleep?: boolean;
+  sayJumps?: number;
 }
+
+const jumpingSay = (offset: string, seconds: number): string => `line_say() { echo $(( $(cat ${quoted(offset)} 2>/dev/null || echo 0) + ${seconds} )) > ${quoted(`${offset}.say`)} && mv -f ${quoted(`${offset}.say`)} ${quoted(offset)}; }`;
 
 export function lineScript(at: Hall, name: string, options: ScriptOptions = {}): string {
   const took = join(at.root, `${name}.took`);
@@ -55,6 +58,7 @@ export function lineScript(at: Hall, name: string, options: ScriptOptions = {}):
     `exec 2>> ${quoted(said)}`,
     `. ${quoted(at.lib)}`,
     ...(options.noSleep === true ? ["sleep() { :; }"] : []),
+    ...(options.sayJumps === undefined ? [] : [jumpingSay(offsetOf(at), options.sayJumps)]),
     `line_dir=${quoted(at.dir)}; line_name=build; line_places=1; line_track=${quoted(name)}; line_kind=green`,
     `line_still() { printf 'r\\n' >> ${quoted(rounds)}; return 0; }`,
     ...lineTraps,

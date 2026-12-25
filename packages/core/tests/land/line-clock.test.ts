@@ -7,7 +7,7 @@ import { hall, holderOfPlace, jump, lineProc, signalGroup, ticketOf, ticketsIn, 
 import { isThere, until } from "../support/running.ts";
 
 const LIMIT_MS = 120_000;
-const CLOCK = { beatSeconds: 4, quietSeconds: 11, pollSeconds: 1, lateSeconds: 6 } as LineTiming;
+const CLOCK: LineTiming = { beatSeconds: 4, quietSeconds: 11, pollSeconds: 1 };
 const STEADY = 6;
 const JUMP = 5;
 
@@ -109,13 +109,13 @@ describe("the build line against a wall clock that jumps", () => {
     expect(await sparedHolder(at, waiter, held)).toEqual([false, true, true]);
   }, LIMIT_MS);
 
-  test("a waiter whose sleep returns at once counts no round that did not last its poll, so a jumped clock takes no live holder's place", async () => {
-    const at = await hall({ ...CLOCK, pollSeconds: 2 }, { clock: true });
+  test("a waiter whose sleep returns at once, its clock jumping a poll each round outside its measured sleep, counts no round, so it takes no live holder's place", async () => {
+    const timing = { ...CLOCK, pollSeconds: 2 };
+    const at = await hall(timing, { clock: true });
     const { held } = await holding(at);
-    const waiter = lineProc(at, "waiter", { noSleep: true });
+    const waiter = lineProc(at, "waiter", { noSleep: true, sayJumps: timing.pollSeconds });
     await until(async () => (await ticketOf(at, "waiter")) !== undefined, "the waiter to join");
 
-    await jump(at, 10 * CLOCK.quietSeconds);
     await beatChanges(at, held, 2);
 
     expect(await sparedHolder(at, waiter, held)).toEqual([false, true, true]);
